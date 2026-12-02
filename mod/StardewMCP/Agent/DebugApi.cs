@@ -62,6 +62,7 @@ public static class DebugApi
             Op("separate_wallets", SeparateWallets),
             Op("makeover", Makeover),
             Op("look", LookOp),
+            Op("portrait", Portrait),
             Op("set_look", SetLook),
             Op("look_options", LookOptions),
             Op("set_pet", SetPet),
@@ -329,6 +330,54 @@ public static class DebugApi
             pants = p.pantsItem.Value?.ItemId, pantsColor = p.pantsItem.Value is { } t ? Hex(t.clothesColor.Value) : null,
             favoriteThing = p.favoriteThing.Value, name = p.Name,
         });
+        yield break;
+    }
+
+    /// <summary>Draw this farmer whole, as the character creator shows it, from the front, the side and the back on a
+    /// plain grey ground, and save it as PNG: {"path"} (default %TEMP%/stardew-portrait-&lt;name&gt;.png), {"scale"} 1-4
+    /// (default 3: the 16x32 sprite drawn 12x). A copy of the farmer is drawn, so the real one stays
+    /// where it is (in bed, mid-walk) and nothing on screen changes.</summary>
+    private static IEnumerator Portrait(JsonElement a, CallContext c)
+    {
+        int scale = Math.Clamp(I(a, "scale", 3), 1, 4);
+        var path = S(a, "path");
+        if (path.Length == 0) path = Path.Combine(Path.GetTempPath(), $"stardew-portrait-{Game1.player.UniqueMultiplayerID}.png");
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (dir != null) Directory.CreateDirectory(dir);
+
+        var who = Game1.player.CreateFakeEventFarmer();
+        int figW = 16 * 4 * scale, figH = 32 * 4 * scale;  // the farmer sprite is 16x32, drawn at 4x like the world
+        int cellW = figW + 16 * scale, cellH = figH + 16 * scale;
+        int[] directions = { 2, 1, 0 };  // front, side, back: the creator's own turn buttons show the same three
+        var gd = Game1.graphics.GraphicsDevice;
+        var previous = gd.GetRenderTargets();
+        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, cellW * directions.Length, cellH);
+        try
+        {
+            gd.SetRenderTarget(target);
+            gd.Clear(new Microsoft.Xna.Framework.Color(140, 140, 140));
+            using var b = new Microsoft.Xna.Framework.Graphics.SpriteBatch(gd);
+            for (int i = 0; i < directions.Length; i++)
+            {
+                who.faceDirection(directions[i]);
+                who.FarmerSprite.StopAnimation();
+                who.FarmerRenderer.MarkSpriteDirty();
+                b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                    Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+                var at = new Microsoft.Xna.Framework.Vector2(i * cellW + (cellW - figW) / 2f, cellH - figH - 8 * scale);
+                who.FarmerRenderer.draw(b, who.FarmerSprite.CurrentAnimationFrame, who.FarmerSprite.CurrentFrame,
+                    who.FarmerSprite.SourceRect, at, Microsoft.Xna.Framework.Vector2.Zero, 0.8f,
+                    Microsoft.Xna.Framework.Color.White, 0f, scale, who);
+                b.End();
+            }
+        }
+        finally
+        {
+            gd.SetRenderTargets(previous);
+        }
+        using (var fs = File.Create(path))
+            target.SaveAsPng(fs, target.Width, target.Height);
+        c.Result = $"{path} ({target.Width}x{target.Height}, front, side, back)";
         yield break;
     }
 
