@@ -18,6 +18,7 @@ namespace StardewMCP.Agent;
 public static class DebugApi
 {
     private static string? _pendingLoad;
+    private static CharacterSetup.NewFarmSpec? _pendingNewFarm;
     private static bool _exiting;
     private static int _titleTicks;
     private static int _hangSeconds;
@@ -70,6 +71,7 @@ public static class DebugApi
             Op("last_named", RomanceDebug.LastNamed),
             Op("resolve_naming", RomanceDebug.ResolveNaming),
             Op("load_save", LoadSave, needsWorld: false),
+            Op("new_farm", NewFarm, needsWorld: false),
             Op("build_cabins", BuildCabins),
             Op("starting_cabins", StartingCabins),
             Op("save", SaveNow),
@@ -518,6 +520,54 @@ public static class DebugApi
         yield break;
     }
 
+    /// <summary>From the title screen, start a new local co-op farm the way the game's creator does when you press OK:
+    /// {"name" (the host), "farm", "pet" Cat|Dog, "cabins" 1-3 (default 3), "separate" (cabin layout, default close)}.
+    /// Standard farm, separate wallets, the intro skipped, breed 0 and a Favorite Thing of "Farming" (set_look and set_pet
+    /// give the real ones). The game saves the new farm as day 1 starts; split-screen then joins P2-P4 into the cabins.</summary>
+    private static IEnumerator NewFarm(JsonElement a, CallContext c)
+    {
+        if (Context.IsWorldReady || Game1.activeClickableMenu is not TitleMenu) { c.Fail("new_farm runs on the title screen, with no save loaded"); yield break; }
+        if (_pendingLoad != null || _pendingNewFarm != null) { c.Fail("a load or a new farm is already on its way"); yield break; }
+        if (!CharacterSetup.TryNewFarm(S(a, "name"), S(a, "farm"), S(a, "pet", "Cat"), I(a, "cabins", 3), B(a, "separate") ?? false,
+                out var spec, out var error))
+        { c.Fail(error); yield break; }
+        _pendingNewFarm = spec;
+        _titleTicks = 0;
+        c.Result = $"Creating the farm {spec.Farm} (host {spec.Name}, {spec.Pet}, {spec.Cabins} cabins, separate wallets); " +
+                   "poll /api/state until ready is true and saveFolder is set";
+        yield break;
+    }
+
+    /// <summary>The creator's own OK path (CharacterCustomization.optionButtonClick("OK") then
+    /// TitleMenu.createdNewCharacter), with the fields a player would have filled in.</summary>
+    private static void CreateFarm(CharacterSetup.NewFarmSpec spec)
+    {
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        Game1.resetPlayer();
+        var menu = new CharacterCustomization(CharacterCustomization.Source.HostNewFarm, false);  // local co-op, as the Co-op menu opens it
+        TitleMenu.subMenu = menu;
+        void Box(string field, string text) => ((TextBox)typeof(CharacterCustomization).GetField(field, Private)!.GetValue(menu)!).Text = text;
+        Box("nameBox", spec.Name);
+        Box("farmnameBox", spec.Farm);
+        Box("favThingBox", "Farming");
+        typeof(CharacterCustomization).GetField("skipIntro", Private)!.SetValue(menu, true);
+
+        var p = Game1.player;
+        p.Name = spec.Name;
+        p.displayName = spec.Name;
+        p.farmName.Value = spec.Farm;  // the menu copies the farm box only when it draws
+        p.favoriteThing.Value = "Farming";
+        Game1.whichFarm = 0;
+        Game1.whichModFarm = null;
+        Game1.spawnMonstersAtNight = false;
+        Game1.startingCabins = spec.Cabins;
+        Game1.cabinsSeparate = spec.Separate;
+        p.team.useSeparateWallets.Value = true;
+        p.whichPetType = spec.Pet;
+        p.whichPetBreed = "0";
+        typeof(CharacterCustomization).GetMethod("optionButtonClick", Private)!.Invoke(menu, new object[] { "OK" });
+    }
+
     /// <summary>Smoke saves only: add free cabins (with farmhand slots) so split-screen can join P2-P4.</summary>
     private static IEnumerator BuildCabins(JsonElement a, CallContext c)
     {
@@ -744,6 +794,14 @@ public static class DebugApi
 
         if (Game1.ticks % 60 == 0)
             PetTick();
+
+        if (_pendingNewFarm != null && !Context.IsWorldReady && Game1.activeClickableMenu is TitleMenu && ++_titleTicks > 60)
+        {
+            var spec = _pendingNewFarm;
+            _pendingNewFarm = null;
+            _titleTicks = 0;
+            CreateFarm(spec);  // an exception lands in the SMAPI log under this mod's update tick
+        }
 
         if (_pendingLoad == null) return;
 
