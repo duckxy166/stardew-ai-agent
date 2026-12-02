@@ -337,7 +337,7 @@ public static class DebugApi
 
     /// <summary>Draw this farmer whole, as the character creator shows it, from the front, the side and the back on a
     /// plain grey ground, and save it as PNG: {"path"} (default %TEMP%/stardew-portrait-&lt;name&gt;.png), {"scale"} 1-4
-    /// (default 3: the 16x32 sprite drawn 12x). A copy of the farmer is drawn, so the real one stays
+    /// (default 3: three times the size the game draws it). A copy of the farmer is drawn, so the real one stays
     /// where it is (in bed, mid-walk) and nothing on screen changes.</summary>
     private static IEnumerator Portrait(JsonElement a, CallContext c)
     {
@@ -348,30 +348,36 @@ public static class DebugApi
         if (dir != null) Directory.CreateDirectory(dir);
 
         var who = Game1.player.CreateFakeEventFarmer();
-        int figW = 16 * 4 * scale, figH = 32 * 4 * scale;  // the farmer sprite is 16x32, drawn at 4x like the world
-        int cellW = figW + 16 * scale, cellH = figH + 16 * scale;
+        // The creator's own draw: scale 1 and FrontToBack. FarmerRenderer puts the eyes, shirt and hair at offsets that
+        // ignore its scale argument, so a bigger picture is drawn at 1 and enlarged afterwards (pixels kept sharp).
+        const int FigW = 16 * 4, FigH = 32 * 4, CellW = FigW + 16, CellH = FigH + 16;
         int[] directions = { 2, 1, 0 };  // front, side, back: the creator's own turn buttons show the same three
         var gd = Game1.graphics.GraphicsDevice;
         var previous = gd.GetRenderTargets();
-        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, cellW * directions.Length, cellH);
+        using var small = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, CellW * directions.Length, CellH);
+        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, small.Width * scale, small.Height * scale);
         try
         {
-            gd.SetRenderTarget(target);
-            gd.Clear(new Microsoft.Xna.Framework.Color(140, 140, 140));
             using var b = new Microsoft.Xna.Framework.Graphics.SpriteBatch(gd);
+            gd.SetRenderTarget(small);
+            gd.Clear(Microsoft.Xna.Framework.Color.Transparent);
             for (int i = 0; i < directions.Length; i++)
             {
                 who.faceDirection(directions[i]);
                 who.FarmerSprite.StopAnimation();
-                who.FarmerRenderer.MarkSpriteDirty();
-                b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.FrontToBack, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
                     Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
-                var at = new Microsoft.Xna.Framework.Vector2(i * cellW + (cellW - figW) / 2f, cellH - figH - 8 * scale);
                 who.FarmerRenderer.draw(b, who.FarmerSprite.CurrentAnimationFrame, who.FarmerSprite.CurrentFrame,
-                    who.FarmerSprite.SourceRect, at, Microsoft.Xna.Framework.Vector2.Zero, 0.8f,
-                    Microsoft.Xna.Framework.Color.White, 0f, scale, who);
+                    who.FarmerSprite.SourceRect, new Microsoft.Xna.Framework.Vector2(i * CellW + 8, 8),
+                    Microsoft.Xna.Framework.Vector2.Zero, 0.8f, Microsoft.Xna.Framework.Color.White, 0f, 1f, who);
                 b.End();
             }
+            gd.SetRenderTarget(target);
+            gd.Clear(new Microsoft.Xna.Framework.Color(140, 140, 140));  // plain mid grey: colours read as they are
+            b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+            b.Draw(small, new Microsoft.Xna.Framework.Rectangle(0, 0, target.Width, target.Height), Microsoft.Xna.Framework.Color.White);
+            b.End();
         }
         finally
         {
