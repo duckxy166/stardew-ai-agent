@@ -20,7 +20,7 @@ public static class Naming
     public const int LastCall = 2500;
 
     /// <summary>The longest name name(text) accepts.</summary>
-    public const int MaxLength = 20;
+    public const int MaxLength = CharacterSetup.MaxText;
 
     private sealed class Watch
     {

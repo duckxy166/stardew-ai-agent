@@ -63,6 +63,8 @@ public static class DebugApi
             Op("makeover", Makeover),
             Op("look", LookOp),
             Op("set_look", SetLook),
+            Op("look_options", LookOptions),
+            Op("set_pet", SetPet),
             Op("set_friendship", RomanceDebug.SetFriendship),
             Op("open_naming", RomanceDebug.OpenNaming),
             Op("last_named", RomanceDebug.LastNamed),
@@ -325,15 +327,21 @@ public static class DebugApi
             eyeColor = Hex(p.newEyeColor.Value), accessory = p.accessory.Value,
             shirt = p.shirtItem.Value?.ItemId, shirtColor = p.shirtItem.Value is { } s ? Hex(s.clothesColor.Value) : null,
             pants = p.pantsItem.Value?.ItemId, pantsColor = p.pantsItem.Value is { } t ? Hex(t.clothesColor.Value) : null,
+            favoriteThing = p.favoriteThing.Value,
         });
         yield break;
     }
 
     /// <summary>Apply a look from the look op (every field optional): {"female","hair","hairColor","skin","eyeColor",
-    /// "accessory","shirt","shirtColor","pants","pantsColor"}, colours as #RRGGBB.</summary>
+    /// "accessory","shirt","shirtColor","pants","pantsColor","favoriteThing"}, colours as #RRGGBB.</summary>
     private static IEnumerator SetLook(JsonElement a, CallContext c)
     {
         var p = Game1.player;
+        if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("favoriteThing", out _))
+        {
+            if (!CharacterSetup.TryFavoriteThing(S(a, "favoriteThing"), out var fav, out var error)) { c.Fail(error); yield break; }
+            p.favoriteThing.Value = fav;
+        }
         if (B(a, "female") is bool female) p.changeGender(!female);
         if (Has(a, "hair")) p.changeHairStyle(I(a, "hair", 0));
         if (Color(a, "hairColor") is { } hair) p.changeHairColor(hair);
@@ -356,7 +364,75 @@ public static class DebugApi
         if (Color(a, "pantsColor") is { } pc) p.changePantsColor(pc);
         p.FarmerRenderer.MarkSpriteDirty();
         c.Result = $"{p.Name}: {(p.IsMale ? "male" : "female")}, hairstyle {p.hair.Value}, shirt {p.shirtItem.Value?.Name ?? "none"}, " +
-                   $"pants {p.pantsItem.Value?.Name ?? "none"}";
+                   $"pants {p.pantsItem.Value?.Name ?? "none"}, favourite thing {p.favoriteThing.Value}";
+    }
+
+    /// <summary>Every value set_look takes for skin, hair, shirt, pants and accessory, each with the number the game's
+    /// character creator shows for it, plus the pets the farm creator offers (CharacterSetup.LookOptionsJson). Shirts and
+    /// pants are the ones the creator lists (CanChooseDuringCharacterCustomization), in its order.</summary>
+    private static IEnumerator LookOptions(JsonElement a, CallContext c)
+    {
+        static List<(string, int)> Clothes(IEnumerable<string> ids, string prefix) =>
+            ids.Select(id => (id, ItemRegistry.GetData(prefix + id)?.SpriteIndex ?? -1)).ToList();
+
+        var shirts = Game1.shirtData.Where(kv => kv.Value.CanChooseDuringCharacterCustomization).Select(kv => kv.Key);
+        var pants = Game1.pantsData.Where(kv => kv.Value.CanChooseDuringCharacterCustomization).Select(kv => kv.Key);
+        var pets = Game1.petData.SelectMany(kv => kv.Value.Breeds.Where(b => b.CanBeChosenAtStart).Select(b => (kv.Key, b.Id)));
+        c.Result = CharacterSetup.LookOptionsJson(StardewValley.Farmer.GetAllHairstyleIndices().ToList(),
+            Clothes(shirts, "(S)"), Clothes(pants, "(P)"), pets);
+        yield break;
+    }
+
+    // The farm's chosen pet, kept on the host farmer (saved with the farm) until the pet exists: Marnie's cutscene is
+    // skipped like every other, and the skip names the pet with the game's default, so PetTick renames it afterwards.
+    private const string PetTypeKey = "StardewMCP/petType", PetBreedKey = "StardewMCP/petBreed", PetNameKey = "StardewMCP/petName";
+
+    /// <summary>set_pet {"type","breed","name"} on the host: the farm's pet type and breed (what the farm creator's pet
+    /// portrait sets) and its name. A pet that already exists is changed now, the way the Wizard's makeover does it;
+    /// otherwise the choice is kept and applied when the pet arrives. Name may be empty to leave naming to the game.</summary>
+    private static IEnumerator SetPet(JsonElement a, CallContext c)
+    {
+        if (!Context.IsMainPlayer) { c.Fail("Run set_pet on p1 (the host): the pet belongs to the farm"); yield break; }
+        var breeds = Game1.petData.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value.Breeds.Select(b => b.Id).ToList());
+        if (!CharacterSetup.TryPet(S(a, "type"), S(a, "breed", "0"), S(a, "name"), breeds, out var type, out var name, out var error))
+        { c.Fail(error); yield break; }
+
+        var p = Game1.player;
+        p.whichPetType = type;
+        p.whichPetBreed = S(a, "breed", "0").Trim();
+        p.modData[PetTypeKey] = type;
+        p.modData[PetBreedKey] = p.whichPetBreed;
+        if (name.Length > 0) p.modData[PetNameKey] = name; else p.modData.Remove(PetNameKey);
+
+        if (ApplyPendingPet() is { } pet)
+            c.Result = $"Pet changed: {pet.Name} is now a {type} (breed {p.whichPetBreed})";
+        else
+            c.Result = $"Pet chosen: {type} (breed {p.whichPetBreed}){(name.Length > 0 ? $" named {name}" : "")}; applied when it arrives";
+    }
+
+    /// <summary>Host, once a second: give a pet that has just arrived the type, breed and name set_pet chose.</summary>
+    private static void PetTick()
+    {
+        if (Context.IsWorldReady && Context.IsMainPlayer && Game1.player.modData.ContainsKey(PetTypeKey))
+            ApplyPendingPet();
+    }
+
+    private static StardewValley.Characters.Pet? ApplyPendingPet()
+    {
+        var p = Game1.player;
+        if (p.getPet() is not { } pet) return null;
+        if (p.modData.TryGetValue(PetTypeKey, out var type)) pet.petType.Value = type;
+        if (p.modData.TryGetValue(PetBreedKey, out var breed)) pet.whichBreed.Value = breed;
+        if (p.modData.TryGetValue(PetNameKey, out var name))
+        {
+            pet.Name = name;
+            pet.displayName = name;
+        }
+        p.modData.Remove(PetTypeKey);
+        p.modData.Remove(PetBreedKey);
+        p.modData.Remove(PetNameKey);
+        Players.Host.Runtime.Log.Add("system", text: $"The farm's pet is {pet.Name}, a {pet.petType.Value} (breed {pet.whichBreed.Value})");
+        return pet;
     }
 
     private static string Hex(Microsoft.Xna.Framework.Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
@@ -657,6 +733,9 @@ public static class DebugApi
             _makeoverDone = null;
             _makeoverOpen = null;
         }
+
+        if (Game1.ticks % 60 == 0)
+            PetTick();
 
         if (_pendingLoad == null) return;
 

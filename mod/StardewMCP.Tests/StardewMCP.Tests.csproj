@@ -48,6 +48,7 @@
     <Compile Include="..\StardewMCP\Agent\OriginPolicy.cs" Link="Mod\OriginPolicy.cs" />
     <Compile Include="..\StardewMCP\Agent\GameThread.cs" Link="Mod\GameThread.cs" />
     <Compile Include="..\StardewMCP\Agent\GameSession.cs" Link="Mod\GameSession.cs" />
+    <Compile Include="..\StardewMCP\Agent\CharacterSetup.cs" Link="Mod\CharacterSetup.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\Llm.cs" Link="Mod\Brain\Llm.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\AnthropicProvider.cs" Link="Mod\Brain\AnthropicProvider.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\OpenAiProvider.cs" Link="Mod\Brain\OpenAiProvider.cs" />

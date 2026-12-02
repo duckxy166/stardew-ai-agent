@@ -26,6 +26,17 @@ nothing else in the mod is a public contract.
 | `POST /api/meta` | Key/value pairs shown by the overlay and replay (`model`, `modelId`, `session`, `runnerStatus`...); an `event` key also writes a system line to the log |
 | `POST /api/debug/*` | Test hooks (warp, set_time, add_item...), only with `EnableDebugApi` |
 
+### Character setup (debug)
+
+Before day 1 a runner can give each farmer the look an AI chose (`/api/debug/p{N}/{op}`, with `EnableDebugApi`):
+
+| Op | Body | What it does |
+|---|---|---|
+| `look_options` | none | JSON: `slots` (`skin`, `hair`, `shirt`, `pants`, `accessory`), each a list of `{"number", "value"}` where `number` is what the game's character creator shows and `value` is what `set_look` takes; `notes` (accessory 1 is none, and any number shown for more than one shirt or pants); `pets`, the `{"type", "breed"}` pairs the farm creator offers |
+| `look` | none | This farmer's look as JSON that `set_look` takes back, including `female` and `favoriteThing` |
+| `set_look` | `{"female", "hair", "hairColor", "skin", "eyeColor", "accessory", "shirt", "shirtColor", "pants", "pantsColor", "favoriteThing"}`, every field optional, colours as `#RRGGBB` | Changes this farmer's look, gender and Favorite Thing (at most 20 characters). A farmhand that joins keeps its Favorite Thing; only a blank one becomes "Farming" |
+| `set_pet` | `{"type": "Cat" \| "Dog", "breed": "0", "name": "Mochi"}` on `p1` | The farm's pet type, breed and name. A pet that exists changes now; otherwise the choice is saved with the farm and applied within a second of the pet arriving (Marnie's cutscene is skipped and the game would give it a default name). `name` may be empty to keep the game's |
+
 ## Run control
 
 | Want | Do | What happens |
