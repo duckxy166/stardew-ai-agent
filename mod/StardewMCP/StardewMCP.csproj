@@ -18,6 +18,9 @@
     <None Include="assets\overlay.html" CopyToOutputDirectory="PreserveNewest" />
     <None Include="assets\replay.html" CopyToOutputDirectory="PreserveNewest" />
     <None Include="assets\system_prompt.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Kanit SemiBold for the overlay strip, served at /ui/Kanit-SemiBold.ttf (SIL Open Font License, see OFL.txt) -->
+    <None Include="assets\fonts\Kanit-SemiBold.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="assets\fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

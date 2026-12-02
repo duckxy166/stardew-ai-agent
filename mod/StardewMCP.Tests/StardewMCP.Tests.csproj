@@ -47,6 +47,7 @@
     <Compile Include="..\StardewMCP\Agent\ApiContract.cs" Link="Mod\ApiContract.cs" />
     <Compile Include="..\StardewMCP\Agent\OriginPolicy.cs" Link="Mod\OriginPolicy.cs" />
     <Compile Include="..\StardewMCP\Agent\GameThread.cs" Link="Mod\GameThread.cs" />
+    <Compile Include="..\StardewMCP\Agent\UiImages.cs" Link="Mod\UiImages.cs" />
     <Compile Include="..\StardewMCP\Agent\GameSession.cs" Link="Mod\GameSession.cs" />
     <Compile Include="..\StardewMCP\Agent\CharacterSetup.cs" Link="Mod\CharacterSetup.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\Llm.cs" Link="Mod\Brain\Llm.cs" />

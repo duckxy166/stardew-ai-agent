@@ -141,6 +141,11 @@ public class AgentHttp
                 }
                 return;
             }
+            if (path.StartsWith("/ui/"))
+            {
+                await HandleUi(res, path.Substring("/ui/".Length));
+                return;
+            }
             switch (path)
             {
                 case "/overlay":
@@ -350,13 +355,37 @@ public class AgentHttp
     private static async Task Json(HttpListenerResponse res, object o) =>
         await Text(res, JsonSerializer.Serialize(o, AgentLog.Json), "application/json");
 
-    private static async Task Text(HttpListenerResponse res, string s, string type)
+    private static Task Text(HttpListenerResponse res, string s, string type) =>
+        Bytes(res, Encoding.UTF8.GetBytes(s), type + "; charset=utf-8");
+
+    private static async Task Bytes(HttpListenerResponse res, byte[] bytes, string type)
     {
-        var bytes = Encoding.UTF8.GetBytes(s);
-        res.ContentType = type + "; charset=utf-8";
+        res.ContentType = type;
         res.ContentLength64 = bytes.Length;
         await res.OutputStream.WriteAsync(bytes);
         res.Close();
+    }
+
+    /// <summary>
+    /// What the overlay strip draws with: the game's dialogue box and small menu box (<see cref="GameUiTextures"/>; 503
+    /// until the game has loaded its menu texture) and the Kanit SemiBold font shipped in <c>assets/fonts</c> (SIL OFL).
+    /// </summary>
+    private async Task HandleUi(HttpListenerResponse res, string file)
+    {
+        if (file == "Kanit-SemiBold.ttf")
+        {
+            var path = Path.Combine(_assetDir, "fonts", file);
+            if (!System.IO.File.Exists(path)) { res.StatusCode = 404; res.Close(); return; }
+            res.Headers["Cache-Control"] = "max-age=86400";
+            await Bytes(res, await System.IO.File.ReadAllBytesAsync(path), "font/ttf");
+            return;
+        }
+        if (file is not (GameUiTextures.DialogueBoxFile or GameUiTextures.MenuBoxFile)) { res.StatusCode = 404; res.Close(); return; }
+        byte[]? png = null;
+        try { png = await GameUiTextures.Png(file); }
+        catch (TimeoutException) { }
+        if (png is null) { res.StatusCode = 503; res.Close(); return; }
+        await Bytes(res, png, "image/png");
     }
 
     private async Task File(HttpListenerResponse res, string name)

@@ -103,20 +103,33 @@
 
   /* ?player=pN: one AI's think / diary / self note as a 1920x360 box, laid in OBS on the top edge of that AI's
      own quadrant: transparent, only the latest text, top left. The game's chat sits bottom left and the mod pins the
-     toolbar to the bottom; the box stops short of the clock and money in the top right */
-  body.strip { width: 1920px; height: 360px; background: transparent; --seat: var(--saffron); }
+     toolbar to the bottom; the box stops short of the clock and money in the top right.
+     It is the game's own dialogue box: wooden frame, parchment, dark brown text, the AI's nickname in a small framed tab
+     (seats are told apart by that name, not by colour). The mod cuts the frame and the tab from the game's menu texture
+     (/ui/dialogue-box.png, /ui/menu-box.png) and they are drawn as 9-slice border images; until they load (game not
+     started yet, ?mock without the game) the same box is drawn in CSS. Square corners, no shadow, glow or fade: a new
+     text replaces the old one at once. Kanit SemiBold (/ui/Kanit-SemiBold.ttf), never below 32 px */
+  body.strip { width: 1920px; height: 360px; background: transparent;
+               --parchment: #F6D9A4; --wood: #B8582A; --wood-dark: #6E2A0E; --wood-light: #E8A85E; --text-brown: #5A2D0C; }
   body.strip > :not(#col), body.strip #col > :not(#thinkPanel) { display: none !important; }
   body.strip #col { position: absolute; inset: 0; width: auto; }
-  body.strip #col > #thinkPanel { margin: 0; height: 100%; border: 0; border-radius: 0; background: none;
-                                  padding: 24px 0 0 24px; font-size: 36px; line-height: 1.4; }
+  body.strip #col > #thinkPanel { margin: 0; height: 100%; box-sizing: border-box; border: 0; border-radius: 0; background: none;
+                                  padding: 24px 0 0 24px; font: 36px/1.4 "Kanit Strip", "Leelawadee UI", Tahoma, sans-serif;
+                                  color: var(--text-brown); }
   body.strip #thinkPanel .label { display: none; }
-  body.strip #thinkPanel .textwrap { flex: 1; justify-content: flex-start; align-items: flex-start; }
-  body.strip .it { flex: none; white-space: pre-line; max-width: 1440px; padding: 16px 32px 18px 28px; border-radius: 24px;
-                   background: rgba(255, 255, 255, .94); border: 1px solid var(--hairline); }
-  body.strip .it.long { font-size: 30px; } body.strip .it.longer { font-size: 25px; }
-  body.strip .it .k { font-size: 26px; font-weight: 700; margin-right: 14px; }
-  body.strip .it .k::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%;
-                              background: var(--seat); vertical-align: -2px; }
+  body.strip #thinkPanel .textwrap { flex: 1; min-height: 0; justify-content: flex-start; align-items: flex-start; }
+  body.strip .it { flex: none; box-sizing: border-box; max-width: 1440px; max-height: 320px; overflow: hidden; padding: 17px 30px 23px;
+                   background: var(--parchment); border: 8px solid var(--wood); outline: 6px solid var(--wood-dark);
+                   box-shadow: inset 0 0 0 4px var(--wood-light); }
+  body.strip .it .k { width: fit-content; margin: 0 0 4px -6px; padding: 6px 16px 8px; background: var(--parchment);
+                      border: 5px solid var(--wood-dark); font-size: 32px; line-height: 1.4; color: var(--wood-dark); }
+  /* the CSS box and the game box take the same room (borders + padding), so a text measured in one fits the other */
+  body.strip .it .tx { white-space: pre-line; overflow-wrap: anywhere; }  /* a long token (a URL, a path) wraps instead of running out of the box */
+  body.strip .it.long, body.strip .it.longer { font-size: 32px; } body.strip .it.longer .tx { line-height: 1.3; }
+  body.strip.gamebox .it { border: 20px solid transparent; border-image: var(--box-img) 64 fill / 64px / 16px stretch;  /* the tiles have a 16 px clear margin */
+                           outline: 0; box-shadow: none; background: none; padding: 6px 18px 10px; }
+  body.strip.gamebox .it .k { margin-left: -4px; border: 12px solid transparent; border-image: var(--tab-img) 20 fill / 20px stretch;
+                              background: none; padding: 0 8px; }
 </style>
 </head>
 <body>
@@ -219,8 +232,8 @@ const I18N = {
     dayCardSeason: (season, dom, year) => `${season} ${dom} · Year ${year}`,
     diarySub: (day, season, dom, year) => `Night of day ${day} · ${season} ${dom} · Year ${year}`,
     diaryTitle: who => `${who}'s diary`,
-    // ?player=pN strip: "<farmer name> · <kind>"
-    seatNick: { p1: "Claude", p2: "Gemini", p3: "GPT" },  // what the strip calls each seat
+    // ?player=pN strip: what its name tab calls each seat; blank = the seat's farmer name
+    seatNick: { p1: "", p2: "", p3: "" },
     // result lines
     optionN: n => `option ${n}`, optionNext: "continue",
     resultDone: "done", resultFailed: "failed",
@@ -578,11 +591,9 @@ async function poll() {
 // ?player=p1|p2|p3: that AI's latest think / diary / self note as a 1920x360 strip, shown at once
 const STRIP = (new URLSearchParams(location.search).get("player") || "").toLowerCase();
 const STRIP_ON = /^p[1-3]$/.test(STRIP);
-const SEAT_COLOR = { p1: "var(--saffron)", p2: "var(--aqua)", p3: "var(--grass)" };
 let names = {};
 if (STRIP_ON) {
   document.body.classList.add("strip");
-  document.body.style.setProperty("--seat", SEAT_COLOR[STRIP]);
   $("thinkText").textContent = "";  // no box over the game until the AI has a thought
 }
 
@@ -610,10 +621,32 @@ function nick(x) {
   return (id && lk("seatNick", id)) || (id && names[id]) || x;
 }
 
+// a text the box can't hold at 32 px is shown a page at a time, each page cut straight to the next
+const PAGE_MS = 9000;
+let pageTimer = 0;
 function stripShow(it) {
-  const size = it.text.length > 750 ? " longer" : it.text.length > 450 ? " long" : "";
+  clearTimeout(pageTimer);
   const who = it.label ? `${nick(STRIP)} ${it.label}` : nick(STRIP);
-  $("thinkText").innerHTML = `<div class="it${size}"><span class="k">${esc(who)}</span>${esc(it.text)}</div>`;
+  $("thinkText").innerHTML = `<div class="it"><div class="k">${esc(who)}</div><div class="tx"></div></div>`;
+  const box = $("thinkText").firstChild, tx = box.lastChild;
+  const fits = s => { tx.textContent = s; return box.scrollHeight <= box.clientHeight && box.scrollWidth <= box.clientWidth; };
+  // 36 px, then 32 px (.long), then 32 px with tighter lines (.longer), whichever first holds the whole text
+  for (const size of ["", "long", "longer"]) { box.className = "it " + size; if (fits(it.text)) break; }
+  // Thai has no spaces between words: split on the browser's word breaks
+  const words = s => typeof Intl.Segmenter === "function"
+    ? [...new Intl.Segmenter(langKey || "th", { granularity: "word" }).segment(s)].map(w => w.segment) : s.split(/(?<=\s)/);
+  const pages = [];
+  let rest = it.text;
+  while (rest && !fits(rest)) {  // the most words that fit with "…" after them
+    const w = words(rest), page = n => w.slice(0, n).join("").trimEnd() + " …";
+    let lo = 1, hi = w.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fits(page(mid))) lo = mid; else hi = mid - 1; }
+    pages.push(page(lo));
+    rest = w.slice(lo).join("").trimStart();
+  }
+  pages.push(rest);
+  const show = i => { tx.textContent = pages[i]; if (i + 1 < pages.length) pageTimer = setTimeout(show, PAGE_MS, i + 1); };
+  show(0);
 }
 
 async function stripPoll() {
@@ -686,7 +719,26 @@ async function fetchDay(n) {
   } catch (e) { return null; }
 }
 
-STRIP_ON ? stripPoll() : poll();
+// the strip's font and the game's box textures come from the mod (see the strip CSS). The CSS box stays until both
+// images load; while the game is not running they are asked for again every 5 s
+function stripStart() {
+  const font = document.createElement("style");
+  font.textContent = `@font-face { font-family: "Kanit Strip"; src: url("${API}/ui/Kanit-SemiBold.ttf"), url("fonts/Kanit-SemiBold.ttf"); }`;
+  document.head.appendChild(font);
+  const load = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(src); im.onerror = no; im.src = src; });
+  const textures = () => Promise.all([load(`${API}/ui/dialogue-box.png`), load(`${API}/ui/menu-box.png`)])
+    .then(([box, tab]) => {
+      document.body.style.setProperty("--box-img", `url("${box}")`);
+      document.body.style.setProperty("--tab-img", `url("${tab}")`);
+      document.body.classList.add("gamebox");
+    })
+    .catch(() => setTimeout(textures, 5000));
+  textures();
+  // the first text waits (up to 1.5 s) for the font, so it never shows in a fallback face
+  Promise.race([document.fonts.load('36px "Kanit Strip"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {}).finally(stripPoll);
+}
+
+STRIP_ON ? stripStart() : poll();
 </script>
 </body>
 </html>
