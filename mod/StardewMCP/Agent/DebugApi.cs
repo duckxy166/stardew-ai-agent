@@ -327,21 +327,29 @@ public static class DebugApi
             eyeColor = Hex(p.newEyeColor.Value), accessory = p.accessory.Value,
             shirt = p.shirtItem.Value?.ItemId, shirtColor = p.shirtItem.Value is { } s ? Hex(s.clothesColor.Value) : null,
             pants = p.pantsItem.Value?.ItemId, pantsColor = p.pantsItem.Value is { } t ? Hex(t.clothesColor.Value) : null,
-            favoriteThing = p.favoriteThing.Value,
+            favoriteThing = p.favoriteThing.Value, name = p.Name,
         });
         yield break;
     }
 
     /// <summary>Apply a look from the look op (every field optional): {"female","hair","hairColor","skin","eyeColor",
-    /// "accessory","shirt","shirtColor","pants","pantsColor","favoriteThing"}, colours as #RRGGBB.</summary>
+    /// "accessory","shirt","shirtColor","pants","pantsColor","favoriteThing","name"}, colours as #RRGGBB.</summary>
     private static IEnumerator SetLook(JsonElement a, CallContext c)
     {
         var p = Game1.player;
+        string? newName = null;
+        if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("name", out _))
+        {
+            var others = Game1.getAllFarmers().Where(f => f.UniqueMultiplayerID != p.UniqueMultiplayerID).Select(f => f.Name);
+            if (!CharacterSetup.TryFarmerName(S(a, "name"), others, out var name, out var error)) { c.Fail(error); yield break; }
+            newName = name;
+        }
         if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("favoriteThing", out _))
         {
             if (!CharacterSetup.TryFavoriteThing(S(a, "favoriteThing"), out var fav, out var error)) { c.Fail(error); yield break; }
             p.favoriteThing.Value = fav;
         }
+        if (newName != null) { p.Name = newName; p.displayName = newName; }
         if (B(a, "female") is bool female) p.changeGender(!female);
         if (Has(a, "hair")) p.changeHairStyle(I(a, "hair", 0));
         if (Color(a, "hairColor") is { } hair) p.changeHairColor(hair);
