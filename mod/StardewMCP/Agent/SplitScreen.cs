@@ -189,10 +189,12 @@ public static class SplitScreen
                 _menuTicks[screen] = 0;
                 var newName = NameFor(screen);
                 _helper.Reflection.GetField<TextBox>(cc, "nameBox").GetValue().Text = newName;
-                _helper.Reflection.GetField<TextBox>(cc, "favThingBox").GetValue().Text = "Farming";
+                // Keep a Favorite Thing the farmhand already has (set_look gives each AI its own); "Farming" only fills a blank.
+                var favorite = string.IsNullOrWhiteSpace(Game1.player.favoriteThing.Value) ? "Farming" : Game1.player.favoriteThing.Value;
+                _helper.Reflection.GetField<TextBox>(cc, "favThingBox").GetValue().Text = favorite;
                 Game1.player.Name = newName;
                 Game1.player.displayName = newName;
-                Game1.player.favoriteThing.Value = "Farming";
+                Game1.player.favoriteThing.Value = favorite;
                 if (string.IsNullOrEmpty(Game1.player.farmName.Value))
                     Game1.player.farmName.Value = Game1.MasterPlayer.farmName.Value;
                 _monitor.Log($"Split-screen: screen {screen + 1} creates farmhand '{newName}'", LogLevel.Info);
