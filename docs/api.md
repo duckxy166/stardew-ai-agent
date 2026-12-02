@@ -12,6 +12,8 @@ nothing else in the mod is a public contract.
 | `/mcp`, `/mcp/p1` … `/mcp/p3` | MCP endpoints (streamable HTTP), one per farmer. `/mcp` is `/mcp/p1`. `?breaks=1` turns on [session breaks](configuration.md#long-runs) for that client |
 | `/overlay` | Live thoughts and actions; add it to OBS as a browser source (`?player=p2` for one seat, `&mock=1` for sample text without the game, `?lang=English` for the UI language) |
 | `/replay` (also `/`) | Day-by-day replay of the logs |
+| `/ui/dialogue-box.png`, `/ui/menu-box.png` | The game's dialogue box and small menu box, cut from the menu texture the game has loaded (a recolour mod shows too), as 9-slice images (64 px and 20 px slices) for the overlay strip. `503` until the game has loaded it |
+| `/ui/Kanit-SemiBold.ttf` | The overlay strip's font (SIL Open Font License, `assets/fonts/OFL.txt`) |
 | `/api/contract` | What a client can rely on: `apiVersion`, `modVersion`, every tool (`name`, `instant`, `instantFor`), every reason code, and the timing to fit client timeouts to (`maxHeldSeconds`, `thinkTimeoutSeconds`, `actionTimeoutSeconds`). See [Versions](#versions) |
 | `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
 | `/api/control` | [Run control](#run-control): `POST {"action": "pause" \| "resume" \| "stop_after_day" \| "stop_now" \| "clear_stop"}`; `GET` reads the flags |
