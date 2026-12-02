@@ -66,7 +66,7 @@ curl -X POST localhost:8770/api/debug/p1/save -d "{}"
 ```
 
 Loading that save starts the same day at the saved time. Pants are in the seat colour the strips use
-(P1 orange พี่ส้ม, P2 blue พี่ฟ้า, P3 green พี่เขียว).
+(P1 orange ส้ม, P2 blue ฟ้า, P3 green เขียว).
 
 To design a look: `POST /api/debug/p1/makeover` opens the full character creator on P1's screen with the mouse unlocked
 (farmhand screens take no mouse). Press OK, read it with `POST /api/debug/p1/look`, put it in `runner/looks.json` under

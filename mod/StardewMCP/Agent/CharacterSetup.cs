@@ -71,6 +71,19 @@ public static class CharacterSetup
     /// <summary>One line of free text from a client: no line breaks, trimmed.</summary>
     public static string Clean(string s) => s.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
 
+    /// <summary>A farmer's name for <c>set_look</c>: cleaned, 1 to <see cref="MaxText"/> characters, and not the name of
+    /// another farmer (<paramref name="others"/>, compared without case): seats and nicknames are matched by name.</summary>
+    public static bool TryFarmerName(string raw, IEnumerable<string> others, out string name, out string error)
+    {
+        name = Clean(raw);
+        var n = name;
+        error = n.Length == 0 ? "name is empty"
+            : n.Length > MaxText ? $"name \"{n}\" is {n.Length} characters; the limit is {MaxText}"
+            : others.Any(o => string.Equals(o?.Trim(), n, StringComparison.OrdinalIgnoreCase)) ? $"another farmer is already called \"{n}\""
+            : "";
+        return error.Length == 0;
+    }
+
     /// <summary>A Favorite Thing for <c>set_look</c>: cleaned, 1 to <see cref="MaxText"/> characters.</summary>
     public static bool TryFavoriteThing(string raw, out string favorite, out string error)
     {

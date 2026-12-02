@@ -98,6 +98,24 @@ public class CharacterSetupTests
     }
 
     [Fact]
+    public void Farmer_name_is_cleaned_and_kept_in_thai()
+    {
+        Assert.True(CharacterSetup.TryFarmerName(" ส้ม ", new[] { "ฟ้า", "เขียว" }, out var name, out var error), error);
+        Assert.Equal("ส้ม", name);
+    }
+
+    [Theory]
+    [InlineData("  ")]
+    [InlineData("a farmer name far too long")]
+    [InlineData("ฟ้า")]
+    [InlineData("CAMERA")]
+    public void Farmer_name_must_fit_and_be_free(string raw)
+    {
+        Assert.False(CharacterSetup.TryFarmerName(raw, new[] { "ฟ้า", "Camera" }, out _, out var error));
+        Assert.NotEmpty(error);
+    }
+
+    [Fact]
     public void Pet_type_matches_without_case()
     {
         Assert.True(CharacterSetup.TryPet("dog", "2", " Mochi ", Pets, out var type, out var name, out var error), error);

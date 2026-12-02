@@ -35,8 +35,8 @@ Before day 1 a runner can give each farmer the look an AI chose (`/api/debug/p{N
 | Op | Body | What it does |
 |---|---|---|
 | `look_options` | none | JSON: `slots` (`skin`, `hair`, `shirt`, `pants`, `accessory`), each a list of `{"number", "value"}` where `number` is what the game's character creator shows and `value` is what `set_look` takes; `notes` (accessory 1 is none, and any number shown for more than one shirt or pants); `pets`, the `{"type", "breed"}` pairs the farm creator offers |
-| `look` | none | This farmer's look as JSON that `set_look` takes back, including `female` and `favoriteThing` |
-| `set_look` | `{"female", "hair", "hairColor", "skin", "eyeColor", "accessory", "shirt", "shirtColor", "pants", "pantsColor", "favoriteThing"}`, every field optional, colours as `#RRGGBB` | Changes this farmer's look, gender and Favorite Thing (at most 20 characters). A farmhand that joins keeps its Favorite Thing; only a blank one becomes "Farming" |
+| `look` | none | This farmer's look as JSON that `set_look` takes back, including `female`, `favoriteThing` and `name` |
+| `set_look` | `{"female", "hair", "hairColor", "skin", "eyeColor", "accessory", "shirt", "shirtColor", "pants", "pantsColor", "favoriteThing", "name"}`, every field optional, colours as `#RRGGBB` | Changes this farmer's look, gender, Favorite Thing and name (each at most 20 characters; a name another farmer has is refused). The name is what villagers call the farmer and what the other farmers and the overlay see; a farmhand's name must stay the same as its seat's `Name` in the config, which is how the mod finds its cabin on the next launch. A farmhand that joins keeps its Favorite Thing; only a blank one becomes "Farming" |
 | `set_pet` | `{"type": "Cat" \| "Dog", "breed": "0", "name": "Mochi"}` on `p1` | The farm's pet type, breed and name. A pet that exists changes now; otherwise the choice is saved with the farm and applied within a second of the pet arriving (Marnie's cutscene is skipped and the game would give it a default name). `name` may be empty to keep the game's |
 
 ## Run control
