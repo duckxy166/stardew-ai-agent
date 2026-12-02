@@ -62,6 +62,8 @@ public static class DebugApi
             Op("separate_wallets", SeparateWallets),
             Op("makeover", Makeover),
             Op("look", LookOp),
+            Op("portrait", Portrait),
+            Op("catalog", Catalog),
             Op("set_look", SetLook),
             Op("look_options", LookOptions),
             Op("set_pet", SetPet),
@@ -330,6 +332,136 @@ public static class DebugApi
             favoriteThing = p.favoriteThing.Value, name = p.Name,
         });
         yield break;
+    }
+
+    /// <summary>Draw this farmer whole, as the character creator shows it, from the front, the side and the back on a
+    /// plain grey ground, and save it as PNG: {"path"} (default %TEMP%/stardew-portrait-&lt;id&gt;.png), {"scale"} 1-4
+    /// (default 3: three times the size the game draws it). A copy of the farmer is drawn, so the real one stays
+    /// where it is (in bed, mid-walk) and nothing on screen changes.</summary>
+    private static IEnumerator Portrait(JsonElement a, CallContext c)
+    {
+        int scale = Math.Clamp(I(a, "scale", 3), 1, 4);
+        var path = S(a, "path");
+        if (path.Length == 0) path = Path.Combine(Path.GetTempPath(), $"stardew-portrait-{Game1.player.UniqueMultiplayerID}.png");
+        var who = Game1.player.CreateFakeEventFarmer();
+        // front, side, back: the creator's own turn buttons show the same three
+        var size = DrawFarmers(path, new[] { (who, 2), (who, 1), (who, 0) }, columns: 3, scale, firstLabel: 0);
+        c.Result = $"{path} ({size}, front, side, back)";
+        yield break;
+    }
+
+    /// <summary>A catalogue page: every value given for one slot, each on a copy of this farmer seen from the front and
+    /// numbered, so a choice can be made by how it looks. {"slot": "hair"|"skin"|"accessory"|"shirt"|"pants",
+    /// "values": [1-60 values as look_options gives them], "first" (the number of the first, default 1), "female"
+    /// (the body to dress, default this farmer's), "columns" 1-12 (default 8), "scale" 1-4 (default 2), "path"}.
+    /// Pants are shown in this farmer's pants colour; shirts in their own colour.</summary>
+    private static IEnumerator Catalog(JsonElement a, CallContext c)
+    {
+        var slot = S(a, "slot");
+        if (slot is not ("hair" or "skin" or "accessory" or "shirt" or "pants")) { c.Fail("slot must be hair, skin, accessory, shirt or pants"); yield break; }
+        if (!a.TryGetProperty("values", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is 0 or > 60)
+        { c.Fail("values: a list of 1-60 values from look_options"); yield break; }
+        int first = I(a, "first", 1), columns = Math.Clamp(I(a, "columns", 8), 1, 12), scale = Math.Clamp(I(a, "scale", 2), 1, 4);
+        var path = S(a, "path");
+        if (path.Length == 0) path = Path.Combine(Path.GetTempPath(), $"stardew-catalog-{slot}-{first}.png");
+        var female = B(a, "female");
+        var cells = new List<(StardewValley.Farmer, int)>();
+        foreach (var v in list.EnumerateArray())
+        {
+            var value = v.ValueKind == JsonValueKind.Number ? v.GetInt32().ToString() : v.GetString() ?? "";
+            var who = Game1.player.CreateFakeEventFarmer();
+            if (female is bool f) who.changeGender(!f);
+            if (!Dress(who, slot, value, out var error)) { c.Fail(error); yield break; }
+            cells.Add((who, 2));
+        }
+        var size = DrawFarmers(path, cells, columns, scale, first);
+        c.Result = $"{path} ({size}, {slot} {first}-{first + cells.Count - 1})";
+    }
+
+    /// <summary>Put one look_options value of a slot on a farmer, the way set_look does.</summary>
+    private static bool Dress(StardewValley.Farmer who, string slot, string value, out string error)
+    {
+        error = "";
+        if (slot is "hair" or "skin" or "accessory")
+        {
+            if (!int.TryParse(value, out var n)) { error = $"{slot} value {value} is not a number"; return false; }
+            if (slot == "hair") who.changeHairStyle(n);
+            else if (slot == "skin") who.changeSkinColor(n, force: true);
+            else who.changeAccessory(n);
+        }
+        else if (slot == "shirt")
+        {
+            if (!ItemRegistry.Exists("(S)" + value)) { error = $"unknown shirt {value}"; return false; }
+            who.Equip(new StardewValley.Objects.Clothing(value), who.shirtItem);
+            who.shirt.Value = "-1";
+        }
+        else
+        {
+            if (!ItemRegistry.Exists("(P)" + value)) { error = $"unknown pants {value}"; return false; }
+            var colour = Game1.player.GetPantsColor();
+            who.Equip(new StardewValley.Objects.Clothing(value), who.pantsItem);
+            who.pants.Value = "-1";
+            who.changePantsColor(colour);
+        }
+        who.UpdateClothing();
+        who.FarmerRenderer.MarkSpriteDirty();
+        return true;
+    }
+
+    /// <summary>Draw farmers in a grid on plain grey and save it as PNG; returns "WxH". Each is drawn the creator's way (scale
+    /// 1, FrontToBack: FarmerRenderer puts the eyes, shirt and hair at offsets that ignore its scale argument), then the
+    /// whole picture is enlarged with sharp pixels. firstLabel &gt; 0 numbers the cells from it.</summary>
+    private static string DrawFarmers(string path, IReadOnlyList<(StardewValley.Farmer who, int direction)> cells, int columns, int scale, int firstLabel)
+    {
+        const int FigW = 16 * 4, FigH = 32 * 4, CellW = FigW + 16, CellH = FigH + 16;
+        int rows = (cells.Count + columns - 1) / columns, cols = Math.Min(columns, cells.Count);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (dir != null) Directory.CreateDirectory(dir);
+        var gd = Game1.graphics.GraphicsDevice;
+        var previous = gd.GetRenderTargets();
+        using var small = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, CellW * cols, CellH * rows);
+        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, small.Width * scale, small.Height * scale);
+        try
+        {
+            using var b = new Microsoft.Xna.Framework.Graphics.SpriteBatch(gd);
+            gd.SetRenderTarget(small);
+            gd.Clear(Microsoft.Xna.Framework.Color.Transparent);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var (who, direction) = cells[i];
+                who.faceDirection(direction);
+                who.FarmerSprite.StopAnimation();
+                b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.FrontToBack, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                    Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+                who.FarmerRenderer.draw(b, who.FarmerSprite.CurrentAnimationFrame, who.FarmerSprite.CurrentFrame,
+                    who.FarmerSprite.SourceRect, new Microsoft.Xna.Framework.Vector2(i % cols * CellW + 8, i / cols * CellH + 8),
+                    Microsoft.Xna.Framework.Vector2.Zero, 0.8f, Microsoft.Xna.Framework.Color.White, 0f, 1f, who);
+                b.End();
+            }
+            gd.SetRenderTarget(target);
+            gd.Clear(new Microsoft.Xna.Framework.Color(140, 140, 140));  // plain mid grey: colours read as they are
+            b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+            b.Draw(small, new Microsoft.Xna.Framework.Rectangle(0, 0, target.Width, target.Height), Microsoft.Xna.Framework.Color.White);
+            if (firstLabel > 0)
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var label = (firstLabel + i).ToString();
+                    var at = new Microsoft.Xna.Framework.Vector2(i % cols * CellW * scale + 4, i / cols * CellH * scale + 2);
+                    var box = Game1.smallFont.MeasureString(label);
+                    b.Draw(Game1.staminaRect, new Microsoft.Xna.Framework.Rectangle((int)at.X - 2, (int)at.Y, (int)box.X + 8, (int)box.Y),
+                        Microsoft.Xna.Framework.Color.Black * 0.75f);
+                    b.DrawString(Game1.smallFont, label, at + new Microsoft.Xna.Framework.Vector2(2, 0), Microsoft.Xna.Framework.Color.White);
+                }
+            b.End();
+        }
+        finally
+        {
+            gd.SetRenderTargets(previous);
+        }
+        using (var fs = File.Create(path))
+            target.SaveAsPng(fs, target.Width, target.Height);
+        return $"{target.Width}x{target.Height}";
     }
 
     /// <summary>Apply a look from the look op (every field optional): {"female","hair","hairColor","skin","eyeColor",
