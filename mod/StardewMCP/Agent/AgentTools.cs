@@ -76,7 +76,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "think",
-                Description = $"Say what you are thinking/planning, IN {Lang.ToUpperInvariant()}, 1-3 sentences. It is your private thought: nobody else in the game sees it. Talk to yourself like a person, with no tile coordinates, decimals or tool names. Call this before each new plan and whenever something surprising happens. Game time is frozen while you think.",
+                Description = $"Say what you are thinking/planning, IN {Lang.ToUpperInvariant()}, 1-3 sentences. It is your private thought: nobody else in the game sees it. Talk to yourself like a person, with no tile coordinates, decimals or tool names. Before you start something new (an action other than the one you just did), you must call this and say what you decided to do and why: the action is refused until you do. Also call it whenever something surprising happens. Game time is frozen while you think.",
                 Schema = Obj(new { text = Str($"Your thought in {Lang}") }, "text"),
                 Instant = true, NeedsWorld = false, AppendStatus = false,
                 Run = Think
@@ -258,7 +258,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "go_to_bed",
-                Description = "End the day: walk home to your bed and sleep. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
+                Description = "Walk home to your bed and sleep. Night, and the next day, start only once every farmer is in bed; until then you lie awake in bed. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
                 Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
                 Run = GoToBed
             }
@@ -466,11 +466,12 @@ public static partial class AgentTools
     internal static void StartWalk(GameLocation loc, IReadOnlyList<Vector2> route)
     {
         if (route.Count == 0) return;
-        // A route out of a tile walled in on all four sides starts diagonally (Pathfinder.FindPathToAny): the farmer is wedged
-        // into a wall, where the game's own movement can't get it out. Put it on that first tile (day 4 of the soundtest run:
-        // Lewis walked through a farmer and left it inside his house wall at Town (64,85) for 15 game hours).
+        // A route whose first tile is not a plain step away lifts the farmer out (Pathfinder.FindPathToAny): diagonally out of
+        // a wall it is wedged into (day 4 of the soundtest run: Lewis walked through a farmer and left it inside his house
+        // wall at Town (64,85) for 15 game hours), or up to 3 tiles out of a pocket that leads nowhere (Season 1 day 1: the
+        // corner beside Willy's shop at Beach (29,32)). The game's own movement can't get it out: put it on that first tile.
         var here = P.TilePoint;
-        if (WalkMath.Steps(here, route[0].ToPoint()) == 1 && route[0].X != here.X && route[0].Y != here.Y)
+        if (Math.Abs(route[0].X - here.X) + Math.Abs(route[0].Y - here.Y) != 1)
         {
             P.setTileLocation(route[0]);
             route = route.Skip(1).ToList();
@@ -1430,13 +1431,14 @@ public static partial class AgentTools
             yield break;
         }
 
-        // Bed in the morning is a choice, but a wide-awake farmer is told so once a day: the valley is still open.
+        // Bed before 17:00 with energy to spare is a choice: once a day the farmer gets the facts of that choice and confirms it.
+        // Facts only, no suggestion of what to do instead (user 2026-12-03: nothing in prompts or results may steer how they live).
         if (Game1.timeOfDay < 1700 && P.Stamina > P.MaxStamina / 4 && Rt.EarlyBedDay != AgentLog.FarmDay)
         {
             Rt.EarlyBedDay = AgentLog.FarmDay;
-            c.Fail(Reasons.NotReady, $"It's only {WorldText.FormatTime(Game1.timeOfDay)} and you aren't tired at all (energy {(int)P.Stamina}/{P.MaxStamina}): " +
-                                     "lying down now you'd just stare at the ceiling. The shops, the townspeople, the beach and the mines are all open for hours yet. " +
-                                     "Call go_to_bed again if you really mean to sleep this early.");
+            c.Fail(Reasons.NotReady, $"It is {WorldText.FormatTime(Game1.timeOfDay)} and your energy is {(int)P.Stamina}/{P.MaxStamina}. " +
+                                     "The day runs until 2:00 AM, and night starts only when every farmer is in bed: until then you lie awake in bed. " +
+                                     "Call go_to_bed again to go to bed now.");
             yield break;
         }
 

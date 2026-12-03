@@ -541,8 +541,8 @@ public static partial class AgentTools
         var them = Romance.FarmerOf(mate);
         if (!SameMap(them))
         {
-            c.Fail(Reasons.NotHere, $"{label} is a fellow farmer and is not on this map. Farmers talk with say, which they hear only when you are on their screen: " +
-                                    "go and find them, then talk_to them again or say(text=...).");
+            c.Fail(Reasons.NotHere, $"{label} is a fellow farmer and is not on this map. Farmers talk with say, which every player reads wherever they are: " +
+                                    "use say(text=...), or go and find them and talk_to them again.");
             yield break;
         }
         if (!go)

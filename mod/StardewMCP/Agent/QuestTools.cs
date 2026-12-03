@@ -357,7 +357,8 @@ public static partial class AgentTools
         }
         var me = P.TilePoint;
         var ordered = tiles
-            .OrderBy(t => Loc.doesTileHaveProperty(t.X, t.Y, "Action", "Buildings")?.Contains("daily", StringComparison.OrdinalIgnoreCase) == true ? 0 : 1)
+            // a plain "Billboard" is the calendar; the Help Wanted board carries an argument ("Billboard True")
+            .OrderBy(t => (Loc.doesTileHaveProperty(t.X, t.Y, "Action", "Buildings") ?? "").Trim().Contains(' ') ? 0 : 1)
             .ThenBy(t => Math.Abs(t.X - me.X) + Math.Abs(t.Y - me.Y))
             .ToList();
 
@@ -367,7 +368,11 @@ public static partial class AgentTools
         foreach (var t in ordered)
         {
             if (tried.Count >= 4) break;
-            if (tried.Any(p => Math.Abs(p.X - t.X) + Math.Abs(p.Y - t.Y) <= 1)) continue;
+            // skip the other tiles of a board already tried, not the next board along (2026-12-03: the calendar
+            // at (41,56) hid the Help Wanted board beside it, so every accept_quest failed)
+            var action = Loc.doesTileHaveProperty(t.X, t.Y, "Action", "Buildings");
+            if (tried.Any(p => Math.Abs(p.X - t.X) + Math.Abs(p.Y - t.Y) <= 1
+                && Loc.doesTileHaveProperty(p.X, p.Y, "Action", "Buildings") == action)) continue;
             tried.Add(t);
 
             var sub = new CallContext();

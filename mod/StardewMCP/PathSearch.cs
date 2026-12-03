@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 
 namespace StardewMCP;
@@ -31,8 +32,32 @@ public sealed class AvoidingGrid : IWalkableGrid
 // tests (mod/StardewMCP.Tests) compile this file without any Stardew assembly.
 public partial class Pathfinder
 {
+    /// <summary>
+    /// Whether a bedroom door's lock keeps a farmer off its tile. <paramref name="action"/> is the tile's "Door Name1 Name2"
+    /// property; <paramref name="mayEnter"/> says whether the farmer may enter that villager's room (2+ hearts, married, or
+    /// the game's "doorUnlock" mail). A plain "Door" (no names) or any other action never locks.
+    /// </summary>
+    public static bool DoorLocks(string? action, Func<string, bool> mayEnter)
+    {
+        if (string.IsNullOrWhiteSpace(action)) return false;
+        var parts = action.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!parts[0].Equals("Door", StringComparison.OrdinalIgnoreCase) || parts.Length == 1) return false;
+        for (int i = 1; i < parts.Length; i++)
+            if (!int.TryParse(parts[i], out _) && mayEnter(parts[i])) return false;
+        return true;
+    }
+
     /// <summary>Tiles expanded before giving up; big maps (Farm, Forest) need tens of thousands.</summary>
     private const int ExpandLimit = 60000;
+
+    /// <summary>A start whose whole walkable area is at most this many tiles is shut in (see <see cref="FindPathToAny"/>).</summary>
+    private const int PocketLimit = 24;
+
+    /// <summary>How far (in tiles, any direction) a farmer shut in a pocket may be lifted out to open ground.</summary>
+    private const int PocketJump = 3;
+
+    /// <summary>Areas next to a shut-in start that are tried before giving up.</summary>
+    private const int PocketTries = 4;
 
     private static readonly Point[] Moves = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
     private static readonly Point[] Diagonals = { new(1, -1), new(1, 1), new(-1, 1), new(-1, -1) };
@@ -53,6 +78,10 @@ public partial class Pathfinder
     /// when none of them can be stood on or reached. One search, however many goals (the tiles around a villager).
     /// A start walled in on all four sides may step out diagonally: the farmer is wedged into a wall (a villager walked
     /// through it), and the first step of such a route is the one tile the walk snaps the farmer onto.
+    /// A start shut in a pocket of at most <see cref="PocketLimit"/> tiles that leads nowhere is lifted out the same way: the
+    /// route starts on the nearest open tile within <see cref="PocketJump"/> that leads to the goal (Season 1 day 1: a
+    /// farmer who closed Willy's "gone fishing" letter stood in a pocket beside the Fish Shop at Beach (29,32), and every
+    /// walk, travel and go_to_bed failed until the night).
     /// </summary>
     public List<Vector2>? FindPathToAny(IWalkableGrid grid, Vector2 start, IEnumerable<Point> goals)
     {
@@ -63,6 +92,51 @@ public partial class Pathfinder
         targets.RemoveWhere(t => !Walkable(grid, t));
         if (targets.Count == 0)
             return null;
+
+        var route = Search(grid, from, targets, out var reached);
+        // Not around villagers kept out of the way: a lift past them would jump through Sam in his door, not wait for him.
+        if (route != null || reached == null || reached.Count > PocketLimit || grid is AvoidingGrid)
+            return route;
+
+        // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area).
+        var outside = new List<Point>();
+        for (int dx = -PocketJump; dx <= PocketJump; dx++)
+            for (int dy = -PocketJump; dy <= PocketJump; dy++)
+            {
+                var t = new Point(from.X + dx, from.Y + dy);
+                if (!reached.Contains(t) && Walkable(grid, t))
+                    outside.Add(t);
+            }
+        var tried = new HashSet<Point>();
+        int tries = 0;
+        foreach (var t in outside.OrderBy(t => Math.Abs(t.X - from.X) + Math.Abs(t.Y - from.Y)).ThenBy(t => t.Y).ThenBy(t => t.X))
+        {
+            if (tried.Contains(t))
+                continue; // part of an area already tried
+            if (targets.Contains(t))
+                return new List<Vector2> { t.ToVector2() };
+            if (++tries > PocketTries)
+                break;
+            var rest = Search(grid, t, targets, out var area);
+            if (rest != null)
+            {
+                rest.Insert(0, t.ToVector2());
+                return rest;
+            }
+            if (area == null)
+                break; // a big open map that still can't reach the goal: a lift would not help
+            tried.UnionWith(area);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The A* itself. <paramref name="reached"/> is every tile it stood on when it ran out of tiles without finding a goal
+    /// (the start's whole walkable area), or null when it found one or gave up at <see cref="ExpandLimit"/>.
+    /// </summary>
+    private List<Vector2>? Search(IWalkableGrid grid, Point from, HashSet<Point> targets, out HashSet<Point>? reached)
+    {
+        reached = null;
 
         var steps = new Dictionary<Point, int> { [from] = 0 };
         var parent = new Dictionary<Point, Point>();
@@ -90,7 +164,7 @@ public partial class Pathfinder
             if (!done.Add(tile))
                 continue; // stale queue entry
             if (done.Count > ExpandLimit)
-                break;
+                return null;
 
             int cost = steps[tile] + 1;
             foreach (var move in Moves)
@@ -105,6 +179,7 @@ public partial class Pathfinder
                 frontier.Enqueue(next, cost + Nearest(next, targets));
             }
         }
+        reached = done;
         return null;
     }
 

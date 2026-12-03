@@ -12,6 +12,21 @@ public class PathfinderTests
 
     private static List<(int X, int Y)> Steps(IEnumerable<Vector2> route) => route.Select(t => ((int)t.X, (int)t.Y)).ToList();
 
+    /// <summary>The start's walkable area (four-way, the start itself counted) is a pocket of at most 24 tiles.</summary>
+    private static bool Shut(TextGrid map, Vector2 start)
+    {
+        var seen = new HashSet<(int, int)> { ((int)start.X, (int)start.Y) };
+        var queue = new Queue<(int X, int Y)>(seen);
+        while (queue.Count > 0)
+        {
+            var (x, y) = queue.Dequeue();
+            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                if (map.Open(nx, ny) && seen.Add((nx, ny)))
+                    queue.Enqueue((nx, ny));
+        }
+        return seen.Count <= 24;
+    }
+
     /// <summary>
     /// The route must start next to <paramref name="start"/>, move one tile at a time, only touch open tiles and end on
     /// <paramref name="goal"/>. Only the first step out of a start walled in on all four sides may be diagonal.
@@ -70,10 +85,13 @@ public class PathfinderTests
     [Fact]
     public void Unreachable_goal_gives_null()
     {
+        // The start's side holds 30 tiles: more than a pocket, so nobody is lifted over the wall.
         var map = new TextGrid(
-            "S.#.G",
-            "..#..",
-            "..#..");
+            "S.....#.G",
+            "......#..",
+            "......#..",
+            "......#..",
+            "......#..");
         Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
@@ -157,6 +175,8 @@ public class PathfinderTests
             var route = Route(map, start, goal);
             int? expected = map.ShortestSteps((int)start.X, (int)start.Y, (int)goal.X, (int)goal.Y);
 
+            if (expected == null && route != null && Shut(map, start))
+                continue; // a start shut in a small pocket is lifted out (its own test above)
             if (expected == null)
                 Assert.Null(route);
             else
@@ -190,6 +210,53 @@ public class PathfinderTests
     }
 
     [Fact]
+    public void A_start_shut_in_a_small_pocket_is_lifted_to_the_nearest_open_ground()
+    {
+        // Season 1 day 1: the farmer closed Willy's "gone fishing" letter and stood in a pocket beside the Fish Shop at
+        // Beach (29,32). Every walk, travel_to and go_to_bed failed until the night.
+        var map = new TextGrid(
+            "..........",
+            "...####...",
+            "...#S.#...",
+            "...####...",
+            ".........G");
+        var start = map.Find('S');
+        var goal = map.Find('G');
+        var route = Route(map, start, goal);
+        Assert.NotNull(route);
+        var steps = Steps(route!);
+        Assert.Equal((4, 0), steps[0]); // two tiles up, over the wall: the nearest open tile outside the pocket
+        for (int i = 1; i < steps.Count; i++)
+        {
+            Assert.Equal(1, Math.Abs(steps[i].X - steps[i - 1].X) + Math.Abs(steps[i].Y - steps[i - 1].Y));
+            Assert.True(map.Open(steps[i].X, steps[i].Y));
+        }
+        Assert.Equal(((int)goal.X, (int)goal.Y), steps[^1]);
+    }
+
+    [Fact]
+    public void A_big_closed_area_is_not_a_pocket_and_nobody_is_lifted_out()
+    {
+        // A fenced field of 156 tiles with no way out is a real dead end, not a glitch: no lift over the fence.
+        var map = new TextGrid(
+            "###############...",
+            "#S............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "###############..G");
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
+    }
+
+    [Fact]
     public void A_start_with_one_open_side_never_cuts_a_corner()
     {
         var map = new TextGrid(
@@ -197,19 +264,24 @@ public class PathfinderTests
             "#S###",
             "###..",
             ".....");
-        // (2,2) is diagonal to S, but S can walk up, so it stays shut in with (1,0).
-        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 3)));
-        Assert.NotNull(Route(map, map.Find('S'), new Vector2(1, 0)));
+        // (2,2) is diagonal to S, but S can walk up, so it never steps out diagonally. Shut in with (1,0), it is lifted
+        // to the nearest open tile that leads on instead of cutting the corner.
+        var route = Route(map, map.Find('S'), new Vector2(4, 3));
+        Assert.NotNull(route);
+        Assert.Equal((1, 3), Steps(route!)[0]); // two tiles down, the nearest open tile
+        Assert.Equal(new List<(int X, int Y)> { (1, 0) }, Steps(Route(map, map.Find('S'), new Vector2(1, 0))!));
     }
 
     [Fact]
-    public void A_start_walled_in_on_all_eight_sides_has_no_route()
+    public void A_start_walled_in_on_all_eight_sides_is_lifted_to_the_nearest_open_tile()
     {
+        // Season 1 day 1: Beach (29,32) beside Willy's shop door, walled in on all eight sides.
         var map = new TextGrid(
             "###..",
             "#S#..",
             "###..");
-        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 1)));
+        var route = Route(map, map.Find('S'), new Vector2(4, 1));
+        Assert.Equal(new List<(int X, int Y)> { (3, 1), (4, 1) }, Steps(route!));
     }
 
     // ------------------------------------------------------------------ AvoidingGrid (re-plan around villagers)
@@ -294,6 +366,8 @@ public class PathfinderTests
             var route = RouteToAny(map, start, goals);
             var best = goals.Select(g => map.ShortestSteps((int)start.X, (int)start.Y, g.X, g.Y)).Where(n => n != null).Min();
 
+            if (best == null && route != null && Shut(map, start))
+                continue; // a start shut in a small pocket is lifted out
             if (best == null)
                 Assert.Null(route);
             else
@@ -305,4 +379,18 @@ public class PathfinderTests
             }
         }
     }
+
+    [Theory]
+    [InlineData("Door Vincent", false, true)]      // Season 1 day 1: Vincent's room, 0 hearts
+    [InlineData("Door Vincent", true, false)]      // 2+ hearts (or unlocked once)
+    [InlineData("Door", false, false)]             // a plain door has no lock
+    [InlineData("Door Sam Vincent", false, true)]
+    [InlineData("Warp 4 24 Town", false, false)]
+    [InlineData(null, false, false)]
+    public void Bedroom_door_lock_follows_the_game(string? action, bool friends, bool locks) =>
+        Assert.Equal(locks, Pathfinder.DoorLocks(action, _ => friends));
+
+    [Fact]
+    public void Bedroom_door_opens_for_any_one_of_its_villagers() =>
+        Assert.False(Pathfinder.DoorLocks("Door Sam Vincent", n => n == "Vincent"));
 }
