@@ -97,10 +97,10 @@ public static class SocialTools
         new()
         {
             Name = "say",
-            Description = "Say something out loud: it appears above your head and in the chat box. Only players who can see you " +
-                          "hear it (the same place, close enough to be in their view, the way look lists players in view). To talk to " +
-                          "someone, go and find them first. Keep it short. Write @name to call a player who can hear you: it " +
-                          "stops what they are doing (walking, waiting, farming) so they read it at once.",
+            Description = "Say something in the shared chat: it appears above your head and in the chat box, and every other " +
+                          "player reads it wherever they are (the farm, town or the mines). Saying where you are does not bring " +
+                          "anyone to you: to hand over an item or stand together, you still have to meet. Keep it short. Write " +
+                          "@name to call a player: it stops what they are doing (walking, waiting, farming) so they read it at once.",
             Schema = AgentTools.Obj(new { text = AgentTools.Str("What you say") }, "text"),
             Instant = true, AppendStatus = false, Run = Say
         },
@@ -239,8 +239,9 @@ public static class SocialTools
         if (text.Length == 0) { c.Fail("text is empty"); yield break; }
         var me = Game1.player;
 
-        // Heard only on screens that show the speaker: in the video a line appears on the speaker's and the listeners' screens.
-        var heard = OtherAis().Where(s => s.State is ScreenState st && st.Sees(me)).ToList();
+        // One shared chat (user 2026-12-03): every other player reads it wherever they are, and an @name stops them
+        // even far away. Until then only players in view heard it: 11 of 48 lines in days 1-9 reached nobody.
+        var heard = OtherAis().ToList();
         int maxMs = Math.Max(1, AgentTools.Config.ChatSeconds) * 1000;
         var screens = heard.Select(s => s.Id).Append(Me).ToHashSet();
         Speech.Add(me.currentLocation.NameOrUniqueName, new Spoken(me.UniqueMultiplayerID, text, BubbleText.Wrap(text, BubbleChars, BubbleLines), screens),
@@ -251,7 +252,7 @@ public static class SocialTools
         Perception.OnSay(Players.ById(Me)!, text, heard);
         AgentTools.Rt.Log.Add("say", text: text, args: new { heard = heard.Select(s => s.Id).ToList() });
         c.Result = heard.Count == 0
-            ? $"You said: \"{text}\", but nobody was close enough to hear it. Find the others first."
+            ? $"You said: \"{text}\", but no other player is in the game to read it."
             : $"You said: \"{text}\". Heard by {string.Join(", ", heard.Select(Label))}.";
     }
 
