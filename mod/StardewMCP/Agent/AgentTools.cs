@@ -258,7 +258,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "go_to_bed",
-                Description = "End the day: walk home to your bed and sleep. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
+                Description = "Walk home to your bed and sleep. Night, and the next day, start only once every farmer is in bed; until then you lie awake in bed. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
                 Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
                 Run = GoToBed
             }
