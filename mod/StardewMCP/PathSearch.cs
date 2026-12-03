@@ -41,6 +41,9 @@ public partial class Pathfinder
     /// <summary>How far (in tiles, any direction) a farmer shut in a pocket may be lifted out to open ground.</summary>
     private const int PocketJump = 3;
 
+    /// <summary>Areas next to a shut-in start that are tried before giving up.</summary>
+    private const int PocketTries = 4;
+
     private static readonly Point[] Moves = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
     private static readonly Point[] Diagonals = { new(1, -1), new(1, 1), new(-1, 1), new(-1, -1) };
 
@@ -61,7 +64,7 @@ public partial class Pathfinder
     /// A start walled in on all four sides may step out diagonally: the farmer is wedged into a wall (a villager walked
     /// through it), and the first step of such a route is the one tile the walk snaps the farmer onto.
     /// A start shut in a pocket of at most <see cref="PocketLimit"/> tiles that leads nowhere is lifted out the same way: the
-    /// route starts on the nearest open tile within <see cref="PocketJump"/> that is not itself shut in (Season 1 day 1: a
+    /// route starts on the nearest open tile within <see cref="PocketJump"/> that leads to the goal (Season 1 day 1: a
     /// farmer who closed Willy's "gone fishing" letter stood in a pocket beside the Fish Shop at Beach (29,32), and every
     /// walk, travel and go_to_bed failed until the night).
     /// </summary>
@@ -76,10 +79,11 @@ public partial class Pathfinder
             return null;
 
         var route = Search(grid, from, targets, out var reached);
-        if (route != null || reached == null || reached.Count > PocketLimit)
+        // Not around villagers kept out of the way: a lift past them would jump through Sam in his door, not wait for him.
+        if (route != null || reached == null || reached.Count > PocketLimit || grid is AvoidingGrid)
             return route;
 
-        // Shut in: the nearest open tile outside the pocket whose own area is bigger than a pocket, then walk from there.
+        // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area).
         var outside = new List<Point>();
         for (int dx = -PocketJump; dx <= PocketJump; dx++)
             for (int dy = -PocketJump; dy <= PocketJump; dy++)
@@ -88,17 +92,25 @@ public partial class Pathfinder
                 if (!reached.Contains(t) && Walkable(grid, t))
                     outside.Add(t);
             }
+        var tried = new HashSet<Point>();
+        int tries = 0;
         foreach (var t in outside.OrderBy(t => Math.Abs(t.X - from.X) + Math.Abs(t.Y - from.Y)).ThenBy(t => t.Y).ThenBy(t => t.X))
         {
-            if (Area(grid, t, PocketLimit + 1) <= PocketLimit)
-                continue;
+            if (tried.Contains(t))
+                continue; // part of an area already tried
             if (targets.Contains(t))
                 return new List<Vector2> { t.ToVector2() };
-            var rest = Search(grid, t, targets, out _);
-            if (rest == null)
-                return null; // open ground that still can't reach the goal: a lift would not help
-            rest.Insert(0, t.ToVector2());
-            return rest;
+            if (++tries > PocketTries)
+                break;
+            var rest = Search(grid, t, targets, out var area);
+            if (rest != null)
+            {
+                rest.Insert(0, t.ToVector2());
+                return rest;
+            }
+            if (area == null)
+                break; // a big open map that still can't reach the goal: a lift would not help
+            tried.UnionWith(area);
         }
         return null;
     }
@@ -154,27 +166,6 @@ public partial class Pathfinder
         }
         reached = done;
         return null;
-    }
-
-    /// <summary>How many tiles can be walked to from <paramref name="start"/>, counting no further than <paramref name="cap"/>.</summary>
-    private int Area(IWalkableGrid grid, Point start, int cap)
-    {
-        var seen = new HashSet<Point> { start };
-        var queue = new Queue<Point>();
-        queue.Enqueue(start);
-        while (queue.Count > 0 && seen.Count < cap)
-        {
-            var tile = queue.Dequeue();
-            foreach (var move in Moves)
-            {
-                var next = new Point(tile.X + move.X, tile.Y + move.Y);
-                if (seen.Contains(next) || !Walkable(grid, next))
-                    continue;
-                seen.Add(next);
-                queue.Enqueue(next);
-            }
-        }
-        return seen.Count;
     }
 
     /// <summary>No tile to the four sides of <paramref name="tile"/> can be stood on.</summary>

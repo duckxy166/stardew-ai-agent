@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -65,6 +66,7 @@ public static class DebugApi
             Op("look", LookOp),
             Op("portrait", Portrait),
             Op("catalog", Catalog),
+            Op("walk_area", WalkArea),
             Op("set_look", SetLook),
             Op("look_options", LookOptions),
             Op("set_pet", SetPet),
@@ -322,6 +324,29 @@ public static class DebugApi
 
     /// <summary>This seat's look as JSON that set_look takes back, so a look made with makeover survives restarts and save
     /// restores (the game only writes looks at the end of a day).</summary>
+    /// <summary>walk_area: whether the farmer's own tile counts as walkable and how many tiles it can walk to (up to 2000):
+    /// what the route search sees from where the farmer stands (a farmer stuck by a wall or in a pocket).</summary>
+    private static IEnumerator WalkArea(JsonElement a, CallContext c)
+    {
+        var p = Game1.player;
+        var loc = p.currentLocation;
+        var start = p.TilePoint;
+        var seen = new HashSet<Point> { start };
+        var queue = new Queue<Point>(seen);
+        while (queue.Count > 0 && seen.Count < 2000)
+        {
+            var t = queue.Dequeue();
+            foreach (var n in new[] { new Point(t.X + 1, t.Y), new Point(t.X - 1, t.Y), new Point(t.X, t.Y + 1), new Point(t.X, t.Y - 1) })
+                if (!seen.Contains(n) && Pathfinder.IsWalkable(loc, n.X, n.Y)) { seen.Add(n); queue.Enqueue(n); }
+        }
+        c.Result = JsonSerializer.Serialize(new
+        {
+            location = loc.Name, x = start.X, y = start.Y, startWalkable = Pathfinder.IsWalkable(loc, start.X, start.Y),
+            area = seen.Count, tiles = seen.Take(40).Select(t => $"{t.X},{t.Y}").ToArray(),
+        });
+        yield break;
+    }
+
     private static IEnumerator LookOp(JsonElement a, CallContext c)
     {
         var p = Game1.player;
