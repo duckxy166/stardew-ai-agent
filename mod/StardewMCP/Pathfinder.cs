@@ -52,6 +52,12 @@ public partial class Pathfinder
         if (!location.isTileOnMap(x, y))
             return false;
 
+        // A bedroom door stays locked while it stands open: the game keeps "Door Name" as a TouchAction on the Back layer and
+        // pushes a farmer without 2 hearts back off the tile, from either side. Season 1 day 1: talk_to walked ฟ้า through
+        // Vincent's open door, then every way out of his room bumped that lock until ฟ้า passed out at 2:00.
+        if (Pathfinder.DoorLocks(location.doesTileHaveProperty(x, y, "TouchAction", "Back"), n => MayEnterRoom(Game1.player, n)))
+            return false;
+
         // Same footprint the game uses for a farmer standing on the tile.
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
         if (!location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers))
@@ -67,16 +73,12 @@ public partial class Pathfinder
         if (string.IsNullOrEmpty(action)) return false;
         var parts = action.Split(' ');
         if (!parts[0].Equals("Door", StringComparison.OrdinalIgnoreCase)) return false;
-        if (parts.Length == 1) return true;
-        for (int i = 1; i < parts.Length; i++)
-        {
-            var name = parts[i];
-            if (int.TryParse(name, out _)) continue;
-            if (who.getFriendshipHeartLevelForNPC(name) >= 2 || who.spouse == name)
-                return true;
-        }
-        return false;
+        return !DoorLocks(action, n => MayEnterRoom(who, n));
     }
+
+    /// <summary>The game's own test for a villager's bedroom door: 2+ hearts, married, or the door already unlocked once.</summary>
+    private static bool MayEnterRoom(Farmer? who, string name) =>
+        who != null && (who.getFriendshipHeartLevelForNPC(name) >= 2 || who.spouse == name || who.mailReceived.Contains("doorUnlock" + name));
 
     /// <summary>The game's collision check as an <see cref="IWalkableGrid"/>.</summary>
     private sealed class LocationGrid : IWalkableGrid

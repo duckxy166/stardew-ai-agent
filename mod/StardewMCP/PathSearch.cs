@@ -32,6 +32,21 @@ public sealed class AvoidingGrid : IWalkableGrid
 // tests (mod/StardewMCP.Tests) compile this file without any Stardew assembly.
 public partial class Pathfinder
 {
+    /// <summary>
+    /// Whether a bedroom door's lock keeps a farmer off its tile. <paramref name="action"/> is the tile's "Door Name1 Name2"
+    /// property; <paramref name="mayEnter"/> says whether the farmer may enter that villager's room (2+ hearts, married, or
+    /// the game's "doorUnlock" mail). A plain "Door" (no names) or any other action never locks.
+    /// </summary>
+    public static bool DoorLocks(string? action, Func<string, bool> mayEnter)
+    {
+        if (string.IsNullOrWhiteSpace(action)) return false;
+        var parts = action.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!parts[0].Equals("Door", StringComparison.OrdinalIgnoreCase) || parts.Length == 1) return false;
+        for (int i = 1; i < parts.Length; i++)
+            if (!int.TryParse(parts[i], out _) && mayEnter(parts[i])) return false;
+        return true;
+    }
+
     /// <summary>Tiles expanded before giving up; big maps (Farm, Forest) need tens of thousands.</summary>
     private const int ExpandLimit = 60000;
 
