@@ -379,4 +379,18 @@ public class PathfinderTests
             }
         }
     }
+
+    [Theory]
+    [InlineData("Door Vincent", false, true)]      // Season 1 day 1: Vincent's room, 0 hearts
+    [InlineData("Door Vincent", true, false)]      // 2+ hearts (or unlocked once)
+    [InlineData("Door", false, false)]             // a plain door has no lock
+    [InlineData("Door Sam Vincent", false, true)]
+    [InlineData("Warp 4 24 Town", false, false)]
+    [InlineData(null, false, false)]
+    public void Bedroom_door_lock_follows_the_game(string? action, bool friends, bool locks) =>
+        Assert.Equal(locks, Pathfinder.DoorLocks(action, _ => friends));
+
+    [Fact]
+    public void Bedroom_door_opens_for_any_one_of_its_villagers() =>
+        Assert.False(Pathfinder.DoorLocks("Door Sam Vincent", n => n == "Vincent"));
 }
