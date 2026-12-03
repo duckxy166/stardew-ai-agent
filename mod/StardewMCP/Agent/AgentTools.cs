@@ -1431,13 +1431,14 @@ public static partial class AgentTools
             yield break;
         }
 
-        // Bed in the morning is a choice, but a wide-awake farmer is told so once a day: the valley is still open.
+        // Bed before 17:00 with energy to spare is a choice: once a day the farmer gets the facts of that choice and confirms it.
+        // Facts only, no suggestion of what to do instead (user 2026-12-03: nothing in prompts or results may steer how they live).
         if (Game1.timeOfDay < 1700 && P.Stamina > P.MaxStamina / 4 && Rt.EarlyBedDay != AgentLog.FarmDay)
         {
             Rt.EarlyBedDay = AgentLog.FarmDay;
-            c.Fail(Reasons.NotReady, $"It's only {WorldText.FormatTime(Game1.timeOfDay)} and you aren't tired at all (energy {(int)P.Stamina}/{P.MaxStamina}): " +
-                                     "lying down now you'd just stare at the ceiling. The shops, the townspeople, the beach and the mines are all open for hours yet. " +
-                                     "Call go_to_bed again if you really mean to sleep this early.");
+            c.Fail(Reasons.NotReady, $"It is {WorldText.FormatTime(Game1.timeOfDay)} and your energy is {(int)P.Stamina}/{P.MaxStamina}. " +
+                                     "The day runs until 2:00 AM, and night starts only when every farmer is in bed: until then you lie awake in bed. " +
+                                     "Call go_to_bed again to go to bed now.");
             yield break;
         }
 
