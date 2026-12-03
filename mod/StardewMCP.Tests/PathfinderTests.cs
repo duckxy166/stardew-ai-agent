@@ -85,10 +85,13 @@ public class PathfinderTests
     [Fact]
     public void Unreachable_goal_gives_null()
     {
+        // The start's side holds 30 tiles: more than a pocket, so nobody is lifted over the wall.
         var map = new TextGrid(
-            "S.#.G",
-            "..#..",
-            "..#..");
+            "S.....#.G",
+            "......#..",
+            "......#..",
+            "......#..",
+            "......#..");
         Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
@@ -234,15 +237,22 @@ public class PathfinderTests
     [Fact]
     public void A_big_closed_area_is_not_a_pocket_and_nobody_is_lifted_out()
     {
-        // A fenced field of 30 tiles with no way out is a real dead end, not a glitch: no lift over the fence.
+        // A fenced field of 156 tiles with no way out is a real dead end, not a glitch: no lift over the fence.
         var map = new TextGrid(
-            "#######...",
-            "#S....#...",
-            "#.....#...",
-            "#.....#...",
-            "#.....#...",
-            "#.....#...",
-            "#######..G");
+            "###############...",
+            "#S............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "#.............#...",
+            "###############..G");
         Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
@@ -254,19 +264,24 @@ public class PathfinderTests
             "#S###",
             "###..",
             ".....");
-        // (2,2) is diagonal to S, but S can walk up, so it stays shut in with (1,0).
-        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 3)));
-        Assert.NotNull(Route(map, map.Find('S'), new Vector2(1, 0)));
+        // (2,2) is diagonal to S, but S can walk up, so it never steps out diagonally. Shut in with (1,0), it is lifted
+        // to the nearest open tile that leads on instead of cutting the corner.
+        var route = Route(map, map.Find('S'), new Vector2(4, 3));
+        Assert.NotNull(route);
+        Assert.Equal((1, 3), Steps(route!)[0]); // two tiles down, the nearest open tile
+        Assert.Equal(new List<(int X, int Y)> { (1, 0) }, Steps(Route(map, map.Find('S'), new Vector2(1, 0))!));
     }
 
     [Fact]
-    public void A_start_walled_in_on_all_eight_sides_has_no_route()
+    public void A_start_walled_in_on_all_eight_sides_is_lifted_to_the_nearest_open_tile()
     {
+        // Season 1 day 1: Beach (29,32) beside Willy's shop door, walled in on all eight sides.
         var map = new TextGrid(
             "###..",
             "#S#..",
             "###..");
-        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 1)));
+        var route = Route(map, map.Find('S'), new Vector2(4, 1));
+        Assert.Equal(new List<(int X, int Y)> { (3, 1), (4, 1) }, Steps(route!));
     }
 
     // ------------------------------------------------------------------ AvoidingGrid (re-plan around villagers)
