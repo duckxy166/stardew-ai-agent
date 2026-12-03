@@ -466,11 +466,12 @@ public static partial class AgentTools
     internal static void StartWalk(GameLocation loc, IReadOnlyList<Vector2> route)
     {
         if (route.Count == 0) return;
-        // A route out of a tile walled in on all four sides starts diagonally (Pathfinder.FindPathToAny): the farmer is wedged
-        // into a wall, where the game's own movement can't get it out. Put it on that first tile (day 4 of the soundtest run:
-        // Lewis walked through a farmer and left it inside his house wall at Town (64,85) for 15 game hours).
+        // A route whose first tile is not a plain step away lifts the farmer out (Pathfinder.FindPathToAny): diagonally out of
+        // a wall it is wedged into (day 4 of the soundtest run: Lewis walked through a farmer and left it inside his house
+        // wall at Town (64,85) for 15 game hours), or up to 3 tiles out of a pocket that leads nowhere (Season 1 day 1: the
+        // corner beside Willy's shop at Beach (29,32)). The game's own movement can't get it out: put it on that first tile.
         var here = P.TilePoint;
-        if (WalkMath.Steps(here, route[0].ToPoint()) == 1 && route[0].X != here.X && route[0].Y != here.Y)
+        if (Math.Abs(route[0].X - here.X) + Math.Abs(route[0].Y - here.Y) != 1)
         {
             P.setTileLocation(route[0]);
             route = route.Skip(1).ToList();
