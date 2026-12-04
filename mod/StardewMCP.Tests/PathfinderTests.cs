@@ -235,6 +235,49 @@ public class PathfinderTests
     }
 
     [Fact]
+    public void A_pocket_lift_never_lands_in_water()
+    {
+        // Season 1 day 2: ฟ้า stood in a pocket on the Town bridge; the lift put her over the bank into the river, where the
+        // game let her wade, and no walk ever reached the shore again. Water is never a place to land.
+        var map = new TextGrid(
+            "#####~~~~~~~~~~",
+            "#S.#~~~~~~~~~~.",
+            "#####~~~~~~~~~.",
+            "..............G");
+        var route = Route(map, map.Find('S'), map.Find('G'));
+        Assert.NotNull(route);
+        Assert.All(Steps(route!), s => Assert.False(map.IsWater(s.X, s.Y)));
+    }
+
+    [Fact]
+    public void A_farmer_standing_in_water_is_lifted_to_the_shore_from_further_than_a_pocket_jump()
+    {
+        // The river at Town (83,68) where ฟ้า was stuck: the shore is 5 tiles away, more than a pocket's 3-tile jump.
+        var map = new TextGrid(
+            "...........",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "~~~~~~~~~~~",
+            "G..........");
+        var goal = map.Find('G');
+        var start = new Vector2(5, 5); // in the middle of the river, 5 tiles from either bank
+        Assert.True(map.IsWater(5, 5));
+        var route = Route(map, start, goal);
+        Assert.NotNull(route);
+        var steps = Steps(route!);
+        // The bank up at (5,0) is as near but leads nowhere: the first shore tile that reaches the goal is straight down.
+        Assert.Equal((5, 10), steps[0]);
+        Assert.All(steps, s => Assert.False(map.IsWater(s.X, s.Y)));
+        Assert.Equal(((int)goal.X, (int)goal.Y), steps[^1]);
+    }
+
+    [Fact]
     public void A_big_closed_area_is_not_a_pocket_and_nobody_is_lifted_out()
     {
         // A fenced field of 156 tiles with no way out is a real dead end, not a glitch: no lift over the fence.

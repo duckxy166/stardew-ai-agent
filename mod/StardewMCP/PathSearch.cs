@@ -15,6 +15,9 @@ public interface IWalkableGrid
 
     /// <summary>A villager's bedroom door this farmer may not pass (not walkable either): a lift never crosses it.</summary>
     bool IsLockedDoor(int x, int y) => false;
+
+    /// <summary>Open water (not walkable either): a farmer found standing in it is lifted out from further away.</summary>
+    bool IsWater(int x, int y) => false;
 }
 
 /// <summary>
@@ -31,6 +34,8 @@ public sealed class AvoidingGrid : IWalkableGrid
     public bool IsWalkable(int x, int y) => !_avoid.Contains(new Point(x, y)) && _inner.IsWalkable(x, y);
 
     public bool IsLockedDoor(int x, int y) => _inner.IsLockedDoor(x, y);
+
+    public bool IsWater(int x, int y) => _inner.IsWater(x, y);
 }
 
 // Game-free half of Pathfinder: the search itself only needs Point and Vector2, so the unit
@@ -60,6 +65,9 @@ public partial class Pathfinder
 
     /// <summary>How far (in tiles, any direction) a farmer shut in a pocket may be lifted out to open ground.</summary>
     private const int PocketJump = 3;
+
+    /// <summary>How far a farmer found standing in water may be lifted out to the shore.</summary>
+    private const int WaterJump = 10;
 
     /// <summary>Areas next to a shut-in start that are tried before giving up.</summary>
     private const int PocketTries = 4;
@@ -108,9 +116,12 @@ public partial class Pathfinder
             return null;
 
         // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area).
+        // Standing in water (Season 1 day 2: a lift put ฟ้า in the river at Town, where the game let her wade but never back
+        // over the bank) the shore may be further than a pocket's jump.
+        int jump = grid.IsWater(from.X, from.Y) ? WaterJump : PocketJump;
         var outside = new List<Point>();
-        for (int dx = -PocketJump; dx <= PocketJump; dx++)
-            for (int dy = -PocketJump; dy <= PocketJump; dy++)
+        for (int dx = -jump; dx <= jump; dx++)
+            for (int dy = -jump; dy <= jump; dy++)
             {
                 var t = new Point(from.X + dx, from.Y + dy);
                 if (!reached.Contains(t) && Walkable(grid, t))
