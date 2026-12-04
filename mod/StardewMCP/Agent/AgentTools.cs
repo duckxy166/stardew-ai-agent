@@ -193,7 +193,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "travel_to",
-                Description = "Walk to another map through doors and exits: Farm, FarmHouse, BusStop, Town, SeedShop (Pierre's), Forest (Marnie), Beach, Mountain, Mine, Saloon, Blacksmith, etc. " +
+                Description = "Walk to another map through doors and exits: Home (your own house or cabin), Farm, FarmHouse, BusStop, Town, SeedShop (Pierre's), Forest (Marnie), Beach, Mountain, Mine, Saloon, Blacksmith, etc. " +
                               "You can also name a shop keeper (Pierre, Clint, Robin, Marnie, Willy, Gus: their shop) or any villager (the map they are in now). " +
                               "Places that open later in the game work the same way once you can reach them. " +
                               "Locked doors stay locked outside opening hours; the failure says when they open. " +
@@ -305,6 +305,25 @@ public static partial class AgentTools
         c.Result = $"Waited until {WorldText.FormatTime(Game1.timeOfDay)}.";
     }
 
+    /// <summary>
+    /// Walk to the farmer's own home: the FarmHouse for the host, their own cabin for a farmhand. go_to_bed and rest used to
+    /// walk every farmer to the host's FarmHouse, so ฟ้า and เขียว slept in ส้ม's house (Season 1, 2026-12-03/04) and an
+    /// upgrade of their own cabin would never be lived in.
+    /// </summary>
+    private static IEnumerator GoHome(CallContext c)
+    {
+        var home = Utility.getHomeOfFarmer(P);
+        if (home == null) { c.Fail(Reasons.NoPath, "You have no home on this farm."); yield break; }
+        if (Loc != home)
+        {
+            var sub = new CallContext();
+            yield return TravelTo(home.NameOrUniqueName, sub);
+            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
+            if (Loc != home) { c.Fail(Reasons.NoPath, $"Couldn't get home: ended up in {Loc.Name}."); yield break; }
+        }
+        c.Result = "home";
+    }
+
     /// <summary>Lie on the bed while time passes: the game itself regenerates a multiplayer farmer standing on a bed tile.</summary>
     private static IEnumerator Rest(JsonElement a, CallContext c)
     {
@@ -315,12 +334,9 @@ public static partial class AgentTools
             yield break;
         }
         int minutes = Math.Clamp(I(a, "minutes", 240), 10, 240);
-        if (Loc is not FarmHouse)
-        {
-            var sub = new CallContext();
-            yield return TravelTo("FarmHouse", sub);
-            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
-        }
+        var home = new CallContext();
+        yield return GoHome(home);
+        if (!home.Ok) { c.Fail(home.Reason ?? Reasons.NoPath, home.Result ?? "Couldn't get home."); yield break; }
         var walk = new CallContext();
         yield return WalkTo(((FarmHouse)Loc).GetPlayerBedSpot(), walk);
         if (!walk.Ok) { c.Fail(walk.Reason ?? Reasons.NoPath, $"Couldn't reach your bed: {walk.Result}"); yield break; }
@@ -990,6 +1006,12 @@ public static partial class AgentTools
     {
         var asked = S(a, "location").Trim();
         if (IsSkullCavernName(asked)) { yield return TravelToSkullCavern(c); yield break; }
+        if (asked.Equals("Home", StringComparison.OrdinalIgnoreCase))
+        {
+            yield return GoHome(c);
+            if (c.Ok) c.Result = $"Arrived home ({Loc.Name}) at ({P.TilePoint.X},{P.TilePoint.Y}).";
+            yield break;
+        }
         var (dest, note) = NpcInfo.ResolvePlace(asked); // map names, shop keepers (Pierre = SeedShop), villagers (where they are now)
         var target = dest == null ? null : Game1.getLocationFromName(dest);
         if (target == null)
@@ -1007,7 +1029,7 @@ public static partial class AgentTools
             c.Fail(Reasons.ShopClosed, "The movie theater is not restored yet. Complete the Movie Theater bundle in the Community Center, or buy it from Joja.");
             yield break;
         }
-        yield return TravelTo(target.Name, c);
+        yield return TravelTo(target.NameOrUniqueName, c);
         if (c.Ok) c.Result = $"Arrived in {Loc.Name} at ({P.TilePoint.X},{P.TilePoint.Y}).{(note.Length > 0 ? " " + note : "")}";
     }
 
@@ -1068,7 +1090,7 @@ public static partial class AgentTools
     private static IEnumerator TravelTo(string dest, CallContext c)
     {
         yield return WaitIdle();
-        var route = FindRoute(Loc.Name, dest);
+        var route = FindRoute(Loc.NameOrUniqueName, dest);
         if (route == null) { c.Fail(Reasons.NoPath, $"No known route from {Loc.Name} to {dest}."); yield break; }
         // Already in that corner of Backwoods: the only way out is back through the Tunnel.
         if (Loc.Name == "Backwoods" && route.Count > 1
@@ -1162,7 +1184,8 @@ public static partial class AgentTools
                 c.Fail(Game1.activeClickableMenu != null ? Reasons.MenuOpen : Reasons.ShopClosed, $"Couldn't go from {loc.Name} to {next}: {NpcInfo.DoorHours(loc, exit.Tile, next)}{msg}");
                 yield break;
             }
-            if (Loc.Name != next) { c.Fail($"Ended up in {Loc.Name} instead of {next}."); yield break; }
+            // a cabin's Name is "Cabin" for every cabin: the route names each one by its unique name
+            if (Loc.Name != next && Loc.NameOrUniqueName != next) { c.Fail($"Ended up in {Loc.Name} instead of {next}."); yield break; }
             yield return Ticks(20);
         }
     }
@@ -1410,12 +1433,9 @@ public static partial class AgentTools
         if (Game1.activeClickableMenu != null)
             yield return CloseMenu(default, new CallContext());
 
-        if (Loc is not FarmHouse)
-        {
-            var sub = new CallContext();
-            yield return TravelTo("FarmHouse", sub);
-            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
-        }
+        var home = new CallContext();
+        yield return GoHome(home);
+        if (!home.Ok) { c.Fail(home.Reason ?? Reasons.NoPath, home.Result ?? "Couldn't get home."); yield break; }
         var house = (FarmHouse)Loc;
         var spot = house.GetPlayerBedSpot();
         var walk = new CallContext();
