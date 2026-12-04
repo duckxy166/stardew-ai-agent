@@ -383,7 +383,7 @@ public static partial class AgentTools
         path ??= new Pathfinder().FindPathThroughVillagers(loc, start.ToVector2(), target.ToVector2());
         if (path == null)
         {
-            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}.");
+            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}." + LockedRoomNote(loc, start));
             yield break;
         }
         StartWalk(loc, path);
@@ -455,6 +455,19 @@ public static partial class AgentTools
 
     /// <summary>How a walk that ran into a locked door fails.</summary>
     internal const string LockedDoorNote = "A locked door is in the way";
+
+    /// <summary>
+    /// " A locked door is in the way: ..." when a villager's bedroom door closes the area the farmer stands in, naming whose
+    /// room it is and the 2 hearts it opens at; otherwise "". The stairs into SebastianRoom end at his door (Season 1 day 1).
+    /// </summary>
+    private static string LockedRoomNote(GameLocation loc, Point start)
+    {
+        if (Pathfinder.LockedDoorBeside(loc, start) is not { } door) return "";
+        var owners = door.Owners.Select(n => Game1.getCharacterFromName(n) is { } npc
+            ? $"{npc.displayName} (you have {P.getFriendshipHeartLevelForNPC(n)} hearts)" : n).ToArray();
+        return $" {LockedDoorNote}: the door at ({door.Door.X},{door.Door.Y}) is the bedroom of {string.Join(" and ", owners)}" +
+               " and opens at 2 hearts of friendship. Talk to them when they are out of their room.";
+    }
 
     /// <summary>Times one walk re-plans after standing still for 90 running ticks.</summary>
     private const int MaxReplans = 3;

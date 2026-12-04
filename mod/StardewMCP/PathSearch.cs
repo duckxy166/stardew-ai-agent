@@ -12,6 +12,9 @@ namespace StardewMCP;
 public interface IWalkableGrid
 {
     bool IsWalkable(int x, int y);
+
+    /// <summary>A villager's bedroom door this farmer may not pass (not walkable either): a lift never crosses it.</summary>
+    bool IsLockedDoor(int x, int y) => false;
 }
 
 /// <summary>
@@ -26,6 +29,8 @@ public sealed class AvoidingGrid : IWalkableGrid
     public AvoidingGrid(IWalkableGrid inner, ISet<Point> avoid) { _inner = inner; _avoid = avoid; }
 
     public bool IsWalkable(int x, int y) => !_avoid.Contains(new Point(x, y)) && _inner.IsWalkable(x, y);
+
+    public bool IsLockedDoor(int x, int y) => _inner.IsLockedDoor(x, y);
 }
 
 // Game-free half of Pathfinder: the search itself only needs Point and Vector2, so the unit
@@ -97,6 +102,10 @@ public partial class Pathfinder
         // Not around villagers kept out of the way: a lift past them would jump through Sam in his door, not wait for him.
         if (route != null || reached == null || reached.Count > PocketLimit || grid is AvoidingGrid)
             return route;
+        // A pocket closed by a villager's locked bedroom door is that door doing its job (the stairs into SebastianRoom): a
+        // lift over it put the farmer inside a room it can't walk out of (Season 1 day 1, 2026-12-04).
+        if (BesideLockedDoor(grid, reached))
+            return null;
 
         // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area).
         var outside = new List<Point>();
@@ -129,6 +138,10 @@ public partial class Pathfinder
         }
         return null;
     }
+
+    /// <summary>Whether a locked bedroom door is next to (four sides) any tile of <paramref name="area"/>.</summary>
+    public static bool BesideLockedDoor(IWalkableGrid grid, IEnumerable<Point> area) =>
+        area.Any(t => Moves.Any(m => grid.IsLockedDoor(t.X + m.X, t.Y + m.Y)));
 
     /// <summary>
     /// The A* itself. <paramref name="reached"/> is every tile it stood on when it ran out of tiles without finding a goal

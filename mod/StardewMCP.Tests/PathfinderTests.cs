@@ -257,6 +257,35 @@ public class PathfinderTests
     }
 
     [Fact]
+    public void A_pocket_closed_by_a_locked_door_is_not_lifted_over_the_door()
+    {
+        // Season 1 day 1 (2026-12-04): the stairs into SebastianRoom are 3 tiles, (1,0)-(1,2), above his door at (1,3).
+        // talk_to at 0 hearts lifted ฟ้า 3 tiles over the locked door into his room (55 tiles, too big to be lifted out of),
+        // and every travel_to and go_to_bed failed until she passed out at 2:00.
+        var map = new TextGrid(
+            "#.#######",
+            "#S#######",
+            "#.#######",
+            "#D#######",
+            "#.......#",
+            "#.......#",
+            "#......G#",
+            "#########");
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
+        // The way out (the stairs' warp at (1,0)) is still a plain walk.
+        Assert.Equal(new List<(int X, int Y)> { (1, 0) }, Steps(Route(map, map.Find('S'), new Vector2(1, 0))!));
+    }
+
+    [Fact]
+    public void Avoiding_grid_keeps_the_inner_grid_s_locked_doors()
+    {
+        var map = new TextGrid("#D#", "#.#");
+        var avoiding = new AvoidingGrid(map, new HashSet<Point>());
+        Assert.True(avoiding.IsLockedDoor(1, 0));
+        Assert.False(avoiding.IsLockedDoor(1, 1));
+    }
+
+    [Fact]
     public void A_start_with_one_open_side_never_cuts_a_corner()
     {
         var map = new TextGrid(
