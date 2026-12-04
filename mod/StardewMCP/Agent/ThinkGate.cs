@@ -45,7 +45,7 @@ public sealed class ThinkGate
         if (newTask && !_thought)
         {
             text = "Not started: before something new, call think and say what you decided to do and why " +
-                   $"(in your own words, one or two sentences), then call {tool} again. " +
+                   $"(in your own words, 2-4 full sentences: what you notice, how you feel, what you decide and why), then call {tool} again. " +
                    (_lastAction == null
                        ? "This is your first action of the day."
                        : $"Doing the same thing again ({_lastAction} after {_lastAction}) needs no new think.");
