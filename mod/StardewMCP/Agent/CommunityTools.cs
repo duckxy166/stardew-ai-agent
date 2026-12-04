@@ -352,7 +352,7 @@ public static partial class AgentTools
         {
             Name = "bundles",
             Description = "Community Center bundles, room by room: what each bundle needs (item, quality, count), what is already donated and by whom, the reward, " +
-                          "and which of your inventory items fit a missing slot. Needs the Community Center to be open (the Wizard teaches you to read the notes). " +
+                          "and which of your inventory items fit a missing slot. Works once the game has shown you how to read the bundles. " +
                           "Game time stays frozen.",
             Schema = Obj(new { room = Str("Optional: only this room (Pantry, Crafts Room, Fish Tank, Boiler Room, Vault, Bulletin Board)") }),
             Instant = true,

@@ -429,7 +429,7 @@ public static partial class AgentTools
         {
             Name = "villagers",
             Description = "Everyone you can befriend: where they are right now (map and tile), hearts and friendship points, whether you already talked to them today, " +
-                          "gifts given today and this week (max 1 per day and 2 per week), birthday (flagged when it is today or within 3 days), whether you can date them and whether you are dating or married. " +
+                          "gifts given today and this week, birthday (flagged when it is today or within 3 days), whether you can date them and whether you are dating or married. " +
                           "With name: also what dating or marriage still needs, your last gift to them, what you found out about their tastes and what they would make of the items you carry. " +
                           "Tastes are discovered by giving gifts, nobody knows them from the start. Costs no game time.",
             Schema = Obj(new { name = Str("Optional villager name for details, e.g. Abigail") }),
@@ -443,7 +443,7 @@ public static partial class AgentTools
                           "Someone walking somewhere is followed and talked to as soon as you are next to them (a corner tile is close enough). " +
                           "If they are on another map you travel there first (go=false: just tell me where they are). " +
                           "Reports where they were, your friendship points before and after, their first line and the reaction to a gift. " +
-                          "Talking counts once a day; at most 1 gift per day and 2 per week. Time spent travelling is game time. " +
+                          "Time spent travelling is game time. " +
                           "With a fellow farmer's name: walks up to them when they are on your map; farmers talk with say.",
             Schema = Obj(new
             {

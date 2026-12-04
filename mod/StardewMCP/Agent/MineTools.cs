@@ -38,7 +38,6 @@ public static partial class AgentTools
     {
         Name = "leave_mine",
         Description = "Get out of the Mines from any mine floor. You walk to the up ladder and choose Leave, which takes you out to the Mine entrance. " +
-                      "In the Skull Cavern (mine level 121 and above) the same ladder takes you to the Skull Cave entrance in Calico Desert; the fallback warp goes there too. " +
                       "If the ladder cannot be found or reached, your health is low (30% of maximum or less), it is 11 PM or later, or the climb takes over an hour of game time, you are warped out instead. " +
                       "The result says which floor you reached, the time and your health. Use it before health runs out, when you have no food left or when it gets late.",
         Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),

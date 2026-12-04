@@ -195,8 +195,7 @@ public static partial class AgentTools
                 Name = "travel_to",
                 Description = "Walk to another map through doors and exits: Farm, FarmHouse, BusStop, Town, SeedShop (Pierre's), Forest (Marnie), Beach, Mountain, Mine, Saloon, Blacksmith, etc. " +
                               "You can also name a shop keeper (Pierre, Clint, Robin, Marnie, Willy, Gus: their shop) or any villager (the map they are in now). " +
-                              "Late game: Desert and Calico Desert (500g bus from the Bus Stop, after the Vault bundle or Joja Bus), Skull Cavern (the Skull Key opens the desert door), " +
-                              "Ginger Island (1,000g boat from Willy's back room, after the boat is repaired), Casino, MovieTheater and Oasis. " +
+                              "Places that open later in the game work the same way once you can reach them. " +
                               "Locked doors stay locked outside opening hours; the failure says when they open. " +
                               "The result also lists forage, spots to dig and other finds you passed on the way.",
                 Schema = Obj(new { location = Str("Destination map name, shop keeper or villager"), reason = Str(ReasonDesc) }, "location", "reason"),
@@ -1444,13 +1443,15 @@ public static partial class AgentTools
             yield break;
         }
 
-        // Bed before 17:00 with energy to spare is a choice: once a day the farmer gets the facts of that choice and confirms it.
-        // Facts only, no suggestion of what to do instead (user 2026-12-03: nothing in prompts or results may steer how they live).
-        if (Game1.timeOfDay < 1700 && P.Stamina > P.MaxStamina / 4 && Rt.EarlyBedDay != AgentLog.FarmDay)
+        // Bed before 17:00 is a choice: once a day the farmer gets the facts of that choice, and rest as the way to get energy back
+        // without ending the day, then confirms it. It used to ask only with energy to spare, so a farmer worn out by 10:50 went
+        // straight to bed (Season 1 day 1, เขียว at 58/270); user 2026-12-04 lifted the 2026-12-03 facts-only rule for this.
+        if (Game1.timeOfDay < 1700 && Rt.EarlyBedDay != AgentLog.FarmDay)
         {
             Rt.EarlyBedDay = AgentLog.FarmDay;
             c.Fail(Reasons.NotReady, $"It is {WorldText.FormatTime(Game1.timeOfDay)} and your energy is {(int)P.Stamina}/{P.MaxStamina}. " +
                                      "The day runs until 2:00 AM, and night starts only when every farmer is in bed: until then you lie awake in bed. " +
+                                     "rest lies down on your bed and gives energy back without ending the day. " +
                                      "Call go_to_bed again to go to bed now.");
             yield break;
         }
