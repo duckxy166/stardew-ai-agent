@@ -1,15 +1,18 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Network.NetReady;
 
 namespace StardewMCP.Agent;
 
 /// <summary>
 /// End of day with several farmers. In multiplayer the game starts the new day once every farmer in its
 /// "sleep" ready check is in bed (or has passed out at 2:00 AM). Two rules keep that from stalling:
-/// the camera seat is not asked to sleep, and an AI still up at bedtime is told the others are waiting.
+/// the camera seat is not asked to sleep (nor to go into, through or out of a festival), and an AI still up at bedtime is told the others are waiting.
 /// Runs on the host screen, about once a second.
 /// </summary>
 public static class Bedtime
@@ -17,6 +20,25 @@ public static class Bedtime
     private static readonly Dictionary<string, int> Warned = new();
     private static int _stalledSeconds;
     private static int _readySeconds;
+
+    private static readonly FieldInfo? ChecksField =
+        typeof(ReadySynchronizer).GetField("ReadyChecks", BindingFlags.NonPublic | BindingFlags.Instance);
+
+    /// <summary>
+    /// The game's co-op ready checks on a festival day: going in ("festivalStart"), Lewis's main event ("startContest" at
+    /// the Egg Festival) and leaving ("festivalEnd"). The fixed names are set before anyone is at the gate; every other
+    /// open check is read from the game too, so a festival whose check has another name is caught. Without a festival, none.
+    /// </summary>
+    internal static IEnumerable<string> FestivalChecks()
+    {
+        if (CalendarData.Today() == null) return Enumerable.Empty<string>();
+        var names = new HashSet<string> { "festivalStart", "startContest", "festivalEnd" };
+        if (ChecksField?.GetValue(Game1.netReady) is IDictionary open)
+            foreach (var key in open.Keys.OfType<string>())
+                if (key != "sleep")
+                    names.Add(key);
+        return names;
+    }
 
     public static void Tick(ModConfig config)
     {
@@ -27,7 +49,12 @@ public static class Bedtime
         // The new-day sync still carries it along; the game's dedicated host works the same way.
         var required = Game1.getOnlineFarmers().Where(f => Ownership.SeatOf(f.UniqueMultiplayerID) != null).ToList();
         if (required.Count > 0)
+        {
             Game1.netReady.SetLocalRequiredFarmers("sleep", required);
+            // Festivals use the same co-op checks; with the camera counted nobody ever got in (day 13: 3/4 ready).
+            foreach (var check in FestivalChecks())
+                Game1.netReady.SetLocalRequiredFarmers(check, required);
+        }
         StartStalledNight();
 
         if (config.BedtimeWarning <= 0 || Game1.timeOfDay < config.BedtimeWarning)

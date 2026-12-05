@@ -1030,7 +1030,7 @@ public static partial class AgentTools
             yield break;
         }
         yield return TravelTo(target.NameOrUniqueName, c);
-        if (c.Ok) c.Result = $"Arrived in {Loc.Name} at ({P.TilePoint.X},{P.TilePoint.Y}).{(note.Length > 0 ? " " + note : "")}";
+        if (c.Ok && !(Game1.eventUp && Game1.CurrentEvent is { isFestival: true })) c.Result = $"Arrived in {Loc.Name} at ({P.TilePoint.X},{P.TilePoint.Y}).{(note.Length > 0 ? " " + note : "")}";
     }
 
     /// <summary>A way out of a map: a door/building door (press action on it) or an edge warp (walk off the map).</summary>
@@ -1185,6 +1185,13 @@ public static partial class AgentTools
                 yield break;
             }
             // a cabin's Name is "Cabin" for every cabin: the route names each one by its unique name
+            // Going into a festival puts the farmer in the festival's own map ("Temp"), not the town map it is held in.
+            if (Game1.eventUp && Game1.CurrentEvent is { isFestival: true } && CalendarData.Today() is { } fest)
+            {
+                c.Result = $"You are at the {fest.Name} in {next} with the other farmers. {fest.Tip} " +
+                           "talk_to villagers and booths here; festival(start) at Lewis begins the main event, festival(leave) goes home.";
+                yield break;
+            }
             if (Loc.Name != next && Loc.NameOrUniqueName != next) { c.Fail($"Ended up in {Loc.Name} instead of {next}."); yield break; }
             yield return Ticks(20);
         }

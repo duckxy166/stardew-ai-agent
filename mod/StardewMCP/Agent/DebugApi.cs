@@ -46,6 +46,7 @@ public static class DebugApi
         {
             Op("warp", Warp),
             Op("set_time", SetTime),
+            Op("ready_checks", ReadyChecks),
             Op("add_item", AddItem),
             Op("clear_items", ClearItems),
             Op("set_money", SetMoney),
@@ -106,6 +107,19 @@ public static class DebugApi
         if (Game1.currentLocation?.Name != name) { c.Fail($"Warp to {name} did not finish"); yield break; }
         yield return null;
         c.Result = $"Warped to {name} ({Game1.player.TilePoint.X},{Game1.player.TilePoint.Y})";
+    }
+
+    /// <summary>The game's open co-op ready checks on this screen: name, ready/required, and the festival names Bedtime sets.</summary>
+    private static IEnumerator ReadyChecks(JsonElement a, CallContext c)
+    {
+        var f = typeof(StardewValley.Network.NetReady.ReadySynchronizer).GetField("ReadyChecks",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var keys = f?.GetValue(Game1.netReady) is System.Collections.IDictionary d ? d.Keys.OfType<string>().ToList() : new List<string>();
+        c.Result = $"field {(f == null ? "missing" : "found")}; open: " +
+                   string.Join(", ", keys.Select(k => $"{k} {Game1.netReady.GetNumberReady(k)}/{Game1.netReady.GetNumberRequired(k)}")) +
+                   "; festival names: " + string.Join(", ", Bedtime.FestivalChecks()) +
+                   $"; menu: {(Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog r ? r.checkName : "none")}";
+        yield break;
     }
 
     private static IEnumerator SetTime(JsonElement a, CallContext c)
