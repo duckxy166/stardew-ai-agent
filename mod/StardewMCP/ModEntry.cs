@@ -135,6 +135,11 @@ public class ModEntry : Mod
         SplitScreen.ScreenTick();
 
         seat.Runtime.Tick();
+        if (DebugApi.Cinematic && Context.IsWorldReady)
+        {
+            Game1.displayHUD = false;
+            Game1.chatBox?.messages.Clear();
+        }
         if (Context.IsWorldReady)
         {
             SleepWaitWatch.Tick(seat);

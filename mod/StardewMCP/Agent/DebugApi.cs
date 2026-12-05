@@ -47,6 +47,8 @@ public static class DebugApi
             Op("warp", Warp),
             Op("set_time", SetTime),
             Op("ready_checks", ReadyChecks),
+            Op("cinematic", CinematicOp, needsWorld: false),
+            Op("face", Face),
             Op("add_item", AddItem),
             Op("clear_items", ClearItems),
             Op("set_money", SetMoney),
@@ -107,6 +109,27 @@ public static class DebugApi
         if (Game1.currentLocation?.Name != name) { c.Fail($"Warp to {name} did not finish"); yield break; }
         yield return null;
         c.Result = $"Warped to {name} ({Game1.player.TilePoint.X},{Game1.player.TilePoint.Y})";
+    }
+
+    /// <summary>Trailer shots: while on, every screen draws no HUD, no farmer names, no chat and no mod panel (ModEntry ticks it).</summary>
+    public static bool Cinematic { get; private set; }
+
+    private static IEnumerator CinematicOp(JsonElement a, CallContext c)
+    {
+        Cinematic = B(a, "on") ?? !Cinematic;
+        if (!Cinematic) Game1.displayHUD = true;
+        c.Result = $"Cinematic mode {(Cinematic ? "on: no HUD, names, chat or panel on any screen" : "off")}.";
+        yield break;
+    }
+
+    /// <summary>Turn this seat's farmer: dir 0 up, 1 right, 2 down (toward the camera), 3 left.</summary>
+    private static IEnumerator Face(JsonElement a, CallContext c)
+    {
+        int dir = Math.Clamp(I(a, "dir", 2), 0, 3);
+        Game1.player.Halt();
+        Game1.player.faceDirection(dir);
+        c.Result = $"Facing {dir}.";
+        yield break;
     }
 
     /// <summary>The game's open co-op ready checks on this screen: name, ready/required, and the festival names Bedtime sets.</summary>
@@ -909,6 +932,9 @@ public static class DebugApi
     {
         if (a.ValueKind != JsonValueKind.Object) { c.Fail("set_display takes a JSON object, e.g. {\"music\":0.5}"); yield break; }
         var cfg = AgentTools.Config;
+        // zoom: this screen's world zoom (1 = the game's default, up to 2), for close trailer shots
+        if (a.TryGetProperty("zoom", out var z) && z.ValueKind == JsonValueKind.Number)
+            Game1.options.desiredBaseZoomLevel = Math.Clamp((float)z.GetDouble(), 0.75f, 2f);
         if (a.TryGetProperty("music", out var m) && m.ValueKind == JsonValueKind.Number)
         {
             float vol = (float)m.GetDouble();
@@ -940,7 +966,7 @@ public static class DebugApi
             }
             Game1.graphics.ApplyChanges();
         }
-        c.Result = $"BackBuffer: {Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth}x{Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferHeight}, FullScreen: {Game1.options.fullscreen}, Music: {Game1.options.musicVolumeLevel}, HostLocked: {cfg.LockHostInput}, CleanFrames: {cfg.CleanFrames}";
+        c.Result = $"BackBuffer: {Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth}x{Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferHeight}, FullScreen: {Game1.options.fullscreen}, Music: {Game1.options.musicVolumeLevel}, Zoom: {Game1.options.desiredBaseZoomLevel}, HostLocked: {cfg.LockHostInput}, CleanFrames: {cfg.CleanFrames}";
         yield break;
     }
 

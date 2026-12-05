@@ -55,6 +55,7 @@ public static class SocialTools
     private static void DrawBubble_Postfix(Farmer __instance, SpriteBatch b)
     {
         // a postfix runs even when Farmer.draw drew nothing (hidden in a cutscene or on the bus, viewing another map)
+        if (DebugApi.Cinematic) return; // trailer shots: no names or bubbles
         if (__instance.hidden.Value || __instance.currentLocation != Game1.currentLocation ||
             (__instance.IsLocalPlayer && __instance.viewingLocation.Value != null)) return;
         float lift = DrawName(__instance, b);
