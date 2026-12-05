@@ -49,6 +49,8 @@ public static class DebugApi
             Op("ready_checks", ReadyChecks),
             Op("cinematic", CinematicOp, needsWorld: false),
             Op("face", Face),
+            Op("hide", Hide),
+            Op("camera", Camera),
             Op("add_item", AddItem),
             Op("clear_items", ClearItems),
             Op("set_money", SetMoney),
@@ -120,6 +122,42 @@ public static class DebugApi
         if (!Cinematic) Game1.displayHUD = true;
         c.Result = $"Cinematic mode {(Cinematic ? "on: no HUD, names, chat or panel on any screen" : "off")}.";
         yield break;
+    }
+
+    /// <summary>Hide or show this seat's farmer (on: true hides it), e.g. for a clean background plate of a trailer shot.</summary>
+    private static IEnumerator Hide(JsonElement a, CallContext c)
+    {
+        bool on = B(a, "on") ?? true;
+        Game1.player.hidden.Value = on;
+        c.Result = on ? "Hidden." : "Shown.";
+        yield break;
+    }
+
+    /// <summary>The screen whose camera is locked, and the top-left pixel it is held at (ModEntry re-applies it every tick).</summary>
+    public static (int Screen, int X, int Y)? CameraLock { get; private set; }
+
+    /// <summary>Lock this screen's camera with its top-left at pixel (x, y) of the map (off: true lets it follow the farmer again).</summary>
+    private static IEnumerator Camera(JsonElement a, CallContext c)
+    {
+        if (B(a, "off") == true)
+        {
+            CameraLock = null;
+            Game1.viewportFreeze = false;
+            c.Result = "Camera follows the farmer again.";
+            yield break;
+        }
+        CameraLock = (Context.ScreenId, I(a, "x", Game1.viewport.X), I(a, "y", Game1.viewport.Y));
+        ApplyCameraLock();
+        c.Result = $"Camera locked at ({CameraLock.Value.X},{CameraLock.Value.Y}), view {Game1.viewport.Width}x{Game1.viewport.Height}.";
+        yield break;
+    }
+
+    public static void ApplyCameraLock()
+    {
+        if (CameraLock is not { } cam || cam.Screen != Context.ScreenId) return;
+        Game1.viewportFreeze = true;
+        Game1.viewport.X = cam.X;
+        Game1.viewport.Y = cam.Y;
     }
 
     /// <summary>Turn this seat's farmer: dir 0 up, 1 right, 2 down (toward the camera), 3 left.</summary>
