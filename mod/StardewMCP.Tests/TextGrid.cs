@@ -29,12 +29,12 @@ internal sealed class TextGrid : IWalkableGrid
 
     /// <summary>Same answer as <see cref="IsWalkable"/> without counting the question.</summary>
     public bool Open(int x, int y) =>
-        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#' && _rows[y][x] != 'D' && _rows[y][x] != '~';
+        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#' && _rows[y][x] != 'D';
 
     public bool IsLockedDoor(int x, int y) =>
         y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == 'D';
 
-    /// <summary>'~' is open water: not walkable, and a start standing in it is lifted out from further away.</summary>
+    /// <summary>'~' is open water the farmer can stand in (a bridge's planks, the Town river): walkable, but never a place a lift lands.</summary>
     public bool IsWater(int x, int y) =>
         y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == '~';
 

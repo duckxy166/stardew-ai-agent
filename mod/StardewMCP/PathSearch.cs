@@ -16,7 +16,11 @@ public interface IWalkableGrid
     /// <summary>A villager's bedroom door this farmer may not pass (not walkable either): a lift never crosses it.</summary>
     bool IsLockedDoor(int x, int y) => false;
 
-    /// <summary>Open water (not walkable either): a farmer found standing in it is lifted out from further away.</summary>
+    /// <summary>
+    /// Open water. Walkable when the game lets the farmer stand there (the planks of the bridge before the Mine, Season 1
+    /// day 5: a walk that refused all water cut the way to the Mine); a lift never lands on it, and a farmer standing in it
+    /// with no way to the goal is lifted to the shore from further away.
+    /// </summary>
     bool IsWater(int x, int y) => false;
 }
 
@@ -108,23 +112,25 @@ public partial class Pathfinder
 
         var route = Search(grid, from, targets, out var reached);
         // Not around villagers kept out of the way: a lift past them would jump through Sam in his door, not wait for him.
-        if (route != null || reached == null || reached.Count > PocketLimit || grid is AvoidingGrid)
+        // Standing in water with no way to the goal (Season 1 day 2: a lift put ฟ้า in the river at Town, where the game let
+        // her wade but never back over the bank) is a pocket whatever its size, and the shore may be further than a jump.
+        bool inWater = grid.IsWater(from.X, from.Y);
+        if (route != null || reached == null || (reached.Count > PocketLimit && !inWater) || grid is AvoidingGrid)
             return route;
         // A pocket closed by a villager's locked bedroom door is that door doing its job (the stairs into SebastianRoom): a
         // lift over it put the farmer inside a room it can't walk out of (Season 1 day 1, 2026-12-04).
         if (BesideLockedDoor(grid, reached))
             return null;
 
-        // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area).
-        // Standing in water (Season 1 day 2: a lift put ฟ้า in the river at Town, where the game let her wade but never back
-        // over the bank) the shore may be further than a pocket's jump.
-        int jump = grid.IsWater(from.X, from.Y) ? WaterJump : PocketJump;
+        // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area),
+        // never a water tile.
+        int jump = inWater ? WaterJump : PocketJump;
         var outside = new List<Point>();
         for (int dx = -jump; dx <= jump; dx++)
             for (int dy = -jump; dy <= jump; dy++)
             {
                 var t = new Point(from.X + dx, from.Y + dy);
-                if (!reached.Contains(t) && Walkable(grid, t))
+                if (!reached.Contains(t) && Walkable(grid, t) && !grid.IsWater(t.X, t.Y))
                     outside.Add(t);
             }
         var tried = new HashSet<Point>();

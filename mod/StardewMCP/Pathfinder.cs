@@ -53,11 +53,6 @@ public partial class Pathfinder
         if (!location.isTileOnMap(x, y))
             return false;
 
-        // Open water: the collision check below lets a farmer stand in the Town river (only its rocky banks collide), so a
-        // pocket lift put ฟ้า over the bank into it and every walk after that stayed in the water (Season 1 day 2).
-        if (IsWater(location, x, y))
-            return false;
-
         // A bedroom door stays locked while it stands open: the game keeps "Door Name" as a TouchAction on the Back layer and
         // pushes a farmer without 2 hearts back off the tile, from either side. Season 1 day 1: talk_to walked ฟ้า through
         // Vincent's open door, then every way out of his room bumped that lock until ฟ้า passed out at 2:00.

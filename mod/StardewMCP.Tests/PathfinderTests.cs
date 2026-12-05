@@ -252,9 +252,11 @@ public class PathfinderTests
     [Fact]
     public void A_farmer_standing_in_water_is_lifted_to_the_shore_from_further_than_a_pocket_jump()
     {
-        // The river at Town (83,68) where ฟ้า was stuck: the shore is 5 tiles away, more than a pocket's 3-tile jump.
+        // The river at Town (83,68) where ฟ้า was stuck: the game let her wade in it, but its banks collide, so the water is
+        // a big area of its own (more than a pocket) with no way out, and the shore is 5 tiles away, more than a pocket jump.
         var map = new TextGrid(
             "...........",
+            "###########",
             "~~~~~~~~~~~",
             "~~~~~~~~~~~",
             "~~~~~~~~~~~",
@@ -262,11 +264,10 @@ public class PathfinderTests
             "~~~~~~~~~~~",
             "~~~~~~~~~~~",
             "~~~~~~~~~~~",
-            "~~~~~~~~~~~",
-            "~~~~~~~~~~~",
+            "###########",
             "G..........");
         var goal = map.Find('G');
-        var start = new Vector2(5, 5); // in the middle of the river, 5 tiles from either bank
+        var start = new Vector2(5, 5); // in the middle of the river
         Assert.True(map.IsWater(5, 5));
         var route = Route(map, start, goal);
         Assert.NotNull(route);
@@ -275,6 +276,17 @@ public class PathfinderTests
         Assert.Equal((5, 10), steps[0]);
         Assert.All(steps, s => Assert.False(map.IsWater(s.X, s.Y)));
         Assert.Equal(((int)goal.X, (int)goal.Y), steps[^1]);
+    }
+
+    [Fact]
+    public void Water_the_game_lets_a_farmer_stand_on_is_walked_across()
+    {
+        // Season 1 day 5: the planks of the bridge before the Mine are water tiles to the game; a walk that refused every
+        // water tile could not reach the Mine at all.
+        var map = new TextGrid("S...~~~~...G");
+        var route = Route(map, map.Find('S'), map.Find('G'));
+        Assert.NotNull(route);
+        Assert.Contains(Steps(route!), s => map.IsWater(s.X, s.Y));
     }
 
     [Fact]
