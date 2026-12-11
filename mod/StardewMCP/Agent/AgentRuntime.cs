@@ -96,6 +96,9 @@ public class AgentRuntime
     /// <summary>Stuck/loop detector for this seat's calls: repeated failures, no progress. Hints per day: <c>Guard.HintsToday</c>. See LoopGuard.cs.</summary>
     public LoopGuard Guard { get; private set; }
 
+    /// <summary>Holds the first action of a new task until the seat has said why with think. See ThinkGate.cs.</summary>
+    public ThinkGate Think { get; } = new();
+
     /// <summary>What the farmer walked past during the running action (forage, spots to dig...). See <see cref="Sightings"/>.</summary>
     public SightLog Sights { get; } = new();
 
@@ -127,6 +130,7 @@ public class AgentRuntime
         _observeLane = new Lane(this, pausable: false);
 
         Guard = new LoopGuard(config, log, monitor);
+        Think.Enabled = config.ThinkBeforeNewTask;
     }
 
     /// <summary>
@@ -175,6 +179,7 @@ public class AgentRuntime
             while (q.TryDequeue(out var call))
                 call.Answer(false, text, outcome);
         Guard = new LoopGuard(Config, Log, _monitor);
+        Think.Reset();
         Story = new StoryWatcher();
         Sights.Clear();
         PendingProfessions.Clear();
@@ -327,6 +332,16 @@ public class AgentRuntime
             if (SessionBreaks.Refuse(_rt.Log, call, out var breakMessage)) // after a planned session break, no more actions (#30)
             {
                 _ctx.Fail(breakMessage);
+                Finish();
+                return;
+            }
+
+            if (call.Tool.Name == "think")
+                _rt.Think.Thought();
+            // A new task needs its decision and reason said first (ThinkGate): refused before it is logged as an action.
+            if (!call.Instant && call.FromAgent && _rt.Think.Refuse(call.Tool.Name, AgentLog.FarmDay, out var thinkFirst))
+            {
+                _ctx.Fail(Reasons.NotReady, thinkFirst);
                 Finish();
                 return;
             }

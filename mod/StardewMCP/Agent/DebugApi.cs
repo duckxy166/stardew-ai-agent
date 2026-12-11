@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ namespace StardewMCP.Agent;
 public static class DebugApi
 {
     private static string? _pendingLoad;
+    private static CharacterSetup.NewFarmSpec? _pendingNewFarm;
     private static bool _exiting;
     private static int _titleTicks;
     private static int _hangSeconds;
@@ -44,6 +46,11 @@ public static class DebugApi
         {
             Op("warp", Warp),
             Op("set_time", SetTime),
+            Op("ready_checks", ReadyChecks),
+            Op("cinematic", CinematicOp, needsWorld: false),
+            Op("face", Face),
+            Op("hide", Hide),
+            Op("camera", Camera),
             Op("add_item", AddItem),
             Op("clear_items", ClearItems),
             Op("set_money", SetMoney),
@@ -62,6 +69,9 @@ public static class DebugApi
             Op("separate_wallets", SeparateWallets),
             Op("makeover", Makeover),
             Op("look", LookOp),
+            Op("portrait", Portrait),
+            Op("catalog", Catalog),
+            Op("walk_area", WalkArea),
             Op("set_look", SetLook),
             Op("look_options", LookOptions),
             Op("set_pet", SetPet),
@@ -70,6 +80,7 @@ public static class DebugApi
             Op("last_named", RomanceDebug.LastNamed),
             Op("resolve_naming", RomanceDebug.ResolveNaming),
             Op("load_save", LoadSave, needsWorld: false),
+            Op("new_farm", NewFarm, needsWorld: false),
             Op("build_cabins", BuildCabins),
             Op("starting_cabins", StartingCabins),
             Op("save", SaveNow),
@@ -100,6 +111,76 @@ public static class DebugApi
         if (Game1.currentLocation?.Name != name) { c.Fail($"Warp to {name} did not finish"); yield break; }
         yield return null;
         c.Result = $"Warped to {name} ({Game1.player.TilePoint.X},{Game1.player.TilePoint.Y})";
+    }
+
+    /// <summary>Trailer shots: while on, every screen draws no HUD, no farmer names, no chat and no mod panel (ModEntry ticks it).</summary>
+    public static bool Cinematic { get; private set; }
+
+    private static IEnumerator CinematicOp(JsonElement a, CallContext c)
+    {
+        Cinematic = B(a, "on") ?? !Cinematic;
+        if (!Cinematic) Game1.displayHUD = true;
+        c.Result = $"Cinematic mode {(Cinematic ? "on: no HUD, names, chat or panel on any screen" : "off")}.";
+        yield break;
+    }
+
+    /// <summary>Hide or show this seat's farmer (on: true hides it), e.g. for a clean background plate of a trailer shot.</summary>
+    private static IEnumerator Hide(JsonElement a, CallContext c)
+    {
+        bool on = B(a, "on") ?? true;
+        Game1.player.hidden.Value = on;
+        c.Result = on ? "Hidden." : "Shown.";
+        yield break;
+    }
+
+    /// <summary>The screen whose camera is locked, and the top-left pixel it is held at (ModEntry re-applies it every tick).</summary>
+    public static (int Screen, int X, int Y)? CameraLock { get; private set; }
+
+    /// <summary>Lock this screen's camera with its top-left at pixel (x, y) of the map (off: true lets it follow the farmer again).</summary>
+    private static IEnumerator Camera(JsonElement a, CallContext c)
+    {
+        if (B(a, "off") == true)
+        {
+            CameraLock = null;
+            Game1.viewportFreeze = false;
+            c.Result = "Camera follows the farmer again.";
+            yield break;
+        }
+        CameraLock = (Context.ScreenId, I(a, "x", Game1.viewport.X), I(a, "y", Game1.viewport.Y));
+        ApplyCameraLock();
+        c.Result = $"Camera locked at ({CameraLock.Value.X},{CameraLock.Value.Y}), view {Game1.viewport.Width}x{Game1.viewport.Height}.";
+        yield break;
+    }
+
+    public static void ApplyCameraLock()
+    {
+        if (CameraLock is not { } cam || cam.Screen != Context.ScreenId) return;
+        Game1.viewportFreeze = true;
+        Game1.viewport.X = cam.X;
+        Game1.viewport.Y = cam.Y;
+    }
+
+    /// <summary>Turn this seat's farmer: dir 0 up, 1 right, 2 down (toward the camera), 3 left.</summary>
+    private static IEnumerator Face(JsonElement a, CallContext c)
+    {
+        int dir = Math.Clamp(I(a, "dir", 2), 0, 3);
+        Game1.player.Halt();
+        Game1.player.faceDirection(dir);
+        c.Result = $"Facing {dir}.";
+        yield break;
+    }
+
+    /// <summary>The game's open co-op ready checks on this screen: name, ready/required, and the festival names Bedtime sets.</summary>
+    private static IEnumerator ReadyChecks(JsonElement a, CallContext c)
+    {
+        var f = typeof(StardewValley.Network.NetReady.ReadySynchronizer).GetField("ReadyChecks",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var keys = f?.GetValue(Game1.netReady) is System.Collections.IDictionary d ? d.Keys.OfType<string>().ToList() : new List<string>();
+        c.Result = $"field {(f == null ? "missing" : "found")}; open: " +
+                   string.Join(", ", keys.Select(k => $"{k} {Game1.netReady.GetNumberReady(k)}/{Game1.netReady.GetNumberRequired(k)}")) +
+                   "; festival names: " + string.Join(", ", Bedtime.FestivalChecks()) +
+                   $"; menu: {(Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog r ? r.checkName : "none")}";
+        yield break;
     }
 
     private static IEnumerator SetTime(JsonElement a, CallContext c)
@@ -318,6 +399,29 @@ public static class DebugApi
 
     /// <summary>This seat's look as JSON that set_look takes back, so a look made with makeover survives restarts and save
     /// restores (the game only writes looks at the end of a day).</summary>
+    /// <summary>walk_area: whether the farmer's own tile counts as walkable and how many tiles it can walk to (up to 2000):
+    /// what the route search sees from where the farmer stands (a farmer stuck by a wall or in a pocket).</summary>
+    private static IEnumerator WalkArea(JsonElement a, CallContext c)
+    {
+        var p = Game1.player;
+        var loc = p.currentLocation;
+        var start = p.TilePoint;
+        var seen = new HashSet<Point> { start };
+        var queue = new Queue<Point>(seen);
+        while (queue.Count > 0 && seen.Count < 2000)
+        {
+            var t = queue.Dequeue();
+            foreach (var n in new[] { new Point(t.X + 1, t.Y), new Point(t.X - 1, t.Y), new Point(t.X, t.Y + 1), new Point(t.X, t.Y - 1) })
+                if (!seen.Contains(n) && Pathfinder.IsWalkable(loc, n.X, n.Y)) { seen.Add(n); queue.Enqueue(n); }
+        }
+        c.Result = JsonSerializer.Serialize(new
+        {
+            location = loc.Name, x = start.X, y = start.Y, startWalkable = Pathfinder.IsWalkable(loc, start.X, start.Y),
+            area = seen.Count, tiles = seen.Take(40).Select(t => $"{t.X},{t.Y}").ToArray(),
+        });
+        yield break;
+    }
+
     private static IEnumerator LookOp(JsonElement a, CallContext c)
     {
         var p = Game1.player;
@@ -330,6 +434,136 @@ public static class DebugApi
             favoriteThing = p.favoriteThing.Value, name = p.Name,
         });
         yield break;
+    }
+
+    /// <summary>Draw this farmer whole, as the character creator shows it, from the front, the side and the back on a
+    /// plain grey ground, and save it as PNG: {"path"} (default %TEMP%/stardew-portrait-&lt;id&gt;.png), {"scale"} 1-4
+    /// (default 3: three times the size the game draws it). A copy of the farmer is drawn, so the real one stays
+    /// where it is (in bed, mid-walk) and nothing on screen changes.</summary>
+    private static IEnumerator Portrait(JsonElement a, CallContext c)
+    {
+        int scale = Math.Clamp(I(a, "scale", 3), 1, 4);
+        var path = S(a, "path");
+        if (path.Length == 0) path = Path.Combine(Path.GetTempPath(), $"stardew-portrait-{Game1.player.UniqueMultiplayerID}.png");
+        var who = Game1.player.CreateFakeEventFarmer();
+        // front, side, back: the creator's own turn buttons show the same three
+        var size = DrawFarmers(path, new[] { (who, 2), (who, 1), (who, 0) }, columns: 3, scale, firstLabel: 0);
+        c.Result = $"{path} ({size}, front, side, back)";
+        yield break;
+    }
+
+    /// <summary>A catalogue page: every value given for one slot, each on a copy of this farmer seen from the front and
+    /// numbered, so a choice can be made by how it looks. {"slot": "hair"|"skin"|"accessory"|"shirt"|"pants",
+    /// "values": [1-60 values as look_options gives them], "first" (the number of the first, default 1), "female"
+    /// (the body to dress, default this farmer's), "columns" 1-12 (default 8), "scale" 1-4 (default 2), "path"}.
+    /// Pants are shown in this farmer's pants colour; shirts in their own colour.</summary>
+    private static IEnumerator Catalog(JsonElement a, CallContext c)
+    {
+        var slot = S(a, "slot");
+        if (slot is not ("hair" or "skin" or "accessory" or "shirt" or "pants")) { c.Fail("slot must be hair, skin, accessory, shirt or pants"); yield break; }
+        if (!a.TryGetProperty("values", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is 0 or > 60)
+        { c.Fail("values: a list of 1-60 values from look_options"); yield break; }
+        int first = I(a, "first", 1), columns = Math.Clamp(I(a, "columns", 8), 1, 12), scale = Math.Clamp(I(a, "scale", 2), 1, 4);
+        var path = S(a, "path");
+        if (path.Length == 0) path = Path.Combine(Path.GetTempPath(), $"stardew-catalog-{slot}-{first}.png");
+        var female = B(a, "female");
+        var cells = new List<(StardewValley.Farmer, int)>();
+        foreach (var v in list.EnumerateArray())
+        {
+            var value = v.ValueKind == JsonValueKind.Number ? v.GetInt32().ToString() : v.GetString() ?? "";
+            var who = Game1.player.CreateFakeEventFarmer();
+            if (female is bool f) who.changeGender(!f);
+            if (!Dress(who, slot, value, out var error)) { c.Fail(error); yield break; }
+            cells.Add((who, 2));
+        }
+        var size = DrawFarmers(path, cells, columns, scale, first);
+        c.Result = $"{path} ({size}, {slot} {first}-{first + cells.Count - 1})";
+    }
+
+    /// <summary>Put one look_options value of a slot on a farmer, the way set_look does.</summary>
+    private static bool Dress(StardewValley.Farmer who, string slot, string value, out string error)
+    {
+        error = "";
+        if (slot is "hair" or "skin" or "accessory")
+        {
+            if (!int.TryParse(value, out var n)) { error = $"{slot} value {value} is not a number"; return false; }
+            if (slot == "hair") who.changeHairStyle(n);
+            else if (slot == "skin") who.changeSkinColor(n, force: true);
+            else who.changeAccessory(n);
+        }
+        else if (slot == "shirt")
+        {
+            if (!ItemRegistry.Exists("(S)" + value)) { error = $"unknown shirt {value}"; return false; }
+            who.Equip(new StardewValley.Objects.Clothing(value), who.shirtItem);
+            who.shirt.Value = "-1";
+        }
+        else
+        {
+            if (!ItemRegistry.Exists("(P)" + value)) { error = $"unknown pants {value}"; return false; }
+            var colour = Game1.player.GetPantsColor();
+            who.Equip(new StardewValley.Objects.Clothing(value), who.pantsItem);
+            who.pants.Value = "-1";
+            who.changePantsColor(colour);
+        }
+        who.UpdateClothing();
+        who.FarmerRenderer.MarkSpriteDirty();
+        return true;
+    }
+
+    /// <summary>Draw farmers in a grid on plain grey and save it as PNG; returns "WxH". Each is drawn the creator's way (scale
+    /// 1, FrontToBack: FarmerRenderer puts the eyes, shirt and hair at offsets that ignore its scale argument), then the
+    /// whole picture is enlarged with sharp pixels. firstLabel &gt; 0 numbers the cells from it.</summary>
+    private static string DrawFarmers(string path, IReadOnlyList<(StardewValley.Farmer who, int direction)> cells, int columns, int scale, int firstLabel)
+    {
+        const int FigW = 16 * 4, FigH = 32 * 4, CellW = FigW + 16, CellH = FigH + 16;
+        int rows = (cells.Count + columns - 1) / columns, cols = Math.Min(columns, cells.Count);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (dir != null) Directory.CreateDirectory(dir);
+        var gd = Game1.graphics.GraphicsDevice;
+        var previous = gd.GetRenderTargets();
+        using var small = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, CellW * cols, CellH * rows);
+        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(gd, small.Width * scale, small.Height * scale);
+        try
+        {
+            using var b = new Microsoft.Xna.Framework.Graphics.SpriteBatch(gd);
+            gd.SetRenderTarget(small);
+            gd.Clear(Microsoft.Xna.Framework.Color.Transparent);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var (who, direction) = cells[i];
+                who.faceDirection(direction);
+                who.FarmerSprite.StopAnimation();
+                b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.FrontToBack, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                    Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+                who.FarmerRenderer.draw(b, who.FarmerSprite.CurrentAnimationFrame, who.FarmerSprite.CurrentFrame,
+                    who.FarmerSprite.SourceRect, new Microsoft.Xna.Framework.Vector2(i % cols * CellW + 8, i / cols * CellH + 8),
+                    Microsoft.Xna.Framework.Vector2.Zero, 0.8f, Microsoft.Xna.Framework.Color.White, 0f, 1f, who);
+                b.End();
+            }
+            gd.SetRenderTarget(target);
+            gd.Clear(new Microsoft.Xna.Framework.Color(140, 140, 140));  // plain mid grey: colours read as they are
+            b.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred, Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,
+                Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+            b.Draw(small, new Microsoft.Xna.Framework.Rectangle(0, 0, target.Width, target.Height), Microsoft.Xna.Framework.Color.White);
+            if (firstLabel > 0)
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var label = (firstLabel + i).ToString();
+                    var at = new Microsoft.Xna.Framework.Vector2(i % cols * CellW * scale + 4, i / cols * CellH * scale + 2);
+                    var box = Game1.smallFont.MeasureString(label);
+                    b.Draw(Game1.staminaRect, new Microsoft.Xna.Framework.Rectangle((int)at.X - 2, (int)at.Y, (int)box.X + 8, (int)box.Y),
+                        Microsoft.Xna.Framework.Color.Black * 0.75f);
+                    b.DrawString(Game1.smallFont, label, at + new Microsoft.Xna.Framework.Vector2(2, 0), Microsoft.Xna.Framework.Color.White);
+                }
+            b.End();
+        }
+        finally
+        {
+            gd.SetRenderTargets(previous);
+        }
+        using (var fs = File.Create(path))
+            target.SaveAsPng(fs, target.Width, target.Height);
+        return $"{target.Width}x{target.Height}";
     }
 
     /// <summary>Apply a look from the look op (every field optional): {"female","hair","hairColor","skin","eyeColor",
@@ -518,6 +752,54 @@ public static class DebugApi
         yield break;
     }
 
+    /// <summary>From the title screen, start a new local co-op farm the way the game's creator does when you press OK:
+    /// {"name" (the host), "farm", "pet" Cat|Dog, "cabins" 1-3 (default 3), "separate" (cabin layout, default close)}.
+    /// Standard farm, separate wallets, the intro skipped, breed 0 and a Favorite Thing of "Farming" (set_look and set_pet
+    /// give the real ones). The game saves the new farm as day 1 starts; split-screen then joins P2-P4 into the cabins.</summary>
+    private static IEnumerator NewFarm(JsonElement a, CallContext c)
+    {
+        if (Context.IsWorldReady || Game1.activeClickableMenu is not TitleMenu) { c.Fail("new_farm runs on the title screen, with no save loaded"); yield break; }
+        if (_pendingLoad != null || _pendingNewFarm != null) { c.Fail("a load or a new farm is already on its way"); yield break; }
+        if (!CharacterSetup.TryNewFarm(S(a, "name"), S(a, "farm"), S(a, "pet", "Cat"), I(a, "cabins", 3), B(a, "separate") ?? false,
+                out var spec, out var error))
+        { c.Fail(error); yield break; }
+        _pendingNewFarm = spec;
+        _titleTicks = 0;
+        c.Result = $"Creating the farm {spec.Farm} (host {spec.Name}, {spec.Pet}, {spec.Cabins} cabins, separate wallets); " +
+                   "poll /api/state until ready is true and saveFolder is set";
+        yield break;
+    }
+
+    /// <summary>The creator's own OK path (CharacterCustomization.optionButtonClick("OK") then
+    /// TitleMenu.createdNewCharacter), with the fields a player would have filled in.</summary>
+    private static void CreateFarm(CharacterSetup.NewFarmSpec spec)
+    {
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        Game1.resetPlayer();
+        var menu = new CharacterCustomization(CharacterCustomization.Source.HostNewFarm, false);  // local co-op, as the Co-op menu opens it
+        TitleMenu.subMenu = menu;
+        void Box(string field, string text) => ((TextBox)typeof(CharacterCustomization).GetField(field, Private)!.GetValue(menu)!).Text = text;
+        Box("nameBox", spec.Name);
+        Box("farmnameBox", spec.Farm);
+        Box("favThingBox", "Farming");
+        typeof(CharacterCustomization).GetField("skipIntro", Private)!.SetValue(menu, true);
+
+        var p = Game1.player;
+        p.Name = spec.Name;
+        p.displayName = spec.Name;
+        p.farmName.Value = spec.Farm;  // the menu copies the farm box only when it draws
+        p.favoriteThing.Value = "Farming";
+        Game1.whichFarm = 0;
+        Game1.whichModFarm = null;
+        Game1.spawnMonstersAtNight = false;
+        Game1.startingCabins = spec.Cabins;
+        Game1.cabinsSeparate = spec.Separate;
+        p.team.useSeparateWallets.Value = true;
+        p.whichPetType = spec.Pet;
+        p.whichPetBreed = "0";
+        typeof(CharacterCustomization).GetMethod("optionButtonClick", Private)!.Invoke(menu, new object[] { "OK" });
+    }
+
     /// <summary>Smoke saves only: add free cabins (with farmhand slots) so split-screen can join P2-P4.</summary>
     private static IEnumerator BuildCabins(JsonElement a, CallContext c)
     {
@@ -688,6 +970,9 @@ public static class DebugApi
     {
         if (a.ValueKind != JsonValueKind.Object) { c.Fail("set_display takes a JSON object, e.g. {\"music\":0.5}"); yield break; }
         var cfg = AgentTools.Config;
+        // zoom: this screen's world zoom (1 = the game's default, up to 2), for close trailer shots
+        if (a.TryGetProperty("zoom", out var z) && z.ValueKind == JsonValueKind.Number)
+            Game1.options.desiredBaseZoomLevel = Math.Clamp((float)z.GetDouble(), 0.75f, 2f);
         if (a.TryGetProperty("music", out var m) && m.ValueKind == JsonValueKind.Number)
         {
             float vol = (float)m.GetDouble();
@@ -719,7 +1004,7 @@ public static class DebugApi
             }
             Game1.graphics.ApplyChanges();
         }
-        c.Result = $"BackBuffer: {Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth}x{Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferHeight}, FullScreen: {Game1.options.fullscreen}, Music: {Game1.options.musicVolumeLevel}, HostLocked: {cfg.LockHostInput}, CleanFrames: {cfg.CleanFrames}";
+        c.Result = $"BackBuffer: {Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferWidth}x{Game1.graphics.GraphicsDevice.PresentationParameters.BackBufferHeight}, FullScreen: {Game1.options.fullscreen}, Music: {Game1.options.musicVolumeLevel}, Zoom: {Game1.options.desiredBaseZoomLevel}, HostLocked: {cfg.LockHostInput}, CleanFrames: {cfg.CleanFrames}";
         yield break;
     }
 
@@ -744,6 +1029,14 @@ public static class DebugApi
 
         if (Game1.ticks % 60 == 0)
             PetTick();
+
+        if (_pendingNewFarm != null && !Context.IsWorldReady && Game1.activeClickableMenu is TitleMenu && ++_titleTicks > 60)
+        {
+            var spec = _pendingNewFarm;
+            _pendingNewFarm = null;
+            _titleTicks = 0;
+            CreateFarm(spec);  // an exception lands in the SMAPI log under this mod's update tick
+        }
 
         if (_pendingLoad == null) return;
 

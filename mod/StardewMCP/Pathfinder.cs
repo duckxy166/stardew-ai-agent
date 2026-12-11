@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewValley;
 
@@ -52,6 +53,12 @@ public partial class Pathfinder
         if (!location.isTileOnMap(x, y))
             return false;
 
+        // A bedroom door stays locked while it stands open: the game keeps "Door Name" as a TouchAction on the Back layer and
+        // pushes a farmer without 2 hearts back off the tile, from either side. Season 1 day 1: talk_to walked ฟ้า through
+        // Vincent's open door, then every way out of his room bumped that lock until ฟ้า passed out at 2:00.
+        if (Pathfinder.DoorLocks(location.doesTileHaveProperty(x, y, "TouchAction", "Back"), n => MayEnterRoom(Game1.player, n)))
+            return false;
+
         // Same footprint the game uses for a farmer standing on the tile.
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
         if (!location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers))
@@ -60,6 +67,10 @@ public partial class Pathfinder
         return CanPassDoor(location, x, y, Game1.player);
     }
 
+    /// <summary>Open water: the game's water tiles (Back layer "Water"), which a bridge's planks are not.</summary>
+    public static bool IsWater(GameLocation location, int x, int y) =>
+        location.isTileOnMap(x, y) && (location.isWaterTile(x, y) || location.doesTileHaveProperty(x, y, "Water", "Back") != null);
+
     public static bool CanPassDoor(GameLocation location, int x, int y, Farmer? who)
     {
         if (who == null) return false;
@@ -67,15 +78,53 @@ public partial class Pathfinder
         if (string.IsNullOrEmpty(action)) return false;
         var parts = action.Split(' ');
         if (!parts[0].Equals("Door", StringComparison.OrdinalIgnoreCase)) return false;
-        if (parts.Length == 1) return true;
-        for (int i = 1; i < parts.Length; i++)
+        return !DoorLocks(action, n => MayEnterRoom(who, n));
+    }
+
+    /// <summary>The game's own test for a villager's bedroom door: 2+ hearts, married, or the door already unlocked once.</summary>
+    private static bool MayEnterRoom(Farmer? who, string name) =>
+        who != null && (who.getFriendshipHeartLevelForNPC(name) >= 2 || who.spouse == name || who.mailReceived.Contains("doorUnlock" + name));
+
+    /// <summary>The tile's "Door Name..." property, standing open (TouchAction on Back) or shut (Action on Buildings), or null.</summary>
+    private static string? DoorAction(GameLocation location, int x, int y)
+    {
+        foreach (var (key, layer) in new[] { ("TouchAction", "Back"), ("Action", "Buildings") })
         {
-            var name = parts[i];
-            if (int.TryParse(name, out _)) continue;
-            if (who.getFriendshipHeartLevelForNPC(name) >= 2 || who.spouse == name)
-                return true;
+            var action = location.doesTileHaveProperty(x, y, key, layer);
+            if (action != null && action.StartsWith("Door ", StringComparison.OrdinalIgnoreCase)) return action;
         }
-        return false;
+        return null;
+    }
+
+    /// <summary>Whether the tile is a villager's bedroom door the current farmer may not pass, open or shut.</summary>
+    public static bool IsLockedDoor(GameLocation location, int x, int y) =>
+        location.isTileOnMap(x, y) && DoorLocks(DoorAction(location, x, y), n => MayEnterRoom(Game1.player, n));
+
+    /// <summary>
+    /// A locked bedroom door next to the area the farmer can walk to from <paramref name="start"/> (searched up to 400 tiles),
+    /// with the villagers whose room it is; null when there is none. Says why a walk has no path (the stairs into SebastianRoom).
+    /// </summary>
+    public static (Point Door, string[] Owners)? LockedDoorBeside(GameLocation location, Point start)
+    {
+        var seen = new HashSet<Point> { start };
+        var queue = new Queue<Point>(seen);
+        while (queue.Count > 0 && seen.Count < 400)
+        {
+            var t = queue.Dequeue();
+            foreach (var m in Moves)
+            {
+                var n = new Point(t.X + m.X, t.Y + m.Y);
+                if (seen.Contains(n)) continue;
+                if (IsLockedDoor(location, n.X, n.Y))
+                {
+                    var owners = DoorAction(location, n.X, n.Y)!.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .Skip(1).Where(s => !int.TryParse(s, out _)).ToArray();
+                    return (n, owners);
+                }
+                if (IsWalkable(location, n.X, n.Y)) { seen.Add(n); queue.Enqueue(n); }
+            }
+        }
+        return null;
     }
 
     /// <summary>The game's collision check as an <see cref="IWalkableGrid"/>.</summary>
@@ -87,5 +136,9 @@ public partial class Pathfinder
         public LocationGrid(GameLocation location, bool ignoreVillagers = false) { _location = location; _ignoreVillagers = ignoreVillagers; }
 
         public bool IsWalkable(int x, int y) => Pathfinder.IsWalkable(_location, x, y, _ignoreVillagers);
+
+        public bool IsLockedDoor(int x, int y) => Pathfinder.IsLockedDoor(_location, x, y);
+
+        public bool IsWater(int x, int y) => Pathfinder.IsWater(_location, x, y);
     }
 }

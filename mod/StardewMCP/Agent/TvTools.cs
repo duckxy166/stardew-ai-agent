@@ -23,8 +23,7 @@ public static partial class AgentTools
         new()
         {
             Name = "watch_tv",
-            Description = "Watch a channel on the TV in the room you are in (your farmhouse has one). Channels: weather (tomorrow's forecast), fortune (tomorrow's luck), " +
-                          "queen of sauce (airs on Sundays; teaches a cooking recipe), livin' off the land (farming tips). Leave channel empty to list the channels on right now. " +
+            Description = "Watch a channel on the TV in the room you are in (your farmhouse has one). Leave channel empty to list the channels on right now. " +
                           "Watching takes a little game time and costs no energy. The result gives the text the TV showed and any recipe you learned.",
             Schema = Obj(new
             {

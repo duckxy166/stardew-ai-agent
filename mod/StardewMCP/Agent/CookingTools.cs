@@ -23,10 +23,10 @@ public static partial class AgentTools
         new()
         {
             Name = "cook",
-            Description = "Cook dishes from the cooking recipes you know (costs no energy). You must be inside your farmhouse (or a cabin) with a kitchen, i.e. the house is upgraded once; " +
+            Description = "Cook dishes from the cooking recipes you know (costs no energy). You must be inside your farmhouse (or a cabin) with a kitchen; " +
                           "you walk to the stove yourself. Ingredients are taken from your pack and from the fridge there. " +
                           "cook() lists your cooking recipes with ingredients and how many you can cook right now; cook(recipe, quantity) cooks that many. " +
-                          "Dishes restore energy and health: use eat. New recipes come from the TV (watch_tv), villager letters, shops and friendship.",
+                          "Dishes restore energy and health: use eat.",
             Schema = Obj(new
             {
                 recipe = Str("Dish name, e.g. \"Fried Egg\"; empty or \"list\" lists your cooking recipes"),

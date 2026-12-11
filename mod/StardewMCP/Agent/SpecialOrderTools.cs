@@ -25,7 +25,7 @@ public static partial class AgentTools
     private static ToolDef SpecialOrdersTool() => new()
     {
         Name = "special_orders",
-        Description = "The Special Orders board in Pelican Town (it opens in the fall of year 1): timed jobs from villagers that pay a reward. " +
+        Description = "The Special Orders board in Pelican Town (once it is up): timed jobs from villagers that pay a reward. " +
                       "action=list walks to the board, opens it and shows the orders posted now: requester, what they want, reward and time limit. " +
                       "action=accept takes one by its index (0 = left, 1 = right); an accepted order is a job for the whole team. " +
                       "action=active shows the orders already accepted, with progress and days left (no walking). Leave the board with close_menu.",

@@ -29,7 +29,7 @@ public static partial class AgentTools
         new()
         {
             Name = "build",
-            Description = "Order a farm building from Robin (the carpenter, ScienceHouse in the Mountain; you must be inside her shop while it is open, about 9:00-17:00, and she is not busy). " +
+            Description = "Order a farm building from Robin (the carpenter, ScienceHouse in the Mountain; you must be inside her shop while it is open and she is not busy). " +
                           "building=list shows what she builds with gold and material costs, build days and whether you can afford each. " +
                           "building=<name> without x,y suggests free spots on your farm. building=<name> with x,y (the TOP-LEFT tile of its footprint on the Farm) pays from your own money and inventory " +
                           "and starts construction; the building can be used after its build days (Robin works overnight, one project at a time). House upgrades use upgrade_house; animals use buy_animal.",

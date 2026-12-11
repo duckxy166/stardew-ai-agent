@@ -76,7 +76,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "think",
-                Description = $"Say what you are thinking/planning, IN {Lang.ToUpperInvariant()}, 1-3 sentences. It is your private thought: nobody else in the game sees it. Talk to yourself like a person, with no tile coordinates, decimals or tool names. Call this before each new plan and whenever something surprising happens. Game time is frozen while you think.",
+                Description = $"Say what you are thinking/planning, IN {Lang.ToUpperInvariant()}, 2-4 full sentences: what you notice, how you feel about it, what you decide and why. It is your private thought: nobody else in the game sees it. Talk to yourself like a person, with no tile coordinates, decimals or tool names. Before you start something new (an action other than the one you just did), you must call this and say what you decided to do and why: the action is refused until you do. Also call it whenever something surprising happens. Game time is frozen while you think.",
                 Schema = Obj(new { text = Str($"Your thought in {Lang}") }, "text"),
                 Instant = true, NeedsWorld = false, AppendStatus = false,
                 Run = Think
@@ -193,10 +193,9 @@ public static partial class AgentTools
             new()
             {
                 Name = "travel_to",
-                Description = "Walk to another map through doors and exits: Farm, FarmHouse, BusStop, Town, SeedShop (Pierre's), Forest (Marnie), Beach, Mountain, Mine, Saloon, Blacksmith, etc. " +
+                Description = "Walk to another map through doors and exits: Home (your own house or cabin), Farm, FarmHouse, BusStop, Town, SeedShop (Pierre's), Forest (Marnie), Beach, Mountain, Mine, Saloon, Blacksmith, etc. " +
                               "You can also name a shop keeper (Pierre, Clint, Robin, Marnie, Willy, Gus: their shop) or any villager (the map they are in now). " +
-                              "Late game: Desert and Calico Desert (500g bus from the Bus Stop, after the Vault bundle or Joja Bus), Skull Cavern (the Skull Key opens the desert door), " +
-                              "Ginger Island (1,000g boat from Willy's back room, after the boat is repaired), Casino, MovieTheater and Oasis. " +
+                              "Places that open later in the game work the same way once you can reach them. " +
                               "Locked doors stay locked outside opening hours; the failure says when they open. " +
                               "The result also lists forage, spots to dig and other finds you passed on the way.",
                 Schema = Obj(new { location = Str("Destination map name, shop keeper or villager"), reason = Str(ReasonDesc) }, "location", "reason"),
@@ -258,7 +257,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "go_to_bed",
-                Description = "End the day: walk home to your bed and sleep. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
+                Description = "Walk home to your bed and sleep. Night, and the next day, start only once every farmer is in bed; until then you lie awake in bed. Write today's journal first (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written. Crops grow and shipped items are sold overnight.",
                 Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
                 Run = GoToBed
             }
@@ -306,6 +305,25 @@ public static partial class AgentTools
         c.Result = $"Waited until {WorldText.FormatTime(Game1.timeOfDay)}.";
     }
 
+    /// <summary>
+    /// Walk to the farmer's own home: the FarmHouse for the host, their own cabin for a farmhand. go_to_bed and rest used to
+    /// walk every farmer to the host's FarmHouse, so ฟ้า and เขียว slept in ส้ม's house (Season 1, 2026-12-03/04) and an
+    /// upgrade of their own cabin would never be lived in.
+    /// </summary>
+    private static IEnumerator GoHome(CallContext c)
+    {
+        var home = Utility.getHomeOfFarmer(P);
+        if (home == null) { c.Fail(Reasons.NoPath, "You have no home on this farm."); yield break; }
+        if (Loc != home)
+        {
+            var sub = new CallContext();
+            yield return TravelTo(home.NameOrUniqueName, sub);
+            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
+            if (Loc != home) { c.Fail(Reasons.NoPath, $"Couldn't get home: ended up in {Loc.Name}."); yield break; }
+        }
+        c.Result = "home";
+    }
+
     /// <summary>Lie on the bed while time passes: the game itself regenerates a multiplayer farmer standing on a bed tile.</summary>
     private static IEnumerator Rest(JsonElement a, CallContext c)
     {
@@ -316,12 +334,9 @@ public static partial class AgentTools
             yield break;
         }
         int minutes = Math.Clamp(I(a, "minutes", 240), 10, 240);
-        if (Loc is not FarmHouse)
-        {
-            var sub = new CallContext();
-            yield return TravelTo("FarmHouse", sub);
-            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
-        }
+        var home = new CallContext();
+        yield return GoHome(home);
+        if (!home.Ok) { c.Fail(home.Reason ?? Reasons.NoPath, home.Result ?? "Couldn't get home."); yield break; }
         var walk = new CallContext();
         yield return WalkTo(((FarmHouse)Loc).GetPlayerBedSpot(), walk);
         if (!walk.Ok) { c.Fail(walk.Reason ?? Reasons.NoPath, $"Couldn't reach your bed: {walk.Result}"); yield break; }
@@ -383,7 +398,7 @@ public static partial class AgentTools
         path ??= new Pathfinder().FindPathThroughVillagers(loc, start.ToVector2(), target.ToVector2());
         if (path == null)
         {
-            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}.");
+            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}." + LockedRoomNote(loc, start));
             yield break;
         }
         StartWalk(loc, path);
@@ -456,6 +471,19 @@ public static partial class AgentTools
     /// <summary>How a walk that ran into a locked door fails.</summary>
     internal const string LockedDoorNote = "A locked door is in the way";
 
+    /// <summary>
+    /// " A locked door is in the way: ..." when a villager's bedroom door closes the area the farmer stands in, naming whose
+    /// room it is and the 2 hearts it opens at; otherwise "". The stairs into SebastianRoom end at his door (Season 1 day 1).
+    /// </summary>
+    private static string LockedRoomNote(GameLocation loc, Point start)
+    {
+        if (Pathfinder.LockedDoorBeside(loc, start) is not { } door) return "";
+        var owners = door.Owners.Select(n => Game1.getCharacterFromName(n) is { } npc
+            ? $"{npc.displayName} (you have {P.getFriendshipHeartLevelForNPC(n)} hearts)" : n).ToArray();
+        return $" {LockedDoorNote}: the door at ({door.Door.X},{door.Door.Y}) is the bedroom of {string.Join(" and ", owners)}" +
+               " and opens at 2 hearts of friendship. Talk to them when they are out of their room.";
+    }
+
     /// <summary>Times one walk re-plans after standing still for 90 running ticks.</summary>
     private const int MaxReplans = 3;
 
@@ -466,11 +494,12 @@ public static partial class AgentTools
     internal static void StartWalk(GameLocation loc, IReadOnlyList<Vector2> route)
     {
         if (route.Count == 0) return;
-        // A route out of a tile walled in on all four sides starts diagonally (Pathfinder.FindPathToAny): the farmer is wedged
-        // into a wall, where the game's own movement can't get it out. Put it on that first tile (day 4 of the soundtest run:
-        // Lewis walked through a farmer and left it inside his house wall at Town (64,85) for 15 game hours).
+        // A route whose first tile is not a plain step away lifts the farmer out (Pathfinder.FindPathToAny): diagonally out of
+        // a wall it is wedged into (day 4 of the soundtest run: Lewis walked through a farmer and left it inside his house
+        // wall at Town (64,85) for 15 game hours), or up to 3 tiles out of a pocket that leads nowhere (Season 1 day 1: the
+        // corner beside Willy's shop at Beach (29,32)). The game's own movement can't get it out: put it on that first tile.
         var here = P.TilePoint;
-        if (WalkMath.Steps(here, route[0].ToPoint()) == 1 && route[0].X != here.X && route[0].Y != here.Y)
+        if (Math.Abs(route[0].X - here.X) + Math.Abs(route[0].Y - here.Y) != 1)
         {
             P.setTileLocation(route[0]);
             route = route.Skip(1).ToList();
@@ -977,6 +1006,12 @@ public static partial class AgentTools
     {
         var asked = S(a, "location").Trim();
         if (IsSkullCavernName(asked)) { yield return TravelToSkullCavern(c); yield break; }
+        if (asked.Equals("Home", StringComparison.OrdinalIgnoreCase))
+        {
+            yield return GoHome(c);
+            if (c.Ok) c.Result = $"Arrived home ({Loc.Name}) at ({P.TilePoint.X},{P.TilePoint.Y}).";
+            yield break;
+        }
         var (dest, note) = NpcInfo.ResolvePlace(asked); // map names, shop keepers (Pierre = SeedShop), villagers (where they are now)
         var target = dest == null ? null : Game1.getLocationFromName(dest);
         if (target == null)
@@ -994,8 +1029,8 @@ public static partial class AgentTools
             c.Fail(Reasons.ShopClosed, "The movie theater is not restored yet. Complete the Movie Theater bundle in the Community Center, or buy it from Joja.");
             yield break;
         }
-        yield return TravelTo(target.Name, c);
-        if (c.Ok) c.Result = $"Arrived in {Loc.Name} at ({P.TilePoint.X},{P.TilePoint.Y}).{(note.Length > 0 ? " " + note : "")}";
+        yield return TravelTo(target.NameOrUniqueName, c);
+        if (c.Ok && !(Game1.eventUp && Game1.CurrentEvent is { isFestival: true })) c.Result = $"Arrived in {Loc.Name} at ({P.TilePoint.X},{P.TilePoint.Y}).{(note.Length > 0 ? " " + note : "")}";
     }
 
     /// <summary>A way out of a map: a door/building door (press action on it) or an edge warp (walk off the map).</summary>
@@ -1055,7 +1090,7 @@ public static partial class AgentTools
     private static IEnumerator TravelTo(string dest, CallContext c)
     {
         yield return WaitIdle();
-        var route = FindRoute(Loc.Name, dest);
+        var route = FindRoute(Loc.NameOrUniqueName, dest);
         if (route == null) { c.Fail(Reasons.NoPath, $"No known route from {Loc.Name} to {dest}."); yield break; }
         // Already in that corner of Backwoods: the only way out is back through the Tunnel.
         if (Loc.Name == "Backwoods" && route.Count > 1
@@ -1149,7 +1184,15 @@ public static partial class AgentTools
                 c.Fail(Game1.activeClickableMenu != null ? Reasons.MenuOpen : Reasons.ShopClosed, $"Couldn't go from {loc.Name} to {next}: {NpcInfo.DoorHours(loc, exit.Tile, next)}{msg}");
                 yield break;
             }
-            if (Loc.Name != next) { c.Fail($"Ended up in {Loc.Name} instead of {next}."); yield break; }
+            // a cabin's Name is "Cabin" for every cabin: the route names each one by its unique name
+            // Going into a festival puts the farmer in the festival's own map ("Temp"), not the town map it is held in.
+            if (Game1.eventUp && Game1.CurrentEvent is { isFestival: true } && CalendarData.Today() is { } fest)
+            {
+                c.Result = $"You are at the {fest.Name} in {next} with the other farmers. {fest.Tip} " +
+                           "talk_to villagers and booths here; festival(start) at Lewis begins the main event, festival(leave) goes home.";
+                yield break;
+            }
+            if (Loc.Name != next && Loc.NameOrUniqueName != next) { c.Fail($"Ended up in {Loc.Name} instead of {next}."); yield break; }
             yield return Ticks(20);
         }
     }
@@ -1397,12 +1440,9 @@ public static partial class AgentTools
         if (Game1.activeClickableMenu != null)
             yield return CloseMenu(default, new CallContext());
 
-        if (Loc is not FarmHouse)
-        {
-            var sub = new CallContext();
-            yield return TravelTo("FarmHouse", sub);
-            if (!sub.Ok) { c.Fail(sub.Reason ?? Reasons.NoPath, $"Couldn't get home: {sub.Result}"); yield break; }
-        }
+        var home = new CallContext();
+        yield return GoHome(home);
+        if (!home.Ok) { c.Fail(home.Reason ?? Reasons.NoPath, home.Result ?? "Couldn't get home."); yield break; }
         var house = (FarmHouse)Loc;
         var spot = house.GetPlayerBedSpot();
         var walk = new CallContext();
@@ -1430,13 +1470,16 @@ public static partial class AgentTools
             yield break;
         }
 
-        // Bed in the morning is a choice, but a wide-awake farmer is told so once a day: the valley is still open.
-        if (Game1.timeOfDay < 1700 && P.Stamina > P.MaxStamina / 4 && Rt.EarlyBedDay != AgentLog.FarmDay)
+        // Bed before 17:00 is a choice: once a day the farmer gets the facts of that choice, and rest as the way to get energy back
+        // without ending the day, then confirms it. It used to ask only with energy to spare, so a farmer worn out by 10:50 went
+        // straight to bed (Season 1 day 1, เขียว at 58/270); user 2026-12-04 lifted the 2026-12-03 facts-only rule for this.
+        if (Game1.timeOfDay < 1700 && Rt.EarlyBedDay != AgentLog.FarmDay)
         {
             Rt.EarlyBedDay = AgentLog.FarmDay;
-            c.Fail(Reasons.NotReady, $"It's only {WorldText.FormatTime(Game1.timeOfDay)} and you aren't tired at all (energy {(int)P.Stamina}/{P.MaxStamina}): " +
-                                     "lying down now you'd just stare at the ceiling. The shops, the townspeople, the beach and the mines are all open for hours yet. " +
-                                     "Call go_to_bed again if you really mean to sleep this early.");
+            c.Fail(Reasons.NotReady, $"It is {WorldText.FormatTime(Game1.timeOfDay)} and your energy is {(int)P.Stamina}/{P.MaxStamina}. " +
+                                     "The day runs until 2:00 AM, and night starts only when every farmer is in bed: until then you lie awake in bed. " +
+                                     "rest lies down on your bed and gives energy back without ending the day. " +
+                                     "Call go_to_bed again to go to bed now.");
             yield break;
         }
 

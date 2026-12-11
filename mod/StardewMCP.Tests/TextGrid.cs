@@ -5,8 +5,8 @@ using Microsoft.Xna.Framework;
 namespace StardewMCP.Tests;
 
 /// <summary>
-/// A walkable map drawn as text: '#' is blocked, anything else can be stood on. 'S' and 'G' only mark
-/// a start and goal for <see cref="Find"/>. Everything outside the drawing is off the map.
+/// A walkable map drawn as text: '#' is blocked, 'D' is a locked bedroom door (blocked too), anything else can be stood
+/// on. 'S' and 'G' only mark a start and goal for <see cref="Find"/>. Everything outside the drawing is off the map.
 /// </summary>
 internal sealed class TextGrid : IWalkableGrid
 {
@@ -29,7 +29,14 @@ internal sealed class TextGrid : IWalkableGrid
 
     /// <summary>Same answer as <see cref="IsWalkable"/> without counting the question.</summary>
     public bool Open(int x, int y) =>
-        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#';
+        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#' && _rows[y][x] != 'D';
+
+    public bool IsLockedDoor(int x, int y) =>
+        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == 'D';
+
+    /// <summary>'~' is open water the farmer can stand in (a bridge's planks, the Town river): walkable, but never a place a lift lands.</summary>
+    public bool IsWater(int x, int y) =>
+        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == '~';
 
     public Vector2 Find(char marker)
     {
