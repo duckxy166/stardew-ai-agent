@@ -28,7 +28,7 @@ public static partial class AgentTools
                       "or all (every chest and fridge on the farm with whose it is, what it holds and who put in or took out what lately; no walking). " +
                       "item: one item name, or \"everything\" (store: all except tools, seeds and cooked dishes, so tidying the pack is one call; take: all). " +
                       "items: several names at once. quality: normal, silver, gold or iridium to move only that quality (default every quality). " +
-                      "quantity: how many of each named item (default all). The result says what moved, per quality, what did not fit, " +
+                      "quantity: how many of each named item (default all). The result says whose chest it is, what moved, per quality, what did not fit, " +
                       "and what others put in or took out since you last used that chest. " +
                       "x, y is the chest tile; leave it out to use a chest menu you already opened with interact. A chest another farmer has open is waited for (up to 10 s).",
         Schema = Obj(new
@@ -224,9 +224,12 @@ public static partial class AgentTools
         }
 
         var used = ((ItemGrabMenu)Game1.activeClickableMenu!).context as Chest;
+        // The ledger compares the chest with how it was when opened, and its own tick comes after the tools': without this the first
+        // stack was already moved when it looked (14 recorded days: 46 of 122 chest calls had items missing from the history).
+        ChestLedger.Tick(Players.Current);
         yield return ChestWork(action, names, everything, quality, quantity, spot, c);
         if (used != null && c.Result.Length > 0)
-            c.Result += ChestLedger.OthersChanged((used.Location ?? Loc).NameOrUniqueName, (int)used.TileLocation.X, (int)used.TileLocation.Y, Rt.Log.Player);
+            c.Result += ChestLedger.WhoseNote(used, Rt.Log.Player) + ChestLedger.OthersChanged((used.Location ?? Loc).NameOrUniqueName, (int)used.TileLocation.X, (int)used.TileLocation.Y, Rt.Log.Player);
         if (opened && Game1.activeClickableMenu != null)
             yield return CloseMenu(default, new CallContext());
     }

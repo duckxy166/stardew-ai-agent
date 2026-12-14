@@ -67,7 +67,7 @@ Read from the game's own data, costs no game time.
 |---|---|---|
 | `craft` | *`recipe`*, *`quantity`* | Craft from the recipes you know; `craft()` lists them |
 | `cook` | *`recipe`*, *`quantity`* | Cook the dishes you know in the farmhouse kitchen, from the pack and the fridge; `cook()` lists them |
-| `chest` | *`x`*, *`y`*, *`action`*, *`item`*, *`items`*, *`quality`*, *`quantity`* | Store or take items in a chest or the fridge in one call: by name and quality, several items, or "everything". The result adds what others put in or took out since you last used that chest. `action=all` lists every chest and fridge on the farm with whose it is, what it holds and the recent changes (no walking). A chest another farmer has open is waited for (up to 10 s of running time) and opened again |
+| `chest` | *`x`*, *`y`*, *`action`*, *`item`*, *`items`*, *`quality`*, *`quantity`* | Store or take items in a chest or the fridge in one call: by name and quality, several items, or "everything". The result says whose chest it is (any farmer can open any chest) and adds what others put in or took out since you last used that chest. `action=all` lists every chest and fridge on the farm with whose it is, what it holds and the recent changes (no walking). A chest another farmer has open is waited for (up to 10 s of running time) and opened again |
 | `equip` | `item`, *`slot`*, *`count`* | Put on a ring, boots or a hat (the old one goes back), or attach bait and tackle to the fishing rod |
 | `wear` | `item` | Put on a hat, shirt or pants from the pack |
 | `wardrobe` ⚡ | | What you wear and the clothes you carry |

@@ -24,17 +24,14 @@ namespace StardewMCP.Agent;
 /// </summary>
 internal static class ChestLedger
 {
-    public sealed record Change(int Day, string Time, string Seat, string Farmer, string? Owner, string Action, string Item, int Count, string Location, int X, int Y);
-
     private sealed record Opened(Chest Chest, Dictionary<string, (string label, int count)> Before, string? Owner, string Location, int X, int Y);
 
-    private const int KeepChanges = 300;
     private const int MaxStacksShown = 15;
-    private static readonly List<Change> Recent = new();
-    private static readonly Dictionary<(string Location, int X, int Y), string> FirstUser = new();
+    private static readonly object Lock = new();
+    private static ChestHistory _history = new();
     private static readonly PerScreen<Opened?> Open = new();
     private static AgentLog? _log;
-    private static string? _loadedFrom;
+    private static (string File, string Save)? _loadedFrom;
 
     public static void Init(AgentLog log)
     {
@@ -77,7 +74,7 @@ internal static class ChestLedger
     private static void Record(Opened open, PlayerSlot seat)
     {
         var after = Contents(open.Chest);
-        var changes = new List<Change>();
+        var changes = new List<ChestChange>();
         int day = AgentLog.FarmDay;
         var time = WorldText.FormatTime(Game1.timeOfDay);
         foreach (var key in open.Before.Keys.Union(after.Keys))
@@ -86,16 +83,12 @@ internal static class ChestLedger
             after.TryGetValue(key, out var a);
             int delta = a.count - b.count;
             if (delta == 0) continue;
-            changes.Add(new Change(day, time, seat.Id, Game1.player.Name, open.Owner, delta > 0 ? "put" : "took", a.label ?? b.label, Math.Abs(delta), open.Location, open.X, open.Y));
+            changes.Add(new ChestChange(day, time, seat.Id, Game1.player.Name, open.Owner, delta > 0 ? "put" : "took", a.label ?? b.label, Math.Abs(delta), open.Location, open.X, open.Y, SaveFolder.Name));
         }
         if (changes.Count == 0) return;
 
         Load();
-        lock (Recent)
-        {
-            Recent.AddRange(changes);
-            if (Recent.Count > KeepChanges) Recent.RemoveRange(0, Recent.Count - KeepChanges);
-        }
+        lock (Lock) _history.Add(changes);
         var text = $"{Game1.player.Name} {Describe(changes)} {OwnerWords(open.Owner, seat.Id)} chest at {open.Location} ({open.X},{open.Y})";
         seat.Runtime.Log.Add("chest", text: text, args: new
         {
@@ -114,10 +107,14 @@ internal static class ChestLedger
     private static string OwnerWords(string? owner, string by) =>
         owner == null ? "an unowned" : owner == by ? "their own" : $"{SeatName(owner)}'s";
 
+    /// <summary>" It is your chest." / " It is Gemini's chest." for the chest tool's result; "" when nobody's. It only says so: any farmer can open any chest.</summary>
+    public static string WhoseNote(Chest chest, string me) =>
+        Ownership.OwnerOf(chest) is not { } owner ? "" : owner == me ? " It is your chest." : $" It is {SeatName(owner)}'s chest.";
+
     private static string SeatName(string seat) => Players.ById(seat) is { } s ? SocialTools.Label(s) : seat;
 
     /// <summary>"put 30 Pumpkin, 2 Wood into / took 5 Coal from"</summary>
-    private static string Describe(IEnumerable<Change> changes)
+    private static string Describe(IEnumerable<ChestChange> changes)
     {
         var put = changes.Where(c => c.Action == "put").Select(c => $"{c.Count} {c.Item}").ToList();
         var took = changes.Where(c => c.Action == "took").Select(c => $"{c.Count} {c.Item}").ToList();
@@ -129,27 +126,24 @@ internal static class ChestLedger
 
     private static string? File() => _log?.Dir is { } dir ? Path.Combine(dir, "chests.jsonl") : null;
 
-    /// <summary>The last changes from chests.jsonl, once per log folder (the run goes on after a restart).</summary>
+    /// <summary>This save's changes from chests.jsonl, once per save and log folder (the run goes on after a restart).</summary>
     private static void Load()
     {
-        var file = File();
-        if (file == null || _loadedFrom == file) return;
-        _loadedFrom = file;
-        lock (Recent)
+        if (File() is not { } file || SaveFolder.Name is not { } save || _loadedFrom == (file, save)) return;
+        lock (Lock)
         {
-            Recent.Clear();
-            FirstUser.Clear();
+            _history = new ChestHistory();
             try
             {
-                if (!System.IO.File.Exists(file)) return;
-                var all = new List<Change>();
-                foreach (var line in System.IO.File.ReadLines(file))
-                    if (JsonSerializer.Deserialize<Change>(line, AgentLog.Json) is { } c) all.Add(c);
-                foreach (var c in all)
-                    FirstUser.TryAdd((c.Location, c.X, c.Y), c.Seat);
-                Recent.AddRange(all.TakeLast(KeepChanges));
+                if (System.IO.File.Exists(file))
+                {
+                    var journals = Path.Combine(Path.GetDirectoryName(file)!, "journals.txt");
+                    bool onlyFarm = System.IO.File.Exists(journals) && ChestHistory.OnlySaveIn(System.IO.File.ReadLines(journals), save);
+                    _history = ChestHistory.Read(System.IO.File.ReadLines(file), save, onlyFarm, AgentLog.Json);
+                }
             }
-            catch (Exception) { /* a damaged ledger starts over */ }
+            catch (Exception) { /* unreadable: this save starts with an empty ledger */ }
+            _loadedFrom = (file, save);
         }
     }
 
@@ -157,7 +151,7 @@ internal static class ChestLedger
     public static string? FirstUserOf(string location, int x, int y)
     {
         Load();
-        lock (Recent) return FirstUser.TryGetValue((location, x, y), out var seat) ? seat : null;
+        lock (Lock) return _history.FirstUserOf(location, x, y);
     }
 
     /// <summary>Every placed chest (fridges too) on the farm and in its buildings with owner and contents, then the recent changes.</summary>
@@ -186,8 +180,8 @@ internal static class ChestLedger
             }
         }
         if (n == 0) sb.Append(" none placed yet (craft a Chest: 50 Wood).");
-        List<Change> last;
-        lock (Recent) last = Recent.TakeLast(changes).ToList();
+        List<ChestChange> last;
+        lock (Lock) last = _history.Recent.TakeLast(changes).ToList();
         if (last.Count > 0)
         {
             sb.Append("\nRecent chest changes:");
@@ -207,12 +201,12 @@ internal static class ChestLedger
     }
 
     /// <summary>Changes by others to the chests whose change matches <paramref name="where"/>, after <paramref name="me"/> last used each.</summary>
-    private static List<Change> OthersSinceLastUse(string me, Func<Change, bool> where)
+    private static List<ChestChange> OthersSinceLastUse(string me, Func<ChestChange, bool> where)
     {
         Load();
-        List<Change> all;
-        lock (Recent) all = Recent.Where(where).ToList();
-        var result = new List<Change>();
+        List<ChestChange> all;
+        lock (Lock) all = _history.Recent.Where(where).ToList();
+        var result = new List<ChestChange>();
         foreach (var chest in all.GroupBy(c => (c.Location, c.X, c.Y)))
         {
             var list = chest.ToList();
