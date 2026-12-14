@@ -141,7 +141,9 @@ public static partial class AgentTools
         {
             if (q == me) return new Stack<Point>();
             var path = new Pathfinder().FindPath(loc, me.ToVector2(), q.ToVector2());
-            if (path != null && (best == null || path.Count < best.Count)) best = path;
+            // A route that starts with a lift is not a way to the monster: this walk can't put the farmer on its first tile, it
+            // would push into the wall until the fight's time is up.
+            if (path != null && !Pathfinder.StartsWithLift(me, path) && (best == null || path.Count < best.Count)) best = path;
         }
         if (best == null) return null;
 

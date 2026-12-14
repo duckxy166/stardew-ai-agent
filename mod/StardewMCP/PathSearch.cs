@@ -22,6 +22,10 @@ public interface IWalkableGrid
     /// with no way to the goal is lifted to the shore from further away.
     /// </summary>
     bool IsWater(int x, int y) => false;
+
+    /// <summary>The same map with villagers out of the way, or null when this grid doesn't count them: one who closes the only way
+    /// out steps aside, so a walk waits for them where a wall needs a lift.</summary>
+    IWalkableGrid? WithoutVillagers => null;
 }
 
 /// <summary>
@@ -122,6 +126,10 @@ public partial class Pathfinder
         if (BesideLockedDoor(grid, reached))
             return null;
 
+        // Shut in by a villager standing in the only way out: walk up to them, the walk waits until they step aside.
+        if (grid.WithoutVillagers is { } empty && new Pathfinder().Search(empty, from, targets, out _) is { } through)
+            return through;
+
         // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area),
         // never a water tile.
         int jump = inWater ? WaterJump : PocketJump;
@@ -143,7 +151,7 @@ public partial class Pathfinder
                 return new List<Vector2> { t.ToVector2() };
             if (++tries > PocketTries)
                 break;
-            var rest = Search(grid, t, targets, out var area);
+            var rest = Search(grid, t, targets, out var area, stepOutDiagonally: false); // only the first tile is snapped onto
             if (rest != null)
             {
                 rest.Insert(0, t.ToVector2());
@@ -156,6 +164,10 @@ public partial class Pathfinder
         return null;
     }
 
+    /// <summary>Whether <paramref name="route"/> begins with a lift: its first tile is not a plain step away, so the farmer must be put on it.</summary>
+    public static bool StartsWithLift(Point from, IReadOnlyList<Vector2> route) =>
+        route.Count > 0 && Math.Abs(route[0].X - from.X) + Math.Abs(route[0].Y - from.Y) != 1;
+
     /// <summary>Whether a locked bedroom door is next to (four sides) any tile of <paramref name="area"/>.</summary>
     public static bool BesideLockedDoor(IWalkableGrid grid, IEnumerable<Point> area) =>
         area.Any(t => Moves.Any(m => grid.IsLockedDoor(t.X + m.X, t.Y + m.Y)));
@@ -164,7 +176,7 @@ public partial class Pathfinder
     /// The A* itself. <paramref name="reached"/> is every tile it stood on when it ran out of tiles without finding a goal
     /// (the start's whole walkable area), or null when it found one or gave up at <see cref="ExpandLimit"/>.
     /// </summary>
-    private List<Vector2>? Search(IWalkableGrid grid, Point from, HashSet<Point> targets, out HashSet<Point>? reached)
+    private List<Vector2>? Search(IWalkableGrid grid, Point from, HashSet<Point> targets, out HashSet<Point>? reached, bool stepOutDiagonally = true)
     {
         reached = null;
 
@@ -173,7 +185,7 @@ public partial class Pathfinder
         var done = new HashSet<Point>();
         var frontier = new PriorityQueue<Point, int>();
         frontier.Enqueue(from, Nearest(from, targets));
-        if (BoxedIn(grid, from))
+        if (stepOutDiagonally && BoxedIn(grid, from))
         {
             done.Add(from);
             foreach (var move in Diagonals)
