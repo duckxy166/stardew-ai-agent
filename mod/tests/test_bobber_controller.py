@@ -103,11 +103,19 @@ def run_length(x: int, y: int, direction: int, max_scan: int, fishable) -> int:
     return run
 
 
-def aim_tiles(run: int, reach: int) -> int:
-    if run < 2 or reach < 2:
-        return 0
-    far = min(reach, run - 1 if run >= 3 else run)
-    return max(2, far)
+def aim_tiles(reach: int, line: str) -> int:
+    """`line` is the water in front of the farmer, one character per tile: ~ fishable, B the bank's edge."""
+    def fishable(k: int) -> bool:
+        return k <= len(line) and line[k - 1] == "~"
+
+    far = 0
+    for k in range(reach, 1, -1):
+        if not fishable(k):
+            continue
+        if fishable(k + 1):
+            return k
+        far = max(far, k)
+    return far
 
 
 def power_for(tiles: int, reach: float) -> float:
@@ -297,12 +305,20 @@ class CastMathTests(unittest.TestCase):
         self.assertEqual(run_length(5, 2, 0, 10, fishable), 0)
 
     def test_aim_keeps_margin_before_far_bank(self) -> None:
-        self.assertEqual(aim_tiles(1, 5), 0)  # one tile of water: the minimum cast would overshoot
-        self.assertEqual(aim_tiles(2, 5), 2)
-        self.assertEqual(aim_tiles(3, 5), 2)
-        self.assertEqual(aim_tiles(8, 5), 5)  # wide water: as far as the rod reaches
-        self.assertEqual(aim_tiles(8, 3), 3)
-        self.assertEqual(aim_tiles(6, 9), 5)
+        self.assertEqual(aim_tiles(5, "~"), 0)  # one tile of water: the minimum cast would overshoot
+        self.assertEqual(aim_tiles(5, "~~"), 2)
+        self.assertEqual(aim_tiles(5, "~~~"), 2)
+        self.assertEqual(aim_tiles(5, "~" * 8), 5)  # wide water: as far as the rod reaches
+        self.assertEqual(aim_tiles(3, "~" * 8), 3)
+        self.assertEqual(aim_tiles(9, "~" * 6), 5)
+
+    def test_aim_only_lands_on_fishable_tiles(self) -> None:
+        # B: the bank's edge, water with a Buildings tile on top
+        self.assertEqual(aim_tiles(6, "BBBBBBBB"), 0)
+        self.assertEqual(aim_tiles(5, "BB~~BB"), 3)
+        self.assertEqual(aim_tiles(5, "B~~~~~~~"), 5)
+        self.assertEqual(aim_tiles(3, "BB~"), 3)
+        self.assertEqual(aim_tiles(5, "~B~~B"), 3)
 
     def test_power_lands_inside_the_aimed_tile(self) -> None:
         for reach in (3, 4, 5, 8):
