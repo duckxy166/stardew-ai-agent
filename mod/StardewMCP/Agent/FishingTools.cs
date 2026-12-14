@@ -669,6 +669,8 @@ internal sealed class BarRun
     public bool Pressing;
     public bool UseMouse;
     public bool Chasing;
+    /// <summary>Times the bar went for the treasure chest and gave up before it opened.</summary>
+    public int ChestTries;
     public bool Trap;
     public bool Started;
     public bool Faulted;
@@ -745,7 +747,10 @@ internal static class BobberDriver
         if (bar.treasureCaught)
             run.TreasureCaught = true;
 
-        run.Chasing = BobberMath.ChaseTreasure(bar.treasure, bar.treasureAppearTimer, bar.treasureCaught, progress, run.Chasing);
+        bool wasChasing = run.Chasing;
+        run.Chasing = BobberMath.ChaseTreasure(bar.treasure, bar.treasureAppearTimer, bar.treasureCaught, progress, wasChasing, run.ChestTries);
+        if (wasChasing && !run.Chasing && !bar.treasureCaught)
+            run.ChestTries++;
 
         bool natural = AgentTools.FishingNatural(rt.Config) && FishingPatches.Applied && !FishingPatches.Disabled;
         if (natural)

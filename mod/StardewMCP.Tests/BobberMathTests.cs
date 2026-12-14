@@ -83,10 +83,24 @@ public class BobberMathTests
         Assert.False(BobberMath.ChaseTreasure(false, 0f, false, 0.9f, false));
         Assert.False(BobberMath.ChaseTreasure(true, 100f, false, 0.9f, false)); // not appeared yet
         Assert.False(BobberMath.ChaseTreasure(true, 0f, true, 0.9f, true)); // already caught
-        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.5f, false)); // not full enough to start
-        Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.6f, false));
+        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.6f, false)); // not full enough to start
+        Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.8f, false));
         Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.5f, true)); // keeps going while above the stop level
         Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.3f, true));
+        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.9f, false, BobberMath.TreasureMaxTries)); // gave up for good
+    }
+
+    [Fact]
+    public void Going_for_the_chest_opens_it_in_one_go()
+    {
+        // the game's rates: the chest opens by 0.0135 a tick, the catch bar loses 0.003 a tick away from the fish
+        float progress = BobberMath.TreasureStartProgress, chest = 0f;
+        while (chest < 1f)
+        {
+            Assert.True(BobberMath.ChaseTreasure(true, 0f, false, progress, true));
+            chest += 0.0135f;
+            progress -= 0.003f;
+        }
     }
 
     // ------------------------------------------------------------------ cast math

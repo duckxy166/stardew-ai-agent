@@ -33,7 +33,7 @@ IN_BAR_FACTOR = 0.6
 TRAP_BOBBER_FACTOR = 0.3
 LOOKAHEAD = 6.0
 DEADBAND = 2.0
-TREASURE_START_PROGRESS = 0.55
+TREASURE_START_PROGRESS = 0.75
 TREASURE_STOP_PROGRESS = 0.35
 
 
@@ -281,8 +281,8 @@ class BarMathTests(unittest.TestCase):
         self.assertFalse(chase_treasure(False, 0.0, False, 0.9, False))
         self.assertFalse(chase_treasure(True, 100.0, False, 0.9, False))  # not appeared yet
         self.assertFalse(chase_treasure(True, 0.0, True, 0.9, True))  # already caught
-        self.assertFalse(chase_treasure(True, 0.0, False, 0.5, False))  # not full enough to start
-        self.assertTrue(chase_treasure(True, 0.0, False, 0.6, False))
+        self.assertFalse(chase_treasure(True, 0.0, False, 0.6, False))  # not full enough to start
+        self.assertTrue(chase_treasure(True, 0.0, False, 0.8, False))
         self.assertTrue(chase_treasure(True, 0.0, False, 0.5, True))  # keeps going while above the stop level
         self.assertFalse(chase_treasure(True, 0.0, False, 0.3, True))
 

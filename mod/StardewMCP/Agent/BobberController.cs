@@ -29,9 +29,16 @@ public static class BobberMath
     /// <summary>Within this many pixels of the aim point keep the previous press/release, which cuts button flicker to about a tenth of the ticks.</summary>
     public const float Deadband = 2f;
 
-    /// <summary>Go for the treasure once the catch bar is above the first value; give up below the second.</summary>
-    public const float TreasureStartProgress = 0.55f;
+    /// <summary>
+    /// Go for the treasure once the catch bar is above the first value; give up below the second. Opening the chest takes
+    /// 75 ticks at 0.003 of the catch bar each (0.225 in all), and what was opened drains again while the bar is on the
+    /// fish: with less room than that between the two values the bar goes back and forth between chest and fish for minutes.
+    /// </summary>
+    public const float TreasureStartProgress = 0.75f;
     public const float TreasureStopProgress = 0.35f;
+
+    /// <summary>After giving up on the chest this many times, stay on the fish.</summary>
+    public const int TreasureMaxTries = 2;
 
     public static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
 
@@ -75,9 +82,9 @@ public static class BobberMath
     /// Whether to chase the treasure chest instead of the fish: only after it has appeared and while the catch
     /// bar is comfortably full, with some hysteresis so the choice does not flip every tick.
     /// </summary>
-    public static bool ChaseTreasure(bool hasTreasure, float appearTimer, bool caught, float progress, bool wasChasing)
+    public static bool ChaseTreasure(bool hasTreasure, float appearTimer, bool caught, float progress, bool wasChasing, int triesGivenUp = 0)
     {
-        if (!hasTreasure || caught || appearTimer > 0f)
+        if (!hasTreasure || caught || appearTimer > 0f || triesGivenUp >= TreasureMaxTries)
             return false;
         return progress > (wasChasing ? TreasureStopProgress : TreasureStartProgress);
     }
