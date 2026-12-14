@@ -500,7 +500,7 @@ public static partial class AgentTools
         // wall at Town (64,85) for 15 game hours), or up to 3 tiles out of a pocket that leads nowhere (Season 1 day 1: the
         // corner beside Willy's shop at Beach (29,32)). The game's own movement can't get it out: put it on that first tile.
         var here = P.TilePoint;
-        if (Math.Abs(route[0].X - here.X) + Math.Abs(route[0].Y - here.Y) != 1)
+        if (Pathfinder.StartsWithLift(here, route))
         {
             P.setTileLocation(route[0]);
             route = route.Skip(1).ToList();

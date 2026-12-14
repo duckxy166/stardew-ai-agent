@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace StardewMCP.Tests;
 
 /// <summary>
-/// A walkable map drawn as text: '#' is blocked, 'D' is a locked bedroom door (blocked too), anything else can be stood
+/// A walkable map drawn as text: '#' is blocked, 'D' is a locked bedroom door (blocked too), 'V' a villager (blocked until they move), anything else can be stood
 /// on. 'S' and 'G' only mark a start and goal for <see cref="Find"/>. Everything outside the drawing is off the map.
 /// </summary>
 internal sealed class TextGrid : IWalkableGrid
@@ -29,7 +29,9 @@ internal sealed class TextGrid : IWalkableGrid
 
     /// <summary>Same answer as <see cref="IsWalkable"/> without counting the question.</summary>
     public bool Open(int x, int y) =>
-        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#' && _rows[y][x] != 'D';
+        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] != '#' && _rows[y][x] != 'D' && _rows[y][x] != 'V';
+
+    public IWalkableGrid? WithoutVillagers => Array.Exists(_rows, r => r.Contains('V')) ? new TextGrid(Array.ConvertAll(_rows, r => r.Replace('V', '.'))) : null;
 
     public bool IsLockedDoor(int x, int y) =>
         y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == 'D';

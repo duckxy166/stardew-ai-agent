@@ -235,6 +235,55 @@ public class PathfinderTests
     }
 
     [Fact]
+    public void A_farmer_shut_in_by_a_villager_waits_for_them_and_is_not_lifted_past_them()
+    {
+        var map = new TextGrid(
+            "#######",
+            "#S.V.G#",
+            "#######");
+        Assert.Equal(new List<(int X, int Y)> { (2, 1), (3, 1), (4, 1), (5, 1) }, Steps(Route(map, map.Find('S'), map.Find('G'))!));
+    }
+
+    [Fact]
+    public void A_villager_nearby_does_not_stop_the_lift_out_of_a_real_pocket()
+    {
+        var map = new TextGrid(
+            "#########",
+            "#SV#...G#",
+            "#########");
+        var route = Route(map, map.Find('S'), map.Find('G'))!;
+        Assert.True(Pathfinder.StartsWithLift(new Point(1, 1), route));
+        Assert.Equal((4, 1), Steps(route)[0]);
+    }
+
+    [Fact]
+    public void A_boxed_in_farmer_is_never_lifted_onto_a_villager()
+    {
+        var map = new TextGrid(
+            "#####",
+            "#S###",
+            "##V.G",
+            "#####");
+        Assert.Equal(new List<(int X, int Y)> { (3, 2), (4, 2) }, Steps(Route(map, map.Find('S'), map.Find('G'))!));
+    }
+
+    [Fact]
+    public void After_a_lift_every_step_is_a_plain_one()
+    {
+        // (3,2) is open but walled in on its four sides: landing there left a diagonal step across two blocked corners.
+        var map = new TextGrid(
+            "######",
+            "#.S###",
+            "###.##",
+            "####.G",
+            "######");
+        var steps = Steps(Route(map, map.Find('S'), map.Find('G'))!);
+        for (int i = 1; i < steps.Count; i++)
+            Assert.Equal(1, Math.Abs(steps[i].X - steps[i - 1].X) + Math.Abs(steps[i].Y - steps[i - 1].Y));
+        Assert.Equal((5, 3), steps[^1]);
+    }
+
+    [Fact]
     public void A_pocket_lift_never_lands_in_water()
     {
         // Season 1 day 2: ฟ้า stood in a pocket on the Town bridge; the lift put her over the bank into the river, where the

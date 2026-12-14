@@ -94,18 +94,19 @@ public static class Ownership
 
     // ------------------------------------------------------------------ theft
 
-    public sealed record TheftEvent(string Taker, string Owner, string What, string Thing, string Location, int X, int Y, int Day, string Time);
+    public sealed record TheftEvent(string Taker, string Owner, string Item, int Count, string Thing, string Location, int X, int Y);
 
     public static event Action<TheftEvent>? Theft;
 
-    private static void LogTheft(string what, string victim, string item, string location, int x, int y)
+    private static void LogTheft(string what, string victim, string name, int count, string location, int x, int y)
     {
         var thief = Players.Current;
         if (thief.Role != SeatRole.Ai || thief.Id == victim) return;
+        var item = what == "chest" ? $"{count} x {name}" : name;
         thief.Runtime.Log.Add("theft",
             text: $"{thief.Id} took {item} from {victim}'s {what} at {location} ({x},{y})",
             args: new { victim, what, item, location, tile = new[] { x, y } });
-        var ev = new TheftEvent(thief.Id, victim, item, what, location, x, y, AgentLog.FarmDay, WorldText.FormatTime(Game1.timeOfDay));
+        var ev = new TheftEvent(thief.Id, victim, name, count, what, location, x, y);
         try { Theft?.Invoke(ev); }
         catch { }
     }
@@ -113,12 +114,12 @@ public static class Ownership
     private static void Harvest_Postfix(Crop __instance, int xTile, int yTile, HoeDirt soil, StardewValley.Characters.JunimoHarvester junimoHarvester, bool __result)
     {
         if (!__result || junimoHarvester != null || soil == null || OwnerOf(soil) is not { } owner) return;
-        LogTheft("crop", owner, WorldText.CropName(__instance), Game1.currentLocation?.NameOrUniqueName ?? "", xTile, yTile);
+        LogTheft("crop", owner, WorldText.CropName(__instance), 1, Game1.currentLocation?.NameOrUniqueName ?? "", xTile, yTile);
     }
 
     private static void GrabFromChest_Prefix(Chest __instance, Item item, Farmer who)
     {
         if (!who.IsLocalPlayer || OwnerOf(__instance) is not { } owner || !who.couldInventoryAcceptThisItem(item)) return;
-        LogTheft("chest", owner, $"{item.Stack} x {item.DisplayName}", __instance.Location?.NameOrUniqueName ?? "", (int)__instance.TileLocation.X, (int)__instance.TileLocation.Y);
+        LogTheft("chest", owner, item.DisplayName, item.Stack, __instance.Location?.NameOrUniqueName ?? "", (int)__instance.TileLocation.X, (int)__instance.TileLocation.Y);
     }
 }

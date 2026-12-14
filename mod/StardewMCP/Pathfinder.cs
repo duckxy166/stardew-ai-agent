@@ -140,5 +140,7 @@ public partial class Pathfinder
         public bool IsLockedDoor(int x, int y) => Pathfinder.IsLockedDoor(_location, x, y);
 
         public bool IsWater(int x, int y) => Pathfinder.IsWater(_location, x, y);
+
+        public IWalkableGrid? WithoutVillagers => _ignoreVillagers ? null : new LocationGrid(_location, ignoreVillagers: true);
     }
 }

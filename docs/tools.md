@@ -36,7 +36,7 @@ Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, 
 | `plant` | `item`, *`tiles`* or *`area`* | Plant seeds or fertilizer on tilled soil: listed tiles, an `[x, y, w, h]` area, or no tiles at all = every empty tilled tile on the map |
 | `harvest` | `tiles` | Harvest crops or forage on the given tiles |
 | `water_all` | *`whose`* | Water every dry crop on the map (`whose: "mine"` = only your own); refills the can at the nearest water it can reach and says whose crops it watered |
-| `harvest_all` | | Collect every ready crop and forage item on the map |
+| `harvest_all` | | Collect every ready crop and forage item on the map, the other farmers' crops too; the result says how many plants were whose |
 | `clear_area` | `x`, `y`, `w`, `h` | Clear a rectangle (up to 100 tiles) with the right tool; large stumps and boulders are skipped and reported |
 | `till_area` | `x`, `y`, `w`, `h` | Till a rectangle with the hoe |
 | `place` | `item`, `tiles` | Put items, machines, chests, sprinklers, fences or furniture on the ground |
@@ -163,7 +163,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 What the farmers see of each other: `look` and `status` list the other players in view with the tool each is
 *actually* running, its reason and how long, next to the last thing you heard them say. An @mention, a gift, a
 player coming into view or into your house, a theft from your chest or plot, rain starting or crows on the farm
-come back as `Events:` in the next tool result and stop a running `wait`, `walk_to`, `travel_to` or farm action.
+come back as `Events:` (a theft once, with the number of plants or items, when the other farmer's action ends) in the next tool result and stop a running `wait`, `walk_to`, `travel_to` or farm action.
 
 ## For scripts
 
