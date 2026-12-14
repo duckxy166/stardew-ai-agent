@@ -257,6 +257,17 @@ public class PathfinderTests
     }
 
     [Fact]
+    public void A_boxed_in_farmer_is_never_lifted_onto_a_villager()
+    {
+        var map = new TextGrid(
+            "#####",
+            "#S###",
+            "##V.G",
+            "#####");
+        Assert.Equal(new List<(int X, int Y)> { (3, 2), (4, 2) }, Steps(Route(map, map.Find('S'), map.Find('G'))!));
+    }
+
+    [Fact]
     public void After_a_lift_every_step_is_a_plain_one()
     {
         // (3,2) is open but walled in on its four sides: landing there left a diagonal step across two blocked corners.

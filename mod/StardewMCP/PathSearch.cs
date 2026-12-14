@@ -127,7 +127,7 @@ public partial class Pathfinder
             return null;
 
         // Shut in by a villager standing in the only way out: walk up to them, the walk waits until they step aside.
-        if (grid.WithoutVillagers is { } empty && new Pathfinder().Search(empty, from, targets, out _) is { } through)
+        if (grid.WithoutVillagers is { } empty && new Pathfinder().Search(empty, from, targets, out _, stepOutDiagonally: false) is { } through)
             return through;
 
         // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area),
