@@ -23,6 +23,8 @@ Works with Claude, GPT, Gemini or a model running on your own machine.
 ▶️ **[Watch EP.1 on YouTube](https://youtu.be/Drd5lWh3kFI)** (43 min, in Thai)
 Claude, GPT and Gemini farm together for five days and end up harvesting each other's crops.
 
+🆕 **[See what's new](https://github.com/duckxy166/stardew-ai-agent/releases)** or join the [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
+
 </div>
 
 ## What this mod is
