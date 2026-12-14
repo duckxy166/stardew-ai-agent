@@ -246,12 +246,21 @@ public static class Perception
         return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    private static void OnTheft(Ownership.TheftEvent ev)
+    /// <summary>Added up until the taker's call ends (<see cref="TellThefts"/>), so the owner hears one number, not one line per plant.</summary>
+    private static void OnTheft(Ownership.TheftEvent ev) =>
+        Players.ById(ev.Taker)?.Runtime.Thefts.Add(ev.Owner, ev.Thing == "crop", ev.Item, ev.Count, ev.Location, ev.X, ev.Y);
+
+    /// <summary>The seat's call ended: tell each owner what it took from them, and return the line for its own result ("" when none).</summary>
+    public static string TellThefts(AgentRuntime rt)
     {
-        if (Players.ById(ev.Owner) is not { } victim) return;
-        var who = Players.ById(ev.Taker) is { } thief ? SocialTools.Label(thief) : ev.Taker;
-        Notify(victim, "theft", $"{who} took {ev.What} from your {ev.Thing}",
-            $"[{ev.Time}] {who} took {ev.What} from your {ev.Thing} at ({ev.X},{ev.Y}) on {ev.Location}.");
+        if (rt.Thefts.Empty) return "";
+        static string Name(string id) => Players.ById(id) is { } s ? SocialTools.Label(s) : id;
+        foreach (var n in rt.Thefts.ForOwners(Name(rt.Log.Player), Hhmm()))
+            if (Players.ById(n.Owner) is { } owner)
+                Notify(owner, "theft", n.Short, n.Detail);
+        var line = rt.Thefts.ForTaker(Name);
+        rt.Thefts.Clear();
+        return line;
     }
 
     // ------------------------------------------------------------------ per tick

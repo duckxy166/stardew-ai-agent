@@ -102,6 +102,9 @@ public class AgentRuntime
     /// <summary>What the farmer walked past during the running action (forage, spots to dig...). See <see cref="Sightings"/>.</summary>
     public SightLog Sights { get; } = new();
 
+    /// <summary>What the running action took from the other farmers. See <see cref="Perception.TellThefts"/>.</summary>
+    public TheftTally Thefts { get; } = new();
+
     /// <summary>True while an action that lets game time pass is running (or a heart event plays by itself).</summary>
     public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
@@ -182,6 +185,7 @@ public class AgentRuntime
         Think.Reset();
         Story = new StoryWatcher();
         Sights.Clear();
+        Thefts.Clear();
         PendingProfessions.Clear();
         PendingProfessionDay = 0;
         EarlyBedDay = 0;
@@ -485,6 +489,14 @@ public class AgentRuntime
             {
                 ctx.Result = ctx.Result.TrimEnd() + "\n" + seen;
                 text = text.TrimEnd() + "\n" + seen;
+            }
+
+            // Whose plants it took, and how many; not while the action that takes them still runs (a think or look ends in between)
+            var taken = Context.IsWorldReady && _rt.CurrentCall == null ? Perception.TellThefts(_rt) : "";
+            if (taken.Length > 0)
+            {
+                ctx.Result = ctx.Result.TrimEnd() + "\n" + taken;
+                text = text.TrimEnd() + "\n" + taken;
             }
 
             // a call answered early (ReplyDeadline) leaves what was heard meanwhile for the next result
