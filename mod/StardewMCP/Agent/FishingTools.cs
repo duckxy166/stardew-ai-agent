@@ -14,6 +14,7 @@ using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.Tools;
+using xTile.Tiles;
 
 namespace StardewMCP.Agent;
 
@@ -169,10 +170,19 @@ public static partial class AgentTools
     // ------------------------------------------------------------------ planning
 
     /// <summary>
+    /// The game's own test for a landing tile, at any moment: the waves along a bank are an animated tile that has the
+    /// Water property in one frame and not in the next, so the game lets you fish there every other second only.
+    /// </summary>
+    private static bool AlwaysFishable(GameLocation loc, int x, int y) =>
+        loc.isTileFishable(x, y)
+        && (loc.map.GetLayer("Buildings")?.Tiles[x, y] is not AnimatedTile waves
+            || waves.TileFrames.All(f => f.TileIndexProperties.ContainsKey("Water")));
+
+    /// <summary>
     /// Best shore tile and direction within <see cref="FishRadius"/> tiles: the longest cast that ends in fishable water
     /// with room behind it (so it cannot overshoot onto the far bank), fish bubbles first, then the shortest walk.
     /// The bank's edge is water with a Buildings tile on top: a cast may fly over it but is wasted when it lands there,
-    /// so <c>water</c> finds the line and only <c>loc.isTileFishable</c>, the game's own test, picks the landing tile.
+    /// so <c>water</c> finds the line and <see cref="AlwaysFishable"/> picks the landing tile.
     /// </summary>
     private static (FishSpot? spot, string why) PlanFishingSpot(GameLocation loc, int added)
     {
@@ -195,7 +205,7 @@ public static partial class AgentTools
                     int reach = CastMath.ReachTiles(d, added);
                     int run = CastMath.RunLength(x, y, d, reach + 2, water);
                     int dir = d;
-                    Func<int, bool> fishable = k => k <= run && loc.isTileFishable(x + CastMath.Dx[dir] * k, y + CastMath.Dy[dir] * k);
+                    Func<int, bool> fishable = k => k <= run && AlwaysFishable(loc, x + CastMath.Dx[dir] * k, y + CastMath.Dy[dir] * k);
                     int tiles = CastMath.AimTiles(reach, fishable);
                     if (tiles == 0)
                         continue;
@@ -409,7 +419,7 @@ public static partial class AgentTools
             {
                 landedKnown = true;
                 landed = new Point((int)(rod.bobber.X / 64f), (int)(rod.bobber.Y / 64f));
-                landedWater = rod.isFishing || loc.isTileFishable(landed.Value.X, landed.Value.Y);
+                landedWater = rod.isFishing; // the game has just decided it
             }
             if (rod.isNibbling && !hooked)
             {
