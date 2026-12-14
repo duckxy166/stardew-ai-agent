@@ -96,6 +96,9 @@ public class AgentRuntime
     /// <summary>Stuck/loop detector for this seat's calls: repeated failures, no progress. Hints per day: <c>Guard.HintsToday</c>. See LoopGuard.cs.</summary>
     public LoopGuard Guard { get; private set; }
 
+    /// <summary>Holds the first action of a new task until the seat has said why with think. See ThinkGate.cs.</summary>
+    public ThinkGate Think { get; } = new();
+
     /// <summary>What the farmer walked past during the running action (forage, spots to dig...). See <see cref="Sightings"/>.</summary>
     public SightLog Sights { get; } = new();
 
@@ -127,6 +130,7 @@ public class AgentRuntime
         _observeLane = new Lane(this, pausable: false);
 
         Guard = new LoopGuard(config, log, monitor);
+        Think.Enabled = config.ThinkBeforeNewTask;
     }
 
     /// <summary>
@@ -175,6 +179,7 @@ public class AgentRuntime
             while (q.TryDequeue(out var call))
                 call.Answer(false, text, outcome);
         Guard = new LoopGuard(Config, Log, _monitor);
+        Think.Reset();
         Story = new StoryWatcher();
         Sights.Clear();
         PendingProfessions.Clear();
@@ -331,6 +336,14 @@ public class AgentRuntime
                 return;
             }
 
+            // A new task needs its decision and reason said first (ThinkGate): refused before it is logged as an action.
+            if (!call.Instant && call.FromAgent && _rt.Think.Refuse(call.Tool.Name, AgentLog.FarmDay, out var thinkFirst))
+            {
+                _ctx.Fail(Reasons.NotReady, thinkFirst);
+                Finish(held: true);
+                return;
+            }
+
             if (!call.Instant)
                 _rt.Log.Add("action", call.Tool.Name, AgentTools.Reason(call.Args), AgentTools.ArgsForLog(call.Args));
 
@@ -452,7 +465,8 @@ public class AgentRuntime
             call.Answer(false, text, outcome);
         }
 
-        private void Finish()
+        /// <param name="held">The think gate held the call back: it never ran, so it is not a failed attempt for the loop guard.</param>
+        private void Finish(bool held = false)
         {
             var call = Current!;
             var ctx = _ctx!;
@@ -462,7 +476,7 @@ public class AgentRuntime
 
             var text = ctx.Result;
             // Loop guard: "you tried this 3 times", "you haven't done anything for a while".
-            var hint = _rt.Guard.End(call, ctx.Ok, ctx.Result);
+            var hint = _rt.Guard.End(call, ctx.Ok, ctx.Result, held);
             if (hint.Length > 0) text = text.TrimEnd() + "\n" + hint;
 
             // Forage and other finds the farmer walked past, also when the walk was interrupted (in the log too)

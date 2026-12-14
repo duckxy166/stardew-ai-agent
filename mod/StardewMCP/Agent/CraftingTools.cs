@@ -214,7 +214,11 @@ public static partial class AgentTools
             int had = CountOfId(P.Items, qid);
             Utility.tryToPlaceItem(loc, (SObject)P.Items[slot], t.X * 64 + 32, t.Y * 64 + 32);
             yield return Ticks(8);
-            if (CountOfId(P.Items, qid) < had) placed++;
+            if (CountOfId(P.Items, qid) < had)
+            {
+                placed++;
+                if (loc.Objects.TryGetValue(t.ToVector2(), out var put)) Ownership.ClaimPlaced(put, Rt.Log.Player);
+            }
             else lines.Add($"({t.X},{t.Y}) could not place {label} (blocked, not placeable here, or not allowed on this map)");
         }
 

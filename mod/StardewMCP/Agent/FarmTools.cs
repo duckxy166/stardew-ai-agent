@@ -65,7 +65,7 @@ public static partial class AgentTools
     private static ToolDef HarvestAllTool() => new()
     {
         Name = "harvest_all",
-        Description = "Collect every ready crop and every forage item on the current map (by hand, then with the Scythe for crops that need it). " +
+        Description = "Collect every ready crop and every forage item on the current map, the other farmers' crops too (harvest takes only the tiles you name); by hand, then with the Scythe for crops that need it. " +
                       "Stops when the inventory is full, a menu opens or it is late, and says what was left. Fruit trees and bushes are not included.",
         Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
         Run = HarvestAll

@@ -387,7 +387,7 @@ public static partial class AgentTools
         {
             Name = "bouquet",
             Description = "Ask a villager to date you by giving them a Bouquet from your inventory. Needs a villager marked \"can date\" in villagers(), " +
-                          "8 hearts (2000 points) and a Bouquet. You walk to them like talk_to does. If they accept, you are dating. villagers(name) shows what is still missing.",
+                          "enough hearts and a Bouquet. You walk to them like talk_to does. If they accept, you are dating. villagers(name) shows what is still missing.",
             Schema = Obj(new
             {
                 name = Str("Villager name, e.g. Abigail"),
@@ -399,8 +399,8 @@ public static partial class AgentTools
         new()
         {
             Name = "mermaid_pendant",
-            Description = "Propose to a villager you are dating by giving them a Mermaid's Pendant from your inventory. Needs 10 hearts (2500 points), the pendant and a house " +
-                          "that has been upgraded at least once (a kitchen). If they accept you are engaged and the game holds the wedding about 3 days later by itself.",
+            Description = "Propose to a villager you are dating by giving them a Mermaid's Pendant from your inventory. Needs enough hearts, the pendant and a big enough house; " +
+                          "villagers(name) shows what is still missing. If they accept you are engaged and the game holds the wedding by itself.",
             Schema = Obj(new
             {
                 name = Str("Villager name, e.g. Abigail"),

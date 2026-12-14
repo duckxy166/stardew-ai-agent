@@ -153,6 +153,10 @@ public class ModConfig
     /// <summary>Split-screen: an AI that thinks longer than this (seconds) stops holding the world frozen. 0 = never.</summary>
     public int ThinkTimeoutSeconds { get; set; } = 300;
 
+    /// <summary>The first action of a new task (a tool other than the seat's previous action) is refused until the seat calls
+    /// think, so every decision and its reason show in the thought box (user 2026-12-03).</summary>
+    public bool ThinkBeforeNewTask { get; set; } = true;
+
     /// <summary>Loop guard (#31): add a "try something different" hint once the identical call has failed this many times in a row. 0 = off.</summary>
     public int RepeatHintAfter { get; set; } = 3;
 

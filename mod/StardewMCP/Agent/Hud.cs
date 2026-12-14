@@ -62,7 +62,7 @@ public static class Hud
 
     private static void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
-        if (!_cfg.ShowHud || !Context.IsWorldReady || Game1.eventUp || Game1.activeClickableMenu != null)
+        if (!_cfg.ShowHud || DebugApi.Cinematic || !Context.IsWorldReady || Game1.eventUp || Game1.activeClickableMenu != null)
             return;
         var seat = Players.Current;
         if (seat.Role != SeatRole.Ai)

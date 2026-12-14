@@ -31,6 +31,7 @@ internal static class ChestLedger
     private const int KeepChanges = 300;
     private const int MaxStacksShown = 15;
     private static readonly List<Change> Recent = new();
+    private static readonly Dictionary<(string Location, int X, int Y), string> FirstUser = new();
     private static readonly PerScreen<Opened?> Open = new();
     private static AgentLog? _log;
     private static string? _loadedFrom;
@@ -137,14 +138,26 @@ internal static class ChestLedger
         lock (Recent)
         {
             Recent.Clear();
+            FirstUser.Clear();
             try
             {
                 if (!System.IO.File.Exists(file)) return;
-                foreach (var line in System.IO.File.ReadLines(file).TakeLast(KeepChanges))
-                    if (JsonSerializer.Deserialize<Change>(line, AgentLog.Json) is { } c) Recent.Add(c);
+                var all = new List<Change>();
+                foreach (var line in System.IO.File.ReadLines(file))
+                    if (JsonSerializer.Deserialize<Change>(line, AgentLog.Json) is { } c) all.Add(c);
+                foreach (var c in all)
+                    FirstUser.TryAdd((c.Location, c.X, c.Y), c.Seat);
+                Recent.AddRange(all.TakeLast(KeepChanges));
             }
             catch (Exception) { /* a damaged ledger starts over */ }
         }
+    }
+
+    /// <summary>The seat that first put into or took from the chest at that spot (chests.jsonl), or null.</summary>
+    public static string? FirstUserOf(string location, int x, int y)
+    {
+        Load();
+        lock (Recent) return FirstUser.TryGetValue((location, x, y), out var seat) ? seat : null;
     }
 
     /// <summary>Every placed chest (fridges too) on the farm and in its buildings with owner and contents, then the recent changes.</summary>
@@ -169,7 +182,7 @@ internal static class ChestLedger
                 var owner = Ownership.OwnerOf(chest);
                 var whose = owner == null ? "" : owner == me ? " (yours)" : $" ({SeatName(owner)}'s)";
                 var shown = inside.Count == 0 ? "empty" : string.Join(", ", inside.Take(MaxStacksShown)) + (inside.Count > MaxStacksShown ? $" and {inside.Count - MaxStacksShown} more" : "");
-                sb.Append($"\n- {kind}{whose} at {loc.NameOrUniqueName} ({(int)tile.X},{(int)tile.Y}): {shown}");
+                sb.Append($"\n- {kind}{whose} at {Ownership.PlaceName(loc.NameOrUniqueName, me)} ({(int)tile.X},{(int)tile.Y}): {shown}");
             }
         }
         if (n == 0) sb.Append(" none placed yet (craft a Chest: 50 Wood).");
@@ -179,7 +192,7 @@ internal static class ChestLedger
         {
             sb.Append("\nRecent chest changes:");
             foreach (var g in last.GroupBy(c => (c.Day, c.Time, c.Farmer, c.Seat, c.Owner, c.Location, c.X, c.Y)))
-                sb.Append($"\n- day {g.Key.Day} {g.Key.Time}: {g.Key.Farmer} {Describe(g)} {OwnerWords(g.Key.Owner, g.Key.Seat)} chest at {g.Key.Location} ({g.Key.X},{g.Key.Y})");
+                sb.Append($"\n- day {g.Key.Day} {g.Key.Time}: {g.Key.Farmer} {Describe(g)} {OwnerWords(g.Key.Owner ?? FirstUserOf(g.Key.Location, g.Key.X, g.Key.Y), g.Key.Seat)} chest at {Ownership.PlaceName(g.Key.Location, me)} ({g.Key.X},{g.Key.Y})");
         }
         return sb.ToString();
     }

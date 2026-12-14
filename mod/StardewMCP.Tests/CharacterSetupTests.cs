@@ -98,6 +98,25 @@ public class CharacterSetupTests
     }
 
     [Fact]
+    public void New_farm_spells_the_pet_as_the_game_does()
+    {
+        Assert.True(CharacterSetup.TryNewFarm(" Som ", "sandbox", "cat", 3, false, out var spec, out var error), error);
+        Assert.Equal(new CharacterSetup.NewFarmSpec("Som", "sandbox", "Cat", 3, false), spec);
+    }
+
+    [Theory]
+    [InlineData("", "sandbox", "Cat", 3)]
+    [InlineData("Som", "", "Cat", 3)]
+    [InlineData("Som", "sandbox", "Hamster", 3)]
+    [InlineData("Som", "sandbox", "Dog", 4)]
+    [InlineData("Som", "sandbox", "Dog", 0)]
+    public void New_farm_refuses(string name, string farm, string pet, int cabins)
+    {
+        Assert.False(CharacterSetup.TryNewFarm(name, farm, pet, cabins, false, out _, out var error));
+        Assert.NotEmpty(error);
+    }
+
+    [Fact]
     public void Farmer_name_is_cleaned_and_kept_in_thai()
     {
         Assert.True(CharacterSetup.TryFarmerName(" ส้ม ", new[] { "ฟ้า", "เขียว" }, out var name, out var error), error);

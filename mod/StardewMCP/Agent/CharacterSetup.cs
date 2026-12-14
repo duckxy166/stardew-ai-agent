@@ -84,6 +84,26 @@ public static class CharacterSetup
         return error.Length == 0;
     }
 
+    /// <summary>What <c>new_farm</c> creates: the host's name, the farm's name, the pet type, the starting cabins.</summary>
+    public sealed record NewFarmSpec(string Name, string Farm, string Pet, int Cabins, bool Separate);
+
+    /// <summary>Check a <c>new_farm</c> request: names cleaned, 1 to <see cref="MaxText"/> characters; pet Cat or Dog
+    /// (any case, returned as the game spells it); 1 to 3 cabins, the most a split-screen farm uses.</summary>
+    public static bool TryNewFarm(string name, string farm, string pet, int cabins, bool separate, out NewFarmSpec spec, out string error)
+    {
+        name = Clean(name);
+        farm = Clean(farm);
+        var type = pet.Trim().Equals("dog", StringComparison.OrdinalIgnoreCase) ? "Dog"
+            : pet.Trim().Equals("cat", StringComparison.OrdinalIgnoreCase) ? "Cat" : "";
+        spec = new NewFarmSpec(name, farm, type, cabins, separate);
+        error = name.Length is 0 or > MaxText ? $"name must be 1-{MaxText} characters"
+            : farm.Length is 0 or > MaxText ? $"farm must be 1-{MaxText} characters"
+            : type.Length == 0 ? $"pet \"{pet}\" must be Cat or Dog"
+            : cabins is < 1 or > 3 ? "cabins must be 1-3"
+            : "";
+        return error.Length == 0;
+    }
+
     /// <summary>A Favorite Thing for <c>set_look</c>: cleaned, 1 to <see cref="MaxText"/> characters.</summary>
     public static bool TryFavoriteThing(string raw, out string favorite, out string error)
     {

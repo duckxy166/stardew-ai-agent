@@ -370,11 +370,11 @@ public static partial class AgentTools
         new()
         {
             Name = "joja",
-            Description = "The Joja route, the alternative to the Community Center bundles. " +
-                          "action projects (game time stays frozen): the five Joja Community Development projects with price and status, and the Community Center's progress for comparison. " +
-                          "action membership: the 5,000g Joja membership, answered by Morris in the JojaMart (travel_to JojaMart). It is permanent for the WHOLE farm and closes the Community Center bundles for every player. " +
+            Description = "Joja Community Development at the JojaMart. " +
+                          "action projects (game time stays frozen): the Joja projects with price and status. " +
+                          "action membership: the Joja membership, sold by Morris in the JojaMart (travel_to JojaMart). " +
                           "Without confirm=true it buys nothing and shows what everybody loses and gains; with confirm=true it really buys it. " +
-                          "action buy_project (project Bus, Minecarts, Bridge, Greenhouse or Panning): pay a project from your own wallet through the game's Joja form; needs the membership and the JojaMart; it is built the next day.",
+                          "action buy_project (project: a name as projects lists it): pay a project from your own wallet through the game's Joja form; needs the membership and the JojaMart; it is built the next day.",
             Schema = Obj(new
             {
                 action = new { type = "string", @enum = new[] { "membership", "projects", "buy_project" }, description = "projects, membership or buy_project" },

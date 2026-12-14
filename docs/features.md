@@ -82,7 +82,7 @@ makes every choice.
 
 - Up to three AIs (plus a camera seat) in split-screen co-op, joined without gamepads, cabins built when missing
 - You can play P1 yourself next to them
-- Chat that only reaches farmers whose screen shows the speaker; emotes; handing over items (`say`, `emote`, `give`)
+- One shared chat that every player reads, wherever they are; emotes; handing over items (`say`, `emote`, `give`)
 - Each farmer sees what the others are *actually* doing next to what they last said, so lies can be caught
 - Interrupts: an @mention, a gift, someone arriving or entering your house, a theft, rain or crows stop a long action
 - Ownership: who planted a crop, who placed a chest, and a `theft` record when someone takes what isn't theirs; every chest change is written down, and the owner hears what others put in or took out (in the chest's result and the morning briefing)

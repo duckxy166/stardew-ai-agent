@@ -134,13 +134,15 @@ public sealed class LoopDetector
     /// its result: the repeat hint and/or the no-progress hint.
     /// </summary>
     /// <param name="snapshot">Opaque summary of game time, inventory and position at the end of the call.</param>
-    public List<GuardNote> After(string key, bool instant, bool ok, string result, string snapshot)
+    /// <param name="held">The call was held back before it ran (the think gate): the retry it asks for must not count as
+    /// repeating a failure, so the repeat detector skips it. It still counts as a call that changed nothing.</param>
+    public List<GuardNote> After(string key, bool instant, bool ok, string result, string snapshot, bool held = false)
     {
         Roll();
         var notes = new List<GuardNote>();
         bool refused = IsRefusal(result); // Before already recorded it and wrote its text
 
-        if (!refused && !(instant && ok))
+        if (!refused && !held && !(instant && ok))
         {
             Push(key, ok, ok ? "" : Brief(result));
             if (!ok && HintAfter > 0)

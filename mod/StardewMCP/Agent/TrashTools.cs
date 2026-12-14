@@ -29,7 +29,7 @@ public static partial class AgentTools
         new()
         {
             Name = "trash",
-            Description = "Throw items from your pack away for good (the inventory trash can; an upgraded can refunds some money). " +
+            Description = "Throw items from your pack away for good (the inventory trash can). " +
                           "item: item name. quantity: how many (default 1; more than you have trashes all). quality: only that quality (normal, silver, gold, iridium); without it the lowest quality goes first. " +
                           "Tools can not be trashed. Valuable things are refused unless you pass confirm=true: worth 100g or more in total, gold or iridium quality, weapons, rings, boots, hats and Museum finds (artifacts, minerals, gems). " +
                           "Selling (ship) or storing (chest) is usually better than trashing.",

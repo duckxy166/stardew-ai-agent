@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Locations;
 using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
 using SObject = StardewValley.Object;
@@ -38,8 +39,34 @@ public static class Ownership
         return name == null ? null : Players.Slots.FirstOrDefault(s => s.Role == SeatRole.Ai && (s.State as ScreenState)?.Name == name);
     }
 
-    /// <summary>Seat id (p1..p3) that placed this chest or machine, or null.</summary>
-    public static string? OwnerOf(SObject obj) => SeatOf(obj.owner.Value)?.Id;
+    private const string PlacedByKey = "StardewMCP/placedBy";
+
+    /// <summary>
+    /// Seat id (p1..p3) whose chest or machine this is, or null: the seat that placed it (written by the place tool), else
+    /// the game's owner field, else the owner of the house it stands in, else the first seat that used it (chests.jsonl).
+    /// The place tool left the game's owner at 0, so every chest was "unowned" and เขียว stored a fish in ฟ้า's chest
+    /// believing it his own (Season 1 day 6).
+    /// </summary>
+    public static string? OwnerOf(SObject obj)
+    {
+        if (obj.modData.TryGetValue(PlacedByKey, out var seat)) return seat;
+        if (SeatOf(obj.owner.Value)?.Id is { } owner) return owner;
+        if (obj.Location is FarmHouse house && house.owner is { } farmer && SeatOf(farmer.UniqueMultiplayerID)?.Id is { } home)
+            return home;
+        return obj.Location is { } loc ? ChestLedger.FirstUserOf(loc.NameOrUniqueName, (int)obj.TileLocation.X, (int)obj.TileLocation.Y) : null;
+    }
+
+    /// <summary>Mark a chest or machine as placed by this seat.</summary>
+    public static void ClaimPlaced(SObject obj, string seat) => obj.modData[PlacedByKey] = seat;
+
+    /// <summary>"your house", "ฟ้า's house", or the map's name: where a chest stands, as a farmer would say it.</summary>
+    public static string PlaceName(string locationName, string me)
+    {
+        if (Game1.getLocationFromName(locationName) is FarmHouse house && house.owner is { } farmer
+            && SeatOf(farmer.UniqueMultiplayerID) is { } seat)
+            return seat.Id == me ? "your house" : $"{farmer.Name}'s house";
+        return locationName;
+    }
 
     /// <summary>Seat id that planted the crop on this soil, or null.</summary>
     public static string? OwnerOf(HoeDirt dirt) => dirt.modData.TryGetValue(CropOwnerKey, out var id) ? id : null;

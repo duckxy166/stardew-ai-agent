@@ -335,7 +335,9 @@ public static partial class AgentTools
             {
                 var talk = new CallContext();
                 yield return TalkTo(FestivalJson("{\"name\":\"Lewis\"}"), talk);
-                if (!talk.Ok) { c.Fail($"{talk.Result} Lewis hosts the festival: be in the festival's map during its hours."); yield break; }
+                // Lewis's yes can open the co-op ready check before talk_to sees the conversation end: that is the start.
+                if (!talk.Ok && Game1.activeClickableMenu is not ReadyCheckDialog) { c.Fail($"{talk.Result} Lewis hosts the festival: be in the festival's map during its hours."); yield break; }
+                if (Game1.activeClickableMenu is ReadyCheckDialog) saidYes = true;
             }
             for (int step = 0; step < 8 && Game1.activeClickableMenu is DialogueBox box; step++)
             {

@@ -73,9 +73,9 @@ those logs.
   → [Everything it can do](docs/features.md)
 - 👥 **Up to three AIs on one farm** in split-screen co-op, with or without you. Each has its own money, crops and
   chests, and the mod notices when someone takes what isn't theirs.
-- 🗣️ **They only hear what is near them.** A `say` reaches only the farmers whose screen shows the speaker. A
-  `think` is heard by no farmer; only viewers see it. Plans, deals and lies have to happen face to face, and a lie
-  can be caught, because every AI sees what the others are *actually* doing.
+- 🗣️ **They talk, plan and lie.** A `say` goes to one shared chat that every player reads, you included. A `think`
+  is heard by no farmer; only viewers see it. A lie can be caught, because an AI sees what the others in view are
+  *actually* doing.
 - ⏸️ **Game time stops while an AI thinks**, so a slow model loses no game time. Turn it off when you play along.
 - 🧠 **Memory across days.** Every evening each AI writes a diary, lessons, a plan and a note on who it is. Their
   characters grow out of what happens to them in the game, not out of a script.

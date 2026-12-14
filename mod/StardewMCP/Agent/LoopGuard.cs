@@ -58,12 +58,13 @@ public sealed class LoopGuard
     }
 
     /// <summary>After a call finished: the hints to append to its result (empty when there are none).</summary>
-    public string End(PendingCall call, bool ok, string result)
+    /// <param name="held">The call was held back before it ran (think gate): not a failed attempt.</param>
+    public string End(PendingCall call, bool ok, string result, bool held = false)
     {
         if (!Applies(call)) return "";
         try
         {
-            var notes = _core.After(LoopDetector.KeyOf(call.Tool.Name, call.Args), call.Instant, ok, result, Snapshot());
+            var notes = _core.After(LoopDetector.KeyOf(call.Tool.Name, call.Args), call.Instant, ok, result, Snapshot(), held);
             foreach (var note in notes)
                 LogNote(call, note);
             return string.Join("\n", notes.Select(n => n.Text));

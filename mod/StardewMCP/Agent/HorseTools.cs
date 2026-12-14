@@ -20,7 +20,7 @@ public static partial class AgentTools
         new()
         {
             Name = "mount",
-            Description = "Walk to a horse on this map and get on it (you need a Stable with a horse; build one first). Riding is faster than walking. A horse with no name asks for one first: name it with menu(type), then mount again.",
+            Description = "Walk to a horse on this map and get on it. Riding is faster than walking. A horse with no name asks for one first: name it with menu(type), then mount again.",
             Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
             Run = Mount
         },
