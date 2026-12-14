@@ -31,8 +31,11 @@ public static partial class AgentTools
     private const int FishMinEnergy = 10;
     private const int FishRadius = 40;
 
-    /// <summary>Ticks to wait for a bite before reeling in (60 ticks = 1 second = 1.4 game minutes).</summary>
-    private const int FishBiteWaitTicks = 900;
+    /// <summary>
+    /// Ticks to wait for a bite before reeling in (60 ticks = 1 second = 1.4 game minutes). The game draws the first
+    /// bite at up to 22.5 s without bait; the rest is the cast's flight, so a line is only pulled in when nothing will come.
+    /// </summary>
+    private const int FishBiteWaitTicks = 1500;
     private const int FishCastTicks = FishBiteWaitTicks + 300;
     private const int FishMinigameTicks = 60 * 120;
     private const int FishCollectTicks = 600;
@@ -48,7 +51,7 @@ public static partial class AgentTools
     {
         public Point Stand;
         public int Dir;
-        /// <summary>Water tiles in a row in front of the stand tile.</summary>
+        /// <summary>Water tiles in a row in front of the stand tile, the bank's edge included.</summary>
         public int Run;
         /// <summary>Tiles out to land the bobber.</summary>
         public int Tiles;
@@ -166,13 +169,15 @@ public static partial class AgentTools
     // ------------------------------------------------------------------ planning
 
     /// <summary>
-    /// Best shore tile and direction within <see cref="FishRadius"/> tiles: the longest straight run of fishable water
-    /// (so the cast cannot overshoot onto the far bank), fish bubbles first, then the shortest walk.
+    /// Best shore tile and direction within <see cref="FishRadius"/> tiles: the longest cast that ends in fishable water
+    /// with room behind it (so it cannot overshoot onto the far bank), fish bubbles first, then the shortest walk.
+    /// The bank's edge is water with a Buildings tile on top: a cast may fly over it but is wasted when it lands there,
+    /// so <c>water</c> finds the line and only <c>loc.isTileFishable</c>, the game's own test, picks the landing tile.
     /// </summary>
     private static (FishSpot? spot, string why) PlanFishingSpot(GameLocation loc, int added)
     {
         var me = P.TilePoint;
-        Func<int, int, bool> fishable = (fx, fy) => loc.isTileOnMap(fx, fy) && (loc.isTileFishable(fx, fy) || loc.isWaterTile(fx, fy));
+        Func<int, int, bool> water = (fx, fy) => loc.isTileOnMap(fx, fy) && (loc.isTileFishable(fx, fy) || loc.isWaterTile(fx, fy));
         var splash = SplashTile(loc);
         var found = new List<FishSpot>();
 
@@ -181,15 +186,17 @@ public static partial class AgentTools
             for (int dy = -FishRadius; dy <= FishRadius; dy++)
             {
                 int x = me.X + dx, y = me.Y + dy;
-                if (!loc.isTileOnMap(x, y) || fishable(x, y))
+                if (!loc.isTileOnMap(x, y) || water(x, y))
                     continue;
                 for (int d = 0; d < 4; d++)
                 {
-                    if (!fishable(x + CastMath.Dx[d], y + CastMath.Dy[d]))
+                    if (!water(x + CastMath.Dx[d], y + CastMath.Dy[d]))
                         continue;
                     int reach = CastMath.ReachTiles(d, added);
-                    int run = CastMath.RunLength(x, y, d, reach + 2, fishable);
-                    int tiles = CastMath.AimTiles(run, reach);
+                    int run = CastMath.RunLength(x, y, d, reach + 2, water);
+                    int dir = d;
+                    Func<int, bool> fishable = k => k <= run && loc.isTileFishable(x + CastMath.Dx[dir] * k, y + CastMath.Dy[dir] * k);
+                    int tiles = CastMath.AimTiles(reach, fishable);
                     if (tiles == 0)
                         continue;
 
@@ -198,7 +205,7 @@ public static partial class AgentTools
                     {
                         bool onLine = d == 0 || d == 2 ? sp.X == x : sp.Y == y;
                         int k = d == 0 ? y - sp.Y : d == 1 ? sp.X - x : d == 2 ? sp.Y - y : x - sp.X;
-                        if (onLine && k >= 2 && k <= Math.Min(run, reach))
+                        if (onLine && k >= 2 && k <= reach && fishable(k))
                         {
                             tiles = k;
                             bubbles = true;
@@ -218,7 +225,7 @@ public static partial class AgentTools
         }
 
         if (found.Count == 0)
-            return (null, $"[no_water] No fishable water within {FishRadius} tiles (needs at least 2 water tiles in a row from a shore you can stand on). " +
+            return (null, $"[no_water] No fishable water within {FishRadius} tiles (needs open water at least 2 tiles out from a shore you can stand on). " +
                           "Use look to find water (~), or travel_to a map with water (Beach, Town river, Mountain lake, the Farm pond).");
 
         found.Sort((p, q) => q.Score.CompareTo(p.Score));
@@ -402,7 +409,7 @@ public static partial class AgentTools
             {
                 landedKnown = true;
                 landed = new Point((int)(rod.bobber.X / 64f), (int)(rod.bobber.Y / 64f));
-                landedWater = loc.isTileFishable(landed.Value.X, landed.Value.Y) || loc.isWaterTile(landed.Value.X, landed.Value.Y);
+                landedWater = rod.isFishing || loc.isTileFishable(landed.Value.X, landed.Value.Y);
             }
             if (rod.isNibbling && !hooked)
             {
@@ -507,7 +514,7 @@ public static partial class AgentTools
         else if (hooked)
             parts.Add("hooked something but it got away before the minigame");
         else if (landedKnown && !landedWater)
-            parts.Add("the bobber LANDED ON LAND: the cast was wasted");
+            parts.Add("the bobber LANDED ON LAND (or on the bank's edge): the cast was wasted");
         else if (reeledIn)
             parts.Add($"no bite in {FishBiteWaitTicks / 60} seconds: reeled the line in");
         else

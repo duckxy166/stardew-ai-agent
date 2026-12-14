@@ -114,16 +114,23 @@ public static class CastMath
     }
 
     /// <summary>
-    /// How many tiles out to land the bobber, or 0 when this line of water is unusable. Prefers the far side
-    /// of the water but keeps one tile of margin before the opposite bank when the run is short, because
-    /// an overshoot lands on the bank, wastes the cast and still costs energy.
+    /// How many tiles out to land the bobber, or 0 when this line of water is unusable. <paramref name="fishable"/>
+    /// says whether a bobber that lands that many tiles out can catch fish. Takes the farthest such tile with another
+    /// one right behind it, because an overshoot lands on the bank, wastes the cast and still costs energy; without
+    /// any such pair, the farthest fishable tile.
     /// </summary>
-    public static int AimTiles(int run, int reachTiles)
+    public static int AimTiles(int reachTiles, Func<int, bool> fishable)
     {
-        if (run < 2 || reachTiles < 2)
-            return 0;
-        int far = Math.Min(reachTiles, run >= 3 ? run - 1 : run);
-        return Math.Max(2, far);
+        int far = 0;
+        for (int k = reachTiles; k >= 2; k--)
+        {
+            if (!fishable(k))
+                continue;
+            if (fishable(k + 1))
+                return k;
+            far = Math.Max(far, k);
+        }
+        return far;
     }
 
     /// <summary>Cast power (0..1) that lands <paramref name="tiles"/> out when full power reaches <paramref name="reachTiles"/>.</summary>
