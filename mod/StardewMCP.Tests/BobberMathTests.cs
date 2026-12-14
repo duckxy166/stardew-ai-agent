@@ -83,10 +83,24 @@ public class BobberMathTests
         Assert.False(BobberMath.ChaseTreasure(false, 0f, false, 0.9f, false));
         Assert.False(BobberMath.ChaseTreasure(true, 100f, false, 0.9f, false)); // not appeared yet
         Assert.False(BobberMath.ChaseTreasure(true, 0f, true, 0.9f, true)); // already caught
-        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.5f, false)); // not full enough to start
-        Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.6f, false));
+        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.6f, false)); // not full enough to start
+        Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.8f, false));
         Assert.True(BobberMath.ChaseTreasure(true, 0f, false, 0.5f, true)); // keeps going while above the stop level
         Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.3f, true));
+        Assert.False(BobberMath.ChaseTreasure(true, 0f, false, 0.9f, false, BobberMath.TreasureMaxTries)); // gave up for good
+    }
+
+    [Fact]
+    public void Going_for_the_chest_opens_it_in_one_go()
+    {
+        // the game's rates: the chest opens by 0.0135 a tick, the catch bar loses 0.003 a tick away from the fish
+        float progress = BobberMath.TreasureStartProgress, chest = 0f;
+        while (chest < 1f)
+        {
+            Assert.True(BobberMath.ChaseTreasure(true, 0f, false, progress, true));
+            chest += 0.0135f;
+            progress -= 0.003f;
+        }
     }
 
     // ------------------------------------------------------------------ cast math
@@ -135,7 +149,18 @@ public class BobberMathTests
     [InlineData(6, 9, 5)]
     public void Aim_keeps_margin_before_far_bank(int run, int reach, int expected)
     {
-        Assert.Equal(expected, CastMath.AimTiles(run, reach));
+        Assert.Equal(expected, CastMath.AimTiles(reach, k => k <= run));
+    }
+
+    [Theory]
+    [InlineData("BBBBBBBB", 6, 0)] // a line along the bank's edge: water underneath, nothing to catch
+    [InlineData("BB~~BB", 5, 3)] // the Beach river from (56,6): never the far bank
+    [InlineData("B~~~~~~~", 5, 5)] // over the edge into wide water
+    [InlineData("BB~", 3, 3)] // a single tile is still better than nothing
+    [InlineData("~B~~B", 5, 3)]
+    public void Aim_only_lands_on_fishable_tiles(string line, int reach, int expected)
+    {
+        Assert.Equal(expected, CastMath.AimTiles(reach, k => k <= line.Length && line[k - 1] == '~'));
     }
 
     [Fact]

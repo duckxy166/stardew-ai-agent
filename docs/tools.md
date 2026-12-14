@@ -121,7 +121,7 @@ Buildings and animals are paid from the caller's own money and items.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `fish` | *`tries`* | Walk to the best shore, cast, play the BobberBar minigame and pick up treasure; one line per cast. Needs a rod |
+| `fish` | *`tries`* | Walk to the best shore, cast, play the BobberBar minigame and pick up treasure; one line per cast. A cast without a bite is reeled in after 25 seconds. Needs a rod |
 | `fight` | `seconds`, *`eat_below`* | Fight nearby monsters: equips the best weapon, walks to the nearest one and swings; stops when all clear, at 30% health or when a menu opens. `eat_below` (HP %) eats healing food on the way. A rock crab in its shell gets the Pickaxe; what a weapon can't hurt (armored bug, downed mummy, a monster whose health does not move in 8 swings) is left alone and named in the result |
 | `leave_mine` | | Get out of the Mines from any floor: climbs the up ladders, or warps out when health is low, it is 11 PM or the ladder can't be reached |
 | `search_trash` | *`x`*, *`y`* | Dig through a trash can; a villager who sees it likes you less |

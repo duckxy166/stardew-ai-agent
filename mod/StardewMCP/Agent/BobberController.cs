@@ -29,9 +29,16 @@ public static class BobberMath
     /// <summary>Within this many pixels of the aim point keep the previous press/release, which cuts button flicker to about a tenth of the ticks.</summary>
     public const float Deadband = 2f;
 
-    /// <summary>Go for the treasure once the catch bar is above the first value; give up below the second.</summary>
-    public const float TreasureStartProgress = 0.55f;
+    /// <summary>
+    /// Go for the treasure once the catch bar is above the first value; give up below the second. Opening the chest takes
+    /// 75 ticks at 0.003 of the catch bar each (0.225 in all), and what was opened drains again while the bar is on the
+    /// fish: with less room than that between the two values the bar goes back and forth between chest and fish for minutes.
+    /// </summary>
+    public const float TreasureStartProgress = 0.75f;
     public const float TreasureStopProgress = 0.35f;
+
+    /// <summary>After giving up on the chest this many times, stay on the fish.</summary>
+    public const int TreasureMaxTries = 2;
 
     public static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
 
@@ -75,9 +82,9 @@ public static class BobberMath
     /// Whether to chase the treasure chest instead of the fish: only after it has appeared and while the catch
     /// bar is comfortably full, with some hysteresis so the choice does not flip every tick.
     /// </summary>
-    public static bool ChaseTreasure(bool hasTreasure, float appearTimer, bool caught, float progress, bool wasChasing)
+    public static bool ChaseTreasure(bool hasTreasure, float appearTimer, bool caught, float progress, bool wasChasing, int triesGivenUp = 0)
     {
-        if (!hasTreasure || caught || appearTimer > 0f)
+        if (!hasTreasure || caught || appearTimer > 0f || triesGivenUp >= TreasureMaxTries)
             return false;
         return progress > (wasChasing ? TreasureStopProgress : TreasureStartProgress);
     }
@@ -114,16 +121,23 @@ public static class CastMath
     }
 
     /// <summary>
-    /// How many tiles out to land the bobber, or 0 when this line of water is unusable. Prefers the far side
-    /// of the water but keeps one tile of margin before the opposite bank when the run is short, because
-    /// an overshoot lands on the bank, wastes the cast and still costs energy.
+    /// How many tiles out to land the bobber, or 0 when this line of water is unusable. <paramref name="fishable"/>
+    /// says whether a bobber that lands that many tiles out can catch fish. Takes the farthest such tile with another
+    /// one right behind it, because an overshoot lands on the bank, wastes the cast and still costs energy; without
+    /// any such pair, the farthest fishable tile.
     /// </summary>
-    public static int AimTiles(int run, int reachTiles)
+    public static int AimTiles(int reachTiles, Func<int, bool> fishable)
     {
-        if (run < 2 || reachTiles < 2)
-            return 0;
-        int far = Math.Min(reachTiles, run >= 3 ? run - 1 : run);
-        return Math.Max(2, far);
+        int far = 0;
+        for (int k = reachTiles; k >= 2; k--)
+        {
+            if (!fishable(k))
+                continue;
+            if (fishable(k + 1))
+                return k;
+            far = Math.Max(far, k);
+        }
+        return far;
     }
 
     /// <summary>Cast power (0..1) that lands <paramref name="tiles"/> out when full power reaches <paramref name="reachTiles"/>.</summary>
