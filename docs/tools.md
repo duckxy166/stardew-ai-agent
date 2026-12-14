@@ -153,7 +153,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `say` ⚡ | `text` | Chat: the line shows in the chat box and above your head, heard only by the players whose screen shows you. `@name` gets someone's attention |
+| `say` ⚡ | `text` | Chat: the line shows in the chat box and above your head, every other player reads it, wherever they are. `@name` gets an AI player's attention and stops its long action |
 | `emote` ⚡ | `name` | Show an emote bubble above your head |
 | `give` ⚡ | `to`, `item`, *`count`* | Hand an item to a nearby player |
 | `pay` ⚡ | `to`, `amount` | Send money (see *Shops and money*) |

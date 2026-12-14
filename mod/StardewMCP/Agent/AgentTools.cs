@@ -281,6 +281,7 @@ public static partial class AgentTools
             yield break;
         }
         Rt.Log.Add("think", text: text);
+        Rt.Think.Thought(); // only a thought that was written opens the think gate
         c.Result = "ok";
     }
 

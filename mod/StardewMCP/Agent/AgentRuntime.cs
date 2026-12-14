@@ -336,13 +336,11 @@ public class AgentRuntime
                 return;
             }
 
-            if (call.Tool.Name == "think")
-                _rt.Think.Thought();
             // A new task needs its decision and reason said first (ThinkGate): refused before it is logged as an action.
             if (!call.Instant && call.FromAgent && _rt.Think.Refuse(call.Tool.Name, AgentLog.FarmDay, out var thinkFirst))
             {
                 _ctx.Fail(Reasons.NotReady, thinkFirst);
-                Finish();
+                Finish(held: true);
                 return;
             }
 
@@ -467,7 +465,8 @@ public class AgentRuntime
             call.Answer(false, text, outcome);
         }
 
-        private void Finish()
+        /// <param name="held">The think gate held the call back: it never ran, so it is not a failed attempt for the loop guard.</param>
+        private void Finish(bool held = false)
         {
             var call = Current!;
             var ctx = _ctx!;
@@ -477,7 +476,7 @@ public class AgentRuntime
 
             var text = ctx.Result;
             // Loop guard: "you tried this 3 times", "you haven't done anything for a while".
-            var hint = _rt.Guard.End(call, ctx.Ok, ctx.Result);
+            var hint = _rt.Guard.End(call, ctx.Ok, ctx.Result, held);
             if (hint.Length > 0) text = text.TrimEnd() + "\n" + hint;
 
             // Forage and other finds the farmer walked past, also when the walk was interrupted (in the log too)

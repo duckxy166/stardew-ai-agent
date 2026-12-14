@@ -156,7 +156,7 @@ Use the game's multiplayer features first. Add mod rules only where the game has
 |---|---|---|---|---|
 | Separate wallets | host reads the ledger in Lewis's house (`LedgerBook`); it switches overnight | `interact` + `respond` | 🟡 untested | |
 | Send money | ledger → `SendMoney` → recipient → `DigitEntryMenu`; chat shows "X sent Y" | `interact` + `respond` + `menu amount` | ✅ smoke `send_money` (split-screen) | |
-| Talking | chat box, every line reaches every player (`ChatBox.receiveChatMessage`) | `say` writes the line only into the chat box of the screens that show the speaker (same map, inside the viewport: `ScreenState.Sees`) and above the speaker's head; no whisper | 🟡 smoke `chat` written, not run yet | #39 |
+| Talking | chat box, every line reaches every player (`ChatBox.receiveChatMessage`) | `say` writes the line into every player's chat box, wherever they are (an AI also gets it with its next tool result), and above the speaker's head; no whisper | 🟡 smoke `chat` written, not run yet | #39 |
 | Loans, debts | no mechanic | a promise made face to face, paid with Send money | story | #39, #48 |
 | Give an item to a player | action holding the item → `SendProposal(Gift)`: one item, the receiver may decline | `give` (PR #50 moves the stack directly, no decline) | ✅ different path | #39 |
 | Marriage between players | `SendProposal(Marriage)` → `PendingProposalDialog` | `propose(to)` and `answer_proposal(accept)`; the other player is told in their next tool result | 🟡 untested in game | #53 |

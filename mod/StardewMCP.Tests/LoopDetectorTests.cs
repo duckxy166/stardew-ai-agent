@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using StardewMCP.Agent;
 using Xunit;
@@ -13,6 +15,31 @@ public class LoopDetectorTests
     {
         _day = 1;
         _detector = new LoopDetector(hintAfter: 3, blockAfter: 5, noProgressAfter: 4, () => _day);
+    }
+
+    // ------ held back by the think gate
+
+    [Fact]
+    public void A_call_held_back_for_a_think_is_not_a_failed_attempt()
+    {
+        var key = LoopDetector.KeyOf("fish", JsonDocument.Parse("{}").RootElement);
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.Null(_detector.Before(key));
+            var notes = _detector.After(key, instant: false, ok: false, result: "Not started: call think first", snapshot: $"snap{i}", held: true);
+            Assert.Empty(notes);
+        }
+        Assert.Null(_detector.Before(key)); // after the think, the retry runs
+    }
+
+    [Fact]
+    public void Held_calls_still_count_as_calls_that_changed_nothing()
+    {
+        var key = LoopDetector.KeyOf("fish", JsonDocument.Parse("{}").RootElement);
+        var kinds = new List<GuardKind>();
+        for (int i = 0; i < 5; i++)
+            kinds.AddRange(_detector.After(key, instant: false, ok: false, result: "Not started", snapshot: "same", held: true).Select(n => n.Kind));
+        Assert.Equal(new[] { GuardKind.NoProgress }, kinds);
     }
 
     // ------ repeat failure

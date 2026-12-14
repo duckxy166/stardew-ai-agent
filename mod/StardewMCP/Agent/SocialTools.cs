@@ -17,9 +17,9 @@ using StardewValley.Tools;
 namespace StardewMCP.Agent;
 
 /// <summary>
-/// Social tools: say, emote and give. Kept apart from <see cref="AgentTools"/>. What is said reaches only the players
-/// whose screen shows the speaker; it lands in their inbox and rides on that seat's next tool result (see
-/// <see cref="TakeMail"/>). An @mention or a gift also raises a <see cref="Perception"/> event, which can stop the
+/// Social tools: say, emote and give. Kept apart from <see cref="AgentTools"/>. What is said reaches every
+/// other player, wherever they are: an AI gets it in its inbox, which rides on that seat's next tool result (see
+/// <see cref="TakeMail"/>), a human on P1 reads it in the chat box. An @mention or a gift also raises a <see cref="Perception"/> event, which can stop the
 /// target's running walk, wait or farm action.
 /// </summary>
 public static class SocialTools
@@ -133,7 +133,11 @@ public static class SocialTools
     internal static string Label(PlayerSlot s) => NameOf(s) ?? "?";
 
     internal static IEnumerable<PlayerSlot> OtherAis() =>
-        Players.Slots.Where(s => s.Role == SeatRole.Ai && s.Id != Me && s.Active && NameOf(s) != null);
+        OtherPlayers().Where(s => s.Role == SeatRole.Ai);
+
+    /// <summary>Everyone else who plays: the AIs, and the human when P1 is one. Not the camera.</summary>
+    private static IEnumerable<PlayerSlot> OtherPlayers() =>
+        Players.Slots.Where(s => (s.Role is SeatRole.Ai or SeatRole.Human) && s.Id != Me && s.Active && NameOf(s) != null);
 
     /// <summary>True when <paramref name="name"/> is this seat's farmer name or one of its configured <see cref="SeatConfig.Nicknames"/>.</summary>
     internal static bool Called(PlayerSlot s, string name)
@@ -147,7 +151,7 @@ public static class SocialTools
 
     /// <summary>Another farmer (an AI, or the human on P1) called <paramref name="name"/> by name or nickname, or null.</summary>
     internal static PlayerSlot? OtherFarmer(string name) =>
-        Players.Slots.FirstOrDefault(s => (s.Role is SeatRole.Ai or SeatRole.Human) && s.Id != Me && s.Active && NameOf(s) != null && Called(s, name));
+        OtherPlayers().FirstOrDefault(s => Called(s, name));
 
     /// <summary>The AI seat named by <paramref name="to"/> (id, name or nickname); otherwise fails <paramref name="c"/> with the valid choices.</summary>
     internal static PlayerSlot? Target(string to, CallContext c)
@@ -242,15 +246,17 @@ public static class SocialTools
 
         // One shared chat (user 2026-12-03): every other player reads it wherever they are, and an @name stops them
         // even far away. Until then only players in view heard it: 11 of 48 lines in days 1-9 reached nobody.
-        var heard = OtherAis().ToList();
+        // The human on P1 reads it in the chat box; inboxes and interrupts are for the AI seats.
+        var ais = OtherAis().ToList();
+        var heard = OtherPlayers().ToList();
         int maxMs = Math.Max(1, AgentTools.Config.ChatSeconds) * 1000;
         var screens = heard.Select(s => s.Id).Append(Me).ToHashSet();
         Speech.Add(me.currentLocation.NameOrUniqueName, new Spoken(me.UniqueMultiplayerID, text, BubbleText.Wrap(text, BubbleChars, BubbleLines), screens),
             Math.Clamp(1500 + text.Length * 60, Math.Min(2500, maxMs), maxMs));
 
         var from = Label(Players.ById(Me)!);
-        foreach (var s in heard) Deliver(s, $"[{WorldText.FormatTime(Game1.timeOfDay)}] {from}: {text}");
-        Perception.OnSay(Players.ById(Me)!, text, heard);
+        foreach (var s in ais) Deliver(s, $"[{WorldText.FormatTime(Game1.timeOfDay)}] {from}: {text}");
+        Perception.OnSay(Players.ById(Me)!, text, ais);
         AgentTools.Rt.Log.Add("say", text: text, args: new { heard = heard.Select(s => s.Id).ToList() });
         c.Result = heard.Count == 0
             ? $"You said: \"{text}\", but no other player is in the game to read it."

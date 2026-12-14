@@ -119,8 +119,8 @@ How far the tools reach each part of the game: works, reachable but untested, or
 ## Talk and perception
 
 **Say**:
-A chat line heard only by the farmers whose screen shows the speaker.
-_Avoid_: whisper, broadcast (neither exists)
+A line in the one shared chat: every other player reads it, wherever they are.
+_Avoid_: whisper (there is none)
 
 **Thought**:
 A private line an AI writes with `think`. Viewers see it; no farmer does.

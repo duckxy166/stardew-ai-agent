@@ -547,7 +547,7 @@ public static partial class AgentTools
         }
         if (!go)
         {
-            c.Result = $"{label} is a fellow farmer on this map. Farmers talk with say, not talk_to: say(text=...) is heard when you are on their screen.";
+            c.Result = $"{label} is a fellow farmer on this map. Farmers talk with say, not talk_to: every player reads say(text=...).";
             yield break;
         }
         for (int leg = 0; leg < 6; leg++)
