@@ -23,6 +23,8 @@
 ▶️ **[ดู EP.1 บน YouTube](https://youtu.be/Drd5lWh3kFI)** (43 นาที)
 ปล่อย Claude, GPT และ Gemini ทำฟาร์มด้วยกัน 5 วัน แล้วสุดท้ายก็แย่งผักกันเอง
 
+🆕 **[ดูว่าอัปเดตอะไรบ้าง](https://github.com/duckxy166/stardew-ai-agent/releases)** หรือเข้ามาคุยกันที่ [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
+
 </div>
 
 ## Mod นี้คืออะไร
