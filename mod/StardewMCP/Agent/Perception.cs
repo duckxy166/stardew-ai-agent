@@ -47,13 +47,6 @@ public static class Perception
     /// </summary>
     public static bool Interrupts { get; set; } = true;
 
-    // Tools that may be stopped, and only where nothing is half done (SafeToStop): a wait at any time, a rest once in bed,
-    // go_to_bed only while it waits in bed for the others (the game lets a sleeper cancel then), the others while the farmer walks.
-    private static readonly HashSet<string> Stoppable = new()
-    {
-        "walk_to", "travel_to", "wait", "rest", "go_to_bed", "use_tool", "plant", "harvest", "interact", "talk_to", "ship"
-    };
-
     private static readonly ConcurrentQueue<SeenEvent>[] Queues = Enumerable.Range(0, Players.Seats).Select(_ => new ConcurrentQueue<SeenEvent>()).ToArray();
     private static readonly SeatAction?[] Acts = new SeatAction?[Players.Seats];
     private static readonly PendingCall?[] Tracked = new PendingCall?[Players.Seats];
@@ -417,22 +410,22 @@ public static class Perception
         Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog { checkName: "sleep" } check && check.isCancelable();
 
     /// <summary>
-    /// Whether the running action may be stopped right now with nothing half done: never mid-swing, in a menu (but a sleeper's
-    /// ready check), during a warp, fade or cutscene. A wait, a rest once in bed and a sleeper stand still and stop anywhere;
-    /// everything else only while its farmer walks between two steps of the job, on a tile of its own. go_to_bed's walk home is
-    /// stopped only for a client deadline (<paramref name="bedWalk"/>), never by an event.
+    /// Whether the running action may be stopped right now with nothing half done (<see cref="StopRules.SafeToStop"/>, which says
+    /// when). go_to_bed's walk home is stopped only for a client deadline (<paramref name="bedWalk"/>), never by an event.
     /// </summary>
     internal static bool SafeToStop(PendingCall call, bool asleep, bool bedWalk = false)
     {
         var name = call.Tool.Name;
-        if (!Stoppable.Contains(name) || (name == "go_to_bed" && !asleep && !bedWalk)) return false;
+        if (!StopRules.Stoppable.Contains(name)) return false;
         var p = Game1.player;
-        if ((Game1.activeClickableMenu != null && !asleep) || Game1.isWarping || Game1.fadeToBlack || Game1.newDay || Game1.eventUp || p.UsingTool)
-            return false;
-        if (asleep || name == "wait" || (name == "rest" && p.isInBed.Value)) return true;
-        // farmers don't collide: stopping on another's tile stacks them, so the walk goes on to the next free tile first
-        return p.controller != null &&
-               !Game1.getOnlineFarmers().Any(f => f != p && f.currentLocation == p.currentLocation && f.TilePoint == p.TilePoint);
+        var scene = new StopScene(
+            MenuOpen: Game1.activeClickableMenu != null, Warping: Game1.isWarping, Fading: Game1.fadeToBlack, NewDay: Game1.newDay,
+            EventUp: Game1.eventUp, FestivalFreeTime: AgentTools.FestivalNow().FreeTime,
+            UsingTool: p.UsingTool, InBed: p.isInBed.Value, Walking: p.controller != null,
+            OnAnotherFarmer: p.controller != null &&
+                             Game1.getOnlineFarmers().Any(f => f != p && f.currentLocation == p.currentLocation && f.TilePoint == p.TilePoint),
+            FishWaiting: name == "fish" && AgentTools.FishWaitingForBite(p));
+        return StopRules.SafeToStop(name, asleep, bedWalk, scene);
     }
 
     /// <summary>Halt the farmer's walk and end its running action with <paramref name="text"/> as the result.</summary>
@@ -449,28 +442,60 @@ public static class Perception
 
     internal static string Where() => $"{Game1.currentLocation?.Name} ({Game1.player.TilePoint.X},{Game1.player.TilePoint.Y})";
 
+    /// <summary>The sleep ready check is open on this screen and may still be cancelled (the night has not begun).</summary>
+    internal static bool SleepCheckCancelable() =>
+        Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog { checkName: "sleep" } check && check.isCancelable();
+
     /// <summary>
     /// Stop the seat's running walk, wait or farm action when it has unseen events (see <see cref="SafeToStop"/>). A call
-    /// already answered (<see cref="ReplyDeadline"/>) runs to its end: nobody is left to read why it stopped.
+    /// already answered (<see cref="ReplyDeadline"/>) runs to its end: nobody is left to read why it stopped. A farmer in bed
+    /// for the night is not stopped: see <see cref="TellSleeper"/>.
     /// </summary>
     private static void TryInterrupt(PlayerSlot seat, AgentRuntime rt)
     {
         var q = Queues[seat.Screen];
         if (!Interrupts || q.IsEmpty) return;
         var call = rt.CurrentCall;
-        if (call == null || call.Instant || call.Answered) return;
+        if (call == null || call.Instant) return;
         // in bed waiting for the others: the sleep ready check is open and still cancelable (not once the night began)
-        bool asleep = Asleep(call, rt);
-        if (!SafeToStop(call, asleep)) return;
+        if (Asleep(call, rt))
+        {
+            TellSleeper(seat, rt, call, q);
+            return;
+        }
+        if (call.Answered || !SafeToStop(call, asleep: false)) return;
 
         var why = string.Join("; ", q.Select(e => e.Short).Distinct().Take(4));
         var tool = call.Tool.Name;
-        var text = asleep
-            ? $"Woken up: you got out of bed at {WorldText.FormatTime(Game1.timeOfDay)} because {why}. The day goes on; " +
-              "call go_to_bed again when you want to sleep."
-            : $"Interrupted: your {tool} was stopped at {Where()} before it finished, because {why}. " +
-              "Its normal result is lost; use look or inventory to see how far it got, then decide what to do.";
+        var text = $"Interrupted: your {tool} was stopped at {Where()} before it finished, because {why}. " +
+                   "Its normal result is lost; use look or inventory to see how far it got, then decide what to do.";
         if (Stop(rt, text))
             rt.Log.Add("interrupt", tool, why, args: new { events = q.Select(e => e.Kind).Distinct().ToArray() });
+    }
+
+    /// <summary>
+    /// Someone talked to a farmer lying in bed for the night (<see cref="SleepRules.Wakes"/>; nothing else reaches it, the rest
+    /// waits for its morning result). go_to_bed keeps running, so the farmer stays in bed and ready for the night, and only its
+    /// answer goes out now with what was said; its AI's next action decides (<see cref="AgentRuntime.SleeperDecides"/>). A
+    /// go_to_bed answered before (ReplyDeadline: its session has ended) gets no answer: /api/state's wokenInBed tells the runner.
+    /// </summary>
+    private static void TellSleeper(PlayerSlot seat, AgentRuntime rt, PendingCall call, ConcurrentQueue<SeenEvent> q)
+    {
+        if (rt.AwakeInBed) return; // told already: later events ride on its next result
+        var talk = q.Where(e => SleepRules.Wakes(e.Kind)).ToList();
+        if (talk.Count == 0) return;
+        var why = string.Join("; ", talk.Select(e => e.Short).Distinct().Take(4));
+        var head = $"Still in bed at {Hhmm()}, not asleep yet: {why}.";
+        var heard = SocialTools.PeekMail(seat.Id);
+        rt.AwakeInBed = true;
+        rt.WakeText = heard.Length > 0 ? head + "\n" + heard : head;
+        rt.WakeUnheard = true;
+        rt.Log.Add("result", "go_to_bed", heard.Length > 0 ? head + "\n" + heard : head, ok: true);
+        rt.Log.Add("interrupt", "go_to_bed", why, args: new { events = talk.Select(e => e.Kind).Distinct().ToArray(), inBed = true });
+        if (!call.Answered)
+        {
+            var mail = TakeMail(seat.Id);
+            call.Answer(true, mail.Length > 0 ? head + "\n" + mail : head, new ToolOutcome(true, Reasons.Interrupted, false, null));
+        }
     }
 }

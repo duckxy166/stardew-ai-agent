@@ -56,6 +56,10 @@
     <Compile Include="..\StardewMCP\Agent\ReadyCheckRules.cs" Link="Mod\ReadyCheckRules.cs" />
     <Compile Include="..\StardewMCP\Agent\MoneyBook.cs" Link="Mod\MoneyBook.cs" />
     <Compile Include="..\StardewMCP\Agent\RunningTool.cs" Link="Mod\RunningTool.cs" />
+    <Compile Include="..\StardewMCP\Agent\DayRecord.cs" Link="Mod\DayRecord.cs" />
+    <Compile Include="..\StardewMCP\Agent\BedJournal.cs" Link="Mod\BedJournal.cs" />
+    <Compile Include="..\StardewMCP\Agent\StopRules.cs" Link="Mod\StopRules.cs" />
+    <Compile Include="..\StardewMCP\Agent\SeatContact.cs" Link="Mod\SeatContact.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\Llm.cs" Link="Mod\Brain\Llm.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\AnthropicProvider.cs" Link="Mod\Brain\AnthropicProvider.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\OpenAiProvider.cs" Link="Mod\Brain\OpenAiProvider.cs" />

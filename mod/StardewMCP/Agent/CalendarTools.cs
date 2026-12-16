@@ -278,6 +278,43 @@ public static partial class AgentTools
         return false;
     }
 
+    /// <summary>
+    /// The festival as a wait sees it (<see cref="FestivalWait"/>): its script (the set-up with the free time, then the main event
+    /// that <see cref="Event.forceFestivalContinue"/> swaps in when Lewis starts it) and whether the farmer can move
+    /// (<see cref="Event.playerControlSequence"/>, with the game's id of that part: "eggFestival", "eggHunt"...).
+    /// </summary>
+    internal static FestivalPhase FestivalNow() =>
+        Game1.CurrentEvent is { } ev
+            ? FestivalPhase.Of(Game1.eventUp, ev.isFestival, ev.id, System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(ev.eventCommands),
+                               ev.playerControlSequence, ev.playerControlSequenceID)
+            : FestivalPhase.None;
+
+    /// <summary>
+    /// wait at a festival (the clock stands still): until the festival moves on to a part the farmer can play or ends, or the
+    /// real time the minutes would take. Lewis's speech and the other lines of the main event are listened through; a question
+    /// is left to the AI.
+    /// </summary>
+    private static IEnumerator FestivalWaitRun(int minutes, CallContext c)
+    {
+        var wait = new FestivalWait(FestivalNow(), minutes, Game1.realMilliSecondsPerGameTenMinutes);
+        while (true)
+        {
+            if (Game1.activeClickableMenu is DialogueBox { isQuestion: true })
+            {
+                c.Result = ("Stopped waiting: the festival asks you something. " + WorldText.MenuState().Trim()).Trim();
+                yield break;
+            }
+            if (Game1.activeClickableMenu is DialogueBox { transitioning: false } && !WorldClock.Frozen)
+                yield return Respond(FestivalJson("{}"), new CallContext());
+            if (wait.Tick(FestivalNow(), !WorldClock.Frozen) is { } why)
+            {
+                c.Result = $"Waited at the festival until {why}." + (FestivalLine() is { } line ? " " + line : "");
+                yield break;
+            }
+            yield return null;
+        }
+    }
+
     /// <summary>What status shows while a festival is on, instead of the generic cutscene line; null outside festivals.</summary>
     internal static string? FestivalLine()
     {

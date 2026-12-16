@@ -135,6 +135,27 @@ public class AgentLog
 
     public string DayFile(int day) => Path.Combine(Dir, $"day_{day:000}.jsonl");
 
+    /// <summary>The lines of a day's log, read while the game may still be appending to it; none when there is no such day.</summary>
+    public List<string> DayLines(int day)
+    {
+        try
+        {
+            using var stream = new FileStream(DayFile(day), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var lines = new List<string>();
+            while (reader.ReadLine() is { } line) lines.Add(line);
+            return lines;
+        }
+        catch (IOException) { return new List<string>(); }
+        catch (UnauthorizedAccessException) { return new List<string>(); }
+    }
+
+    /// <summary>A farmer's name for a seat id, from the seat's last screen snapshot (any thread); null when unknown.</summary>
+    public static string? FarmerName(string seat) => Players.ById(seat) is { } s ? SocialTools.NameOf(s) : null;
+
+    /// <summary>What <paramref name="player"/> really did on <paramref name="day"/> (<see cref="DayRecord"/>); "" when nothing.</summary>
+    public string DayRecordText(int day, string player) => DayRecord.Record(DayLines(day), player, FarmerName);
+
     /// <summary>The day's sound log (<see cref="SoundLog"/>), when <see cref="ModConfig.SoundLog"/> is on.</summary>
     public string SoundFile(int day) => Path.Combine(Dir, $"sounds_{day:000}.jsonl");
 
@@ -344,6 +365,9 @@ public class PlayerLog
 
     /// <summary>Record that this player's journal for <paramref name="day"/> is complete.</summary>
     public void MarkJournal(int day) => _log.MarkJournal(day, Player);
+
+    /// <summary>What this player really did on <paramref name="day"/>, from the day's log (<see cref="DayRecord"/>); "" when nothing.</summary>
+    public string DayRecord(int day) => _log.DayRecordText(day, Player);
 
     public int WriteLessons(int day, IEnumerable<string> lessons) => _log.WriteLessons(day, lessons, Player);
 

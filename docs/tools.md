@@ -121,7 +121,7 @@ Buildings and animals are paid from the caller's own money and items.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `fish` | *`tries`* | Walk to the best shore, cast, play the BobberBar minigame and pick up treasure; one line per cast. A cast without a bite is reeled in after 25 seconds. Needs a rod |
+| `fish` | *`tries`* | Walk to the best shore, cast, play the BobberBar minigame and pick up treasure; one line per cast. A cast without a bite is reeled in after 25 seconds. Needs a rod. An interrupt (a mention...) can stop it while the line waits for a bite, never once a fish bites; the line is reeled in and the result says what the earlier casts caught |
 | `fight` | `seconds`, *`eat_below`* | Fight nearby monsters: equips the best weapon, walks to the nearest one and swings; stops when all clear, at 30% health or when a menu opens. `eat_below` (HP %) eats healing food on the way. A rock crab in its shell gets the Pickaxe; what a weapon can't hurt (armored bug, downed mummy, a monster whose health does not move in 8 swings) is left alone and named in the result |
 | `leave_mine` | | Get out of the Mines from any floor: climbs the up ladders, or warps out when health is low, it is 11 PM or the ladder can't be reached |
 | `search_trash` | *`x`*, *`y`* | Dig through a trash can; a villager who sees it likes you less |
@@ -144,10 +144,10 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `wait` | `minutes` | Let time pass |
+| `wait` | `minutes` | Let time pass. At a festival, where the clock stands still, it waits until the festival moves on to something the farmer can do (the egg hunt starts, the festival ends; Lewis's speech is listened through) or as long as those minutes take in running time, and a mention can stop it in the festival's free time |
 | `rest` | *`minutes`* | Lie down on your own bed to get energy and health back while time passes; ends when energy is full, after the minutes, or when someone calls you |
 | `journal` ⚡ | `diary`, `lessons`, `plan`, *`notes`*, *`self`*, *`people`*, *`day`* | The AI's memory across days: a diary for the viewers, lessons (appended), a plan with Season / Week / Today sections, optional facts, a `self` note (who it is, overwritten each evening) and one line per other farmer in `people`. `day` catches up a missed day |
-| `go_to_bed` | | End the day. Refuses until today's `journal` is written; night events come back as an `Overnight:` line |
+| `go_to_bed` | | End the day. Refuses until a `journal` is written after the farmer's last action of the day, and then hands over what the farmer really did today (the day record) to write it from; night events come back as an `Overnight:` line. In bed for the night only an @mention reaches the farmer: `go_to_bed` is answered (`Still in bed at …`, with what was said) while the farmer stays in bed and ready for the night; its next `go_to_bed` lies on with no walk and no journal check, any other action gets it up first |
 
 ## Together (split-screen)
 
