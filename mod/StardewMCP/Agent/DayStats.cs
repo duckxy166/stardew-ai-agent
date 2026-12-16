@@ -262,7 +262,9 @@ public class DayStats
         _deadSeen = scan.Dead;
 
         long farmEarned = Earned(p) - d.EarnedStart;
-        if (p.team.useSeparateWallets.Value) d.Money.Settle(d.MoneyStart, p.Money); // shared money also moves with the others
+        // A shared purse also moves with the other farmers' changes, which this farmer's book never sees: not settled, so its
+        // income minus spending is only this farmer's recorded changes, not the change in cash (cashChangeExplained false).
+        if (p.team.useSeparateWallets.Value) d.Money.Settle(d.MoneyStart, p.Money);
         var book = d.Money;
         bool separate = p.team.useSeparateWallets.Value;
         NetWorth? worth = null;
@@ -291,9 +293,12 @@ public class DayStats
             // "separate": money, income, spending and netWorth.cash are this farmer's own. "shared": they are the farm's purse
             // (the host is also paid the whole shipping bin), so they say nothing about one farmer and must not be compared.
             wallets = separate ? "separate" : "shared",
+            // income.* - spending.total == money.end - money.start: always true with separate wallets (settled), with shared ones only by chance.
+            cashChangeExplained = d.Money.Explains(d.MoneyStart, p.Money),
             money = new { start = d.MoneyStart, bedtime = s.Money, end = p.Money },
-            // This farmer's own money, from every change of its wallet over the day (MoneyWatch); with shared wallets the
-            // money is the farm's and "other" also holds the other farmers' changes. farmEarned is the farm's total (version 1's earned).
+            // This farmer's own money, from every change of its wallet over the day (MoneyWatch). With shared wallets only the
+            // changes this farmer made itself are here (the others' changes to the purse are in nobody's "other"), so they do not
+            // add up to money.end - money.start. farmEarned is the farm's total (version 1's earned).
             income = new
             {
                 earned = book.Earned,

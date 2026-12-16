@@ -95,13 +95,18 @@ public sealed class MoneyBook
     public long Spent => _sum.Where(kv => !IsIncome(kv.Key)).Sum(kv => kv.Value);
 
     /// <summary>Cash went from <paramref name="start"/> to <paramref name="end"/>: what the hooks did not see goes under other
-    /// income or other spending. Only for a farmer's own wallet; shared money also moves with the others' changes.</summary>
+    /// income or other spending. Only for a farmer's own wallet: a shared purse also moves with the other farmers' changes,
+    /// which this farmer's book never sees, so it is not settled and does not add up to the change in cash.</summary>
     public void Settle(long start, long end)
     {
         long unseen = end - start - (In - Spent);
         if (unseen > 0) _sum[MoneyWhy.OtherIncome] += unseen;
         else if (unseen < 0) _sum[MoneyWhy.OtherSpending] += -unseen;
     }
+
+    /// <summary>Income minus spending is the change in cash from <paramref name="start"/> to <paramref name="end"/>: always
+    /// after <see cref="Settle"/>; with a shared purse, only by chance.</summary>
+    public bool Explains(long start, long end) => In - Spent == end - start;
 }
 
 /// <summary>Whether a call of the game's Crop.harvest harvested the plant. It returns true only when the plant is gone:

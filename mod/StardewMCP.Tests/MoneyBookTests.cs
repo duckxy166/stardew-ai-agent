@@ -115,4 +115,21 @@ public class MoneyBookTests
         }
         Assert.Null(running.Name);
     }
+
+    [Fact]
+    public void Separate_wallets_are_explained_after_settling_a_shared_purse_is_not()
+    {
+        // CodeRabbit on #101: with shared wallets the book only sees this farmer's own setter calls and is not settled, so
+        // money can fall 1000 -> 900 with no income and no spending. The file says so instead of claiming it adds up.
+        var own = new MoneyBook();
+        own.Add(-50, new MoneyMoment(ShopCharge: 50, Buying: "seed"));
+        Assert.False(own.Explains(1000, 900)); // 50 the hooks did not see
+        own.Settle(1000, 900);
+        Assert.True(own.Explains(1000, 900));
+
+        var shared = new MoneyBook(); // another farmer spent 100 from the purse: nothing of it reaches this book
+        Assert.False(shared.Explains(1000, 900));
+        Assert.Equal(0, shared.In);
+        Assert.Equal(0, shared.Spent);
+    }
 }
