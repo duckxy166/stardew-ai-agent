@@ -888,7 +888,7 @@ public static class DebugApi
     /// <summary>Forget that an AI is attached to this seat, so an idle seat stops holding the world frozen.</summary>
     private static IEnumerator Disconnect(JsonElement a, CallContext c)
     {
-        Players.Current.Connected = false;
+        Players.Current.Disconnect();
         c.Result = $"{Players.Current.Id} disconnected";
         yield break;
     }

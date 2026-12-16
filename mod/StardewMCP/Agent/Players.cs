@@ -76,13 +76,30 @@ public class PlayerSlot
     /// <summary>Release (or take back the release of) this seat's freeze for the current farm day. Needs a loaded world.</summary>
     public void SetReleased(bool on) => _releasedDay = on ? AgentLog.FarmDay : 0;
 
-    /// <summary>Called when a request for this seat's AI arrives.</summary>
+    /// <summary>
+    /// Called when a request for this seat's AI arrives (each message of an MCP batch). It does not attach an HTTP client: that
+    /// happens once per request in <see cref="SeatContact.Begin"/>, so an old batch still being dispatched cannot attach a
+    /// client again after a newer request showed it has gone.
+    /// </summary>
     public void MarkContact()
     {
         Connected = true;
-        Contact.Mark();
         TimedOut = false;
         _releasedDay = 0;
+    }
+
+    /// <summary>The built-in brain acts for this seat: contact, and attached (it has no HTTP request to attach it).</summary>
+    public void MarkBrainContact()
+    {
+        MarkContact();
+        Contact.Mark();
+    }
+
+    /// <summary>No AI plays this seat any more (the built-in brain stopped or crashed, a debug op): not connected, not attached.</summary>
+    public void Disconnect()
+    {
+        Connected = false;
+        Contact.Detach();
     }
 }
 

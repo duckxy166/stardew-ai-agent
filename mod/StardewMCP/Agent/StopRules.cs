@@ -88,6 +88,12 @@ public sealed class FestivalWait
         _limitTicks = (int)Math.Max(1, (long)minutes * msPerTenMinutes * ticksPerSecond / 10 / 1000);
     }
 
+    /// <summary>A game tick spent on something else (listening through a line of Lewis's speech): it counts if the world ran.</summary>
+    public void Ran(bool worldRunning)
+    {
+        if (worldRunning) _ran++;
+    }
+
     /// <summary>One game tick of the wait (<paramref name="worldRunning"/>: not frozen). Null to wait on, else why the wait ends.</summary>
     public string? Tick(FestivalPhase now, bool worldRunning)
     {

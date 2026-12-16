@@ -24,7 +24,8 @@ public static class DayRecord
     private static readonly Regex Change = new(@"^.*Inventory change: (.+?)\s*$", RegexOptions.Multiline);
     private static readonly Regex ItemPlus = new(@"([^,+]+?) \+(\d+)(?=,|\s|\.|$)");
 
-    // tool -> (what the line says, pattern whose groups are (count[, item])); the same words in a row become one line
+    // tool -> (what the line says, pattern whose groups are (count[, item[, how many it made]])); the same words in a row
+    // become one line. A craft or a dish that makes several ("Crafted 3x Torch (15 items).") counts what it made.
     private static readonly Dictionary<string, (string words, Regex pattern)> Counted = new()
     {
         ["water_all"] = ("watered crops", new Regex(@"Watered (\d+) of")),
@@ -34,8 +35,12 @@ public static class DayRecord
         ["ship"] = ("put in the shipping bin", new Regex(@"Shipped (\d+)x (.+?) \(worth")),
         ["sell"] = ("sold", new Regex(@"Sold (\d+)x (.+?) for \d+g")),
         ["buy"] = ("bought", new Regex(@"Bought (\d+)x (.+?) for \d+g")),
-        ["craft"] = ("crafted", new Regex(@"Crafted (\d+)x (.+?)\.")),
+        ["craft"] = ("crafted", new Regex(@"Crafted (\d+)x (.+?)(?: \((\d+) items\))?\.(?:\s|$)")),
+        ["cook"] = ("cooked", new Regex(@"Cooked (\d+)x (.+?)(?: \((\d+) dishes\))?\.(?:\s|$)")),
     };
+
+    /// <summary>plant on given tiles says only how many ("Planted 3/4 tiles."): the seed is the one the action named.</summary>
+    private static readonly Regex PlantedTiles = new(@"^Planted (\d+)/\d+ tiles\.");
 
     // tool -> (what the line says, pattern whose group is a name)
     private static readonly Dictionary<string, (string words, Regex pattern)> Named = new()
@@ -44,7 +49,7 @@ public static class DayRecord
         ["fight"] = ("defeated", new Regex(@"Defeated: (.+?)\.\s*$", RegexOptions.Multiline)),
         ["museum"] = ("gave the museum", new Regex(@"Donated to the Museum: (.+?)\.")),
         ["donate_bundle"] = ("donated", new Regex(@"Donated (.+?): \d+/\d+")),
-        ["leave_mine"] = ("left the mines", new Regex(@"Left the mines (from floor \d+)")),
+        ["leave_mine"] = ("left", new Regex(@"Left (the mines from floor \d+|the Skull Cavern from [^;]+);")),
         ["rest"] = ("rested in bed", new Regex(@"Rested in bed (until \d+:\d\d)")),
         ["accept_quest"] = ("took the request", new Regex("Accepted \"(.+?)\"")),
         ["quests"] = ("collected", new Regex(@"Collected (\d+g for .+?)\. You now")),
@@ -67,15 +72,15 @@ public static class DayRecord
     /// <summary>Words whose things are listed with their numbers ("24 Potato"); the rest are listed by name.</summary>
     private static readonly HashSet<string> WithCounts = new()
     {
-        "planted", "put in the shipping bin", "sold", "bought", "crafted", "got from the water", Harvested, OthersCrops,
+        "planted", "put in the shipping bin", "sold", "bought", "crafted", "cooked", "got from the water", Harvested, OthersCrops,
         "ate", "defeated", "gave", "got"
     };
 
     /// <summary>The order of the totals line.</summary>
     private static readonly string[] TotalsOrder =
     {
-        "watered crops", "planted", Harvested, OthersCrops, "fished", "got from the water", "put in the shipping bin", "sold",
-        "bought", "crafted", "gave", "got"
+        "watered crops", "tilled tiles", "cleared tiles", "planted", Harvested, OthersCrops, "fished", "got from the water",
+        "put in the shipping bin", "sold", "bought", "crafted", "cooked", "gave", "got"
     };
 
     /// <summary>Things counted in the order they first came, like a Python Counter.</summary>
@@ -187,6 +192,7 @@ public static class DayRecord
     {
         string Name(string seat) => seat.Length == 0 ? "someone" : nameOf(seat) ?? seat;
         var outList = new List<(Entry, List<Fact>)>();
+        var actionItem = ""; // the item the farmer's last action named
         var taken = new Dictionary<string, Tally>(); // crops of others taken since the action started: item -> owner -> n
         foreach (var e in entries)
         {
@@ -202,6 +208,7 @@ public static class DayRecord
             if (e.Kind == "action")
             {
                 taken.Clear();
+                actionItem = ArgStr(e.Args, "item");
                 continue;
             }
             if (e.Kind == "theft" && ArgStr(e.Args, "what") == "crop")
@@ -211,7 +218,7 @@ public static class DayRecord
                 owners.Add(Name(ArgStr(e.Args, "victim")), 1); // one entry per plant (a plant can give more than one item)
                 continue;
             }
-            var facts = EntryFacts(e, player, Name);
+            var facts = EntryFacts(e, player, Name, actionItem);
             if (e.Kind == "result")
             {
                 if (taken.Count > 0)
@@ -235,7 +242,8 @@ public static class DayRecord
     }
 
     /// <summary>What one entry of the farmer's own says happened. A name without a number counts as 1.</summary>
-    private static List<Fact> EntryFacts(Entry e, string player, Func<string, string> name)
+    /// <param name="actionItem">The "item" argument of the farmer's last action (plant on given tiles does not repeat it).</param>
+    private static List<Fact> EntryFacts(Entry e, string player, Func<string, string> name, string actionItem = "")
     {
         var none = new List<Fact>();
         string text = e.Text, tool = e.Tool ?? "";
@@ -269,11 +277,17 @@ public static class DayRecord
             return Gained(text) is { Empty: false } got ? new List<Fact> { new() { Words = Harvested, Things = got } } : none;
         if (interrupted)
             return Counted.ContainsKey(tool) ? new List<Fact> { Fact.Of("was interrupted, result unknown, during", tool) } : none;
+        if (tool == "plant" && PlantedTiles.Match(text) is { Success: true } onTiles)
+        {
+            int planted = int.Parse(onTiles.Groups[1].Value);
+            return planted > 0 ? new List<Fact> { Fact.Of("planted", actionItem.Length > 0 ? actionItem : "seeds", planted) } : none;
+        }
         if (Counted.TryGetValue(tool, out var c))
         {
             var m = c.pattern.Match(text);
             if (!m.Success || int.Parse(m.Groups[1].Value) == 0) return none;
-            return new List<Fact> { Fact.Of(c.words, m.Groups.Count > 2 ? m.Groups[2].Value : "", int.Parse(m.Groups[1].Value)) };
+            int count = m.Groups.Count > 3 && m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : int.Parse(m.Groups[1].Value);
+            return new List<Fact> { Fact.Of(c.words, m.Groups.Count > 2 ? m.Groups[2].Value : "", count) };
         }
         if (Named.TryGetValue(tool, out var n))
         {

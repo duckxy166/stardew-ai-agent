@@ -267,7 +267,10 @@ public class AgentRuntime
             AwakeInBed = false;
             return;
         }
-        if (!_actions.TryPeek(out var next) || next.Answered) return;
+        // calls answered while they waited (a deadline refused them) are dropped here as the lane would, or one left at the head
+        // would keep every later action from reaching this decision
+        while (_actions.TryPeek(out var head) && head.Answered) _actions.TryDequeue(out _);
+        if (!_actions.TryPeek(out var next)) return;
         if (!Perception.SleepCheckCancelable())
         {
             if (AnswerQueued("The night began while you lay in bed: you are asleep until the morning.") > 0)

@@ -70,6 +70,29 @@ public class SeatContactTests
         Assert.True(seat.Attached);
     }
 
+    // CodeRabbit on #101: only a request attaches; an older batch still being dispatched adds no contact
+    [Fact]
+    public void An_old_request_cannot_attach_a_client_a_newer_one_showed_is_gone()
+    {
+        var seat = new SeatContact();
+        var a = seat.Begin();
+        var b = seat.Begin();
+        Assert.True(seat.Finish(b, delivered: false)); // the newer answer could not be written: gone
+        Assert.False(seat.Finish(a, delivered: false));
+        Assert.False(seat.Attached);
+    }
+
+    [Fact]
+    public void A_stopped_brain_is_detached()
+    {
+        var seat = new SeatContact();
+        seat.Mark();
+        seat.Detach();
+        Assert.False(seat.Attached);
+        seat.Mark();
+        Assert.True(seat.Attached);
+    }
+
     [Fact]
     public void The_built_in_brain_attaches_without_http()
     {

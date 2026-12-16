@@ -364,8 +364,8 @@ public static partial class AgentTools
                     P.completelyStopAnimatingOrDoingAction();
 
                 var report = new FishCastReport();
+                casts++; // counted when the line goes out: a cast stopped while it waits for a bite is still a cast
                 yield return FishCast(n, tries, slot, spot, added, report);
-                casts++;
                 lines.Add(report.Text);
                 if (report.Caught) caught++;
                 landOnLand = report.Land ? landOnLand + 1 : 0;

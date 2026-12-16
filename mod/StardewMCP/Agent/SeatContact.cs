@@ -30,10 +30,20 @@ public sealed class SeatContact
         get { lock (_lock) return _attached; }
     }
 
-    /// <summary>Contact that is not an HTTP request (the built-in brain): attached.</summary>
+    /// <summary>Contact that is not an HTTP request (the built-in brain): attached. HTTP clients attach only in <see cref="Begin"/>.</summary>
     public void Mark()
     {
         lock (_lock) _attached = true;
+    }
+
+    /// <summary>The built-in brain stopped or crashed: no longer attached until it, or a client, makes contact again.</summary>
+    public void Detach()
+    {
+        lock (_lock)
+        {
+            _attached = false;
+            _endAt = -1;
+        }
     }
 
     /// <summary>A request from the seat's client arrived: attached. Returns the request's ticket for <see cref="Finish"/>.</summary>

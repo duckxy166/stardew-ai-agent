@@ -98,4 +98,15 @@ public class StopRulesTests
         Assert.True(StopRules.SafeToStop("wait", false, false, new StopScene(EventUp: true, FestivalFreeTime: free.FreeTime)));
         Assert.False(StopRules.SafeToStop("wait", false, false, new StopScene(EventUp: true, FestivalFreeTime: speech.FreeTime)));
     }
+
+    // CodeRabbit on #101: the ticks spent listening through a line of Lewis's speech count too, frozen ones do not
+    [Fact]
+    public void Ticks_spent_on_the_speech_count_toward_the_wait()
+    {
+        var wait = new FestivalWait(FreeTime, 10, 7000); // 420 running ticks
+        for (int i = 0; i < 300; i++) wait.Ran(worldRunning: true);
+        for (int i = 0; i < 500; i++) wait.Ran(worldRunning: false);
+        for (int i = 1; i < 120; i++) Assert.Null(wait.Tick(FreeTime, true));
+        Assert.StartsWith("the time you meant to wait has passed", wait.Tick(FreeTime, true));
+    }
 }

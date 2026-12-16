@@ -205,4 +205,62 @@ public class DayRecordTests
         Assert.DoesNotContain("Wood", mine); // her own chest: not ส้ม's business
         Assert.Contains("ฟ้า took from your chest: 5 Coal", mine.Split('\n')[^1]);
     }
+
+    // CodeRabbit on #101: result formats the record did not read
+
+    [Fact]
+    public void Planting_on_given_tiles_takes_the_seed_from_the_action()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "08:00", kind = "action", tool = "plant", text = "ปลูก", args = new { item = "Parsnip Seeds", tiles = new[] { new[] { 1, 2 } } } }),
+            E(new { gameTime = "08:00", tool = "plant", text = "Planted 3/4 tiles.\n(5,6) not tilled soil" }),
+            E(new { gameTime = "08:10", kind = "action", tool = "plant", text = "ปลูก", args = new { item = "Kale Seeds" } }),
+            E(new { gameTime = "08:10", tool = "plant", text = "Planted 0/2 tiles." }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("- 08:00 Farm: planted: 3 Parsnip Seeds", text);
+        Assert.DoesNotContain("Kale", text);
+    }
+
+    [Fact]
+    public void A_craft_or_a_dish_that_makes_several_counts_what_it_made()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "09:00", tool = "craft", text = "Crafted 3x Torch (15 items). Inventory change: Torch +15, Wood -3" }),
+            E(new { gameTime = "09:00", tool = "craft", text = "Crafted 1x Torch (5 items)." }),
+            E(new { gameTime = "09:10", location = "FarmHouse", tool = "cook", text = "Cooked 2x Fried Egg. Inventory change: Fried Egg +2" }),
+            E(new { gameTime = "09:10", location = "FarmHouse", tool = "cook", text = "Cooked 1x Maki Roll (2 dishes)." }),
+            E(new { gameTime = "09:20", location = "FarmHouse", tool = "cook", text = "Your cooking recipes: Fried Egg (Egg), ..." }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("- 09:00 Farm: crafted: 20 Torch", text); // one key, the items made
+        Assert.Contains("- 09:10 FarmHouse: cooked: 2 Fried Egg, 2 Maki Roll", text);
+        Assert.Contains("crafted: 20 Torch; cooked: 2 Fried Egg, 2 Maki Roll", text.Split('\n')[^1]);
+    }
+
+    [Fact]
+    public void Leaving_the_skull_cavern_counts_like_the_mines()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "15:00", location = "Mine", tool = "leave_mine", text = "Left the mines from floor 12; you are now at the Mine entrance (floor 0) (climbed 1 ladder). 10 game minutes passed" }),
+            E(new { gameTime = "18:00", location = "SkullCave", tool = "leave_mine", text = "Left the Skull Cavern from floor 3; you are now at the Skull Cave entrance in Calico Desert (warped). 0 game minutes passed" }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("left: the mines from floor 12", text);
+        Assert.Contains("left: the Skull Cavern from floor 3", text);
+    }
+
+    [Fact]
+    public void Tilling_and_clearing_are_in_the_totals()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "07:00", tool = "till_area", text = "Tilled 12 of 12 tiles" }),
+            E(new { gameTime = "07:30", location = "Forest", tool = "clear_area", text = "Cleared 7 tiles" }),
+        };
+        Assert.Equal("In all: tilled tiles: 12; cleared tiles: 7", DayRecord.Totals(day, "p1", NameOf));
+    }
 }

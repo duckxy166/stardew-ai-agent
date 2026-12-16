@@ -487,6 +487,10 @@ public static class Perception
         var why = string.Join("; ", talk.Select(e => e.Short).Distinct().Take(4));
         var head = $"Still in bed at {Hhmm()}, not asleep yet: {why}.";
         var heard = SocialTools.PeekMail(seat.Id);
+        // the mention is handled: it must not wake the farmer again once it lies on (its words stay in the seat's messages)
+        var rest = q.ToArray().Where(e => !SleepRules.Wakes(e.Kind)).ToList();
+        while (q.TryDequeue(out _)) { }
+        foreach (var e in rest) q.Enqueue(e);
         rt.AwakeInBed = true;
         rt.WakeText = heard.Length > 0 ? head + "\n" + heard : head;
         rt.WakeUnheard = true;

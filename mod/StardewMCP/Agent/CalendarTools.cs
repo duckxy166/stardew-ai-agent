@@ -305,13 +305,35 @@ public static partial class AgentTools
                 yield break;
             }
             if (Game1.activeClickableMenu is DialogueBox { transitioning: false } && !WorldClock.Frozen)
-                yield return Respond(FestivalJson("{}"), new CallContext());
+                yield return TickCounted(Respond(FestivalJson("{}"), new CallContext()), () => wait.Ran(!WorldClock.Frozen));
             if (wait.Tick(FestivalNow(), !WorldClock.Frozen) is { } why)
             {
                 c.Result = $"Waited at the festival until {why}." + (FestivalLine() is { } line ? " " + line : "");
                 yield break;
             }
             yield return null;
+        }
+    }
+
+    /// <summary>Run <paramref name="inner"/> (and the steps it nests) here, calling <paramref name="perTick"/> on each tick it waits.</summary>
+    private static IEnumerator TickCounted(IEnumerator inner, Action perTick)
+    {
+        var stack = new Stack<IEnumerator>();
+        stack.Push(inner);
+        try
+        {
+            while (stack.Count > 0)
+            {
+                var top = stack.Peek();
+                if (!top.MoveNext()) { stack.Pop(); continue; }
+                if (top.Current is IEnumerator nested) { stack.Push(nested); continue; }
+                perTick();
+                yield return null;
+            }
+        }
+        finally
+        {
+            while (stack.Count > 0) (stack.Pop() as IDisposable)?.Dispose();
         }
     }
 

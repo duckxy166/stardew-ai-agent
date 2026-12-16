@@ -254,12 +254,13 @@ public class AgentHttp
     /// </summary>
     private async Task DayRecordReply(HttpListenerRequest req, HttpListenerResponse res)
     {
-        var player = req.QueryString["player"] is { Length: > 0 } p ? p : "p1";
-        if (Players.ById(player) is not { Role: SeatRole.Ai })
+        var asked = req.QueryString["player"] is { Length: > 0 } p ? p : "p1";
+        if (Players.ById(asked) is not { Role: SeatRole.Ai } seat)
         {
-            await Json(res, new { ok = false, text = $"Unknown AI seat \"{player}\"; use p1, p2 or p3" });
+            await Json(res, new { ok = false, text = $"Unknown AI seat \"{asked}\"; use p1, p2 or p3" });
             return;
         }
+        var player = seat.Id; // "P2" asks for p2, which is how the log names it
         int day = int.TryParse(req.QueryString["day"], out var d) ? d : (Players.Host.State as ScreenState)?.Day ?? 0;
         if (day <= 0)
         {
