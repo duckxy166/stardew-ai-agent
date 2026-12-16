@@ -15,12 +15,13 @@ nothing else in the mod is a public contract.
 | `/ui/dialogue-box.png`, `/ui/menu-box.png` | The game's dialogue box and small menu box, cut from the menu texture the game has loaded (a recolour mod shows too), as 9-slice images (64 px and 20 px slices) for the overlay strip. `503` until the game has loaded it |
 | `/ui/Kanit-SemiBold.ttf` | The overlay strip's font (SIL Open Font License, `assets/fonts/OFL.txt`) |
 | `/api/contract` | What a client can rely on: `apiVersion`, `modVersion`, every tool (`name`, `instant`, `instantFor`), every reason code, and the timing to fit client timeouts to (`maxHeldSeconds`, `thinkTimeoutSeconds`, `actionTimeoutSeconds`). See [Versions](#versions) |
-| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
+| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, `connected` (an AI has played it), `attached` (a client is attached now: only then does the seat hold the world) `wokenInBed` (someone talked to it in bed and its AI has sent nothing since) with `wake`, what it was told (who called, and the messages), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
 | `/api/control` | [Run control](#run-control): `POST {"action": "pause" \| "resume" \| "stop_after_day" \| "stop_now" \| "clear_stop"}`; `GET` reads the flags |
 | `/api/feed?after=N` | The live log feed the overlay reads: state, thought language, meta and every log entry after id `N` |
 | `/api/days` | The day numbers that have a log |
 | `/api/day?n=N` | One day's log entries and every AI seat's diary (what the replay reads) |
 | `/api/memory` | Each AI seat's lessons, plan and notes (what `journal` wrote) |
+| `/api/day_record?player=p2&day=13` | What that farmer really did that day, from the day's log (`logFile`): `record` (one line per thing done, in order, then an `In all:` line) and `totals` (that last line alone). It names the items given to and received from other farmers, chest puts and takes (whose chest), and how many of a harvest came from another farmer's plot. `day` defaults to today. go_to_bed shows the same record when it asks for the journal |
 | `/api/relationships` | Every AI farmer's friendships (hearts, birthdays, gift tastes found out) |
 | `/api/briefing?seat=p1` | Morning briefing of one AI seat: overnight results, shipping by item, mail, weather, farm |
 | `/api/stats` | Daily stats: the days that have a `stats_NNN.json`; `?n=3` returns day 3 of every AI seat |
@@ -101,7 +102,7 @@ the other seats add `_p2`, `_p3`:
 | `diary_NNN.md` | The AI's diary for the day |
 | `lessons.md`, `plan.md`, `notes.md` | What `journal` keeps across days |
 | `self.md`, `people.md` | The AI's note on who it is, and its line on each other farmer |
-| `stats_NNN.json` | Daily stats, written at the day rollover |
+| `stats_NNN.json` | Daily stats of the seat's farmer, written at the day rollover (file `version` 2). `wallets` is `separate` or `shared`: only with separate wallets are the money numbers the farmer's own (shared: they are the farm's purse, and the host is paid the whole shipping bin), so don't compare farmers on a shared farm. Money over the day: `money {start, bedtime, end}`; `income {earned, shipped, sold, other, fromFarmers, farmEarned, shippingBin, ...}` (`earned` = shipped + sold + other, `farmEarned` the whole farm's); `spending {total, seeds, tools, shop, buildings, animals, toFarmers, other}` (`shop` includes Clint's geode fee and the movie ticket). With separate wallets income minus spending is the change in cash (`other` holds what no hook saw); with shared wallets income and spending cover only the changes this farmer made itself, not the other farmers' changes to the purse, so they don't add up to the change in cash. `cashChangeExplained` says whether they do (always `true` with separate wallets); `netWorth {total, cash, inventory, chests, crops, cropsOwned, cropsRipe, rule}` the next morning, valued as `rule` says (items at the price a shop or the bin pays, tools not counted; the chests the farmer placed or that stand in its house, fridge included, a chest nobody placed left out; one harvest of every living crop it planted; garden pots and machines left out); `netWorth` is null if reading it failed. `crops {planted, harvested, harvestedFromOthers, owned}` are the farmer's own (`harvested` counts plants picked by any tool or by hand, regrowing ones too); `died`, `growing`, `unwateredAtBedtime` are farm-wide |
 | `chests.jsonl` | One line per chest change, all seats in one file: `{day, time, seat, farmer, owner, action: put\|took, item, count, location, x, y, save}`; `save` is the save folder, so farms that share a log folder keep their own chest history. The same changes are `chest` entries in `day_NNN.jsonl` (args `{owner, location, tile, changes}`) |
 
 ## Versions
@@ -109,6 +110,18 @@ the other seats add `_p2`, `_p3`:
 `apiVersion` (in `/api/contract` and `/api/state`) goes up when an endpoint, a result field or a timing rule changes in a
 way a client has to know about. Adding a tool or a field does not raise it. A client checks it once at startup instead of
 guessing from missing fields. The MCP `initialize` reply reports the mod's version (`manifest.json`) as `serverInfo.version`.
+
+- **3**: `/api/day_record` added. `/api/state` seats have `attached`: false once the MCP client ended its session
+  (`DELETE`, or when its call in flight ends) or could not take an answer because it is gone, and such a seat no longer holds
+  the world while it "thinks"; any request attaches it again (`connected` keeps its meaning). A client killed while it
+  thinks cannot be seen: release the seat with `/api/release_freeze`. `wokenInBed` and `wake` added. `go_to_bed` refuses until a
+  journal is written after the farmer's last action of the day (not only once a day). In bed for the night only an
+  @mention reaches a farmer: `go_to_bed` is answered (`Still in bed at …`) but keeps the farmer in bed and ready; the AI's
+  next `go_to_bed` lies on, any other action gets it up first. `wait` at a festival ends when the festival moves on; `fish`
+  can be stopped while its line waits for a bite.
+- **2**: `stats_NNN.json` / `/api/stats` file version 2: `income.earned` and `crops.harvested` are the seat's own farmer's
+  (they were the farm's total, and harvests by hand in a macro were missed); the farm's total is `income.farmEarned`.
+- **1**: first version with `/api/contract`.
 
 ## Browser pages
 

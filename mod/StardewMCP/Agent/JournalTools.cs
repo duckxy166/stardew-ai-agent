@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using StardewValley;
 
 namespace StardewMCP.Agent;
 
@@ -43,7 +44,8 @@ public static class JournalTools
             Name = "journal",
             Description = "Write your journal: your memory across days. A diary, the lessons you learned today and your plan. " +
                           "At the start of every later day you get your lessons, plan and notes back, so write what future you needs to know. " +
-                          "Costs no game time. Call it any time, and at the latest before go_to_bed, which refuses until today's journal is written. " +
+                          "Costs no game time. go_to_bed refuses until a journal written after your last action of the day exists; " +
+                          "its refusal lists what you did that day, from the game's log. " +
                           "Calling it again the same day replaces that day's diary and lessons and updates the plan. " +
                           "Write optional self and people to record who you are becoming and what you think of the others on the farm.",
             Schema = AgentTools.Obj(new
@@ -115,6 +117,7 @@ public static class JournalTools
         if (self.Length > 0) log.WriteSelf(self);
         if (peopleLines.Count > 0) log.WritePeople(string.Join("\n", peopleLines));
         log.MarkJournal(day);
+        AgentTools.Rt.Bed.Journaled(day, today, WorldText.FormatTime(Game1.timeOfDay));
         log.Add("journal", text: string.Join("\n", lessons), args: new
         {
             day,

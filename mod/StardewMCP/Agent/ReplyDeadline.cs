@@ -21,7 +21,8 @@ public static class ReplyDeadline
         if (limit <= 0) return;
 
         var call = rt.CurrentCall;
-        if (call is { Instant: false, Tool.Name: "go_to_bed" } && call.Answered && !rt.WakingUp)
+        // (not a sleeper someone talked to: its next action decides, AgentRuntime.SleeperDecides)
+        if (call is { Instant: false, Tool.Name: "go_to_bed" } && call.Answered && !rt.WakingUp && !rt.AwakeInBed)
         {
             // told its day is over, the client went on anyway: those calls would otherwise run on tomorrow's farmer
             if (rt.AnswerQueued("You are asleep in bed and your day is over: the night begins when everyone is in bed. Stop here.") > 0)

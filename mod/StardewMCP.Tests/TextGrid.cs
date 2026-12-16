@@ -33,10 +33,7 @@ internal sealed class TextGrid : IWalkableGrid
 
     public IWalkableGrid? WithoutVillagers => Array.Exists(_rows, r => r.Contains('V')) ? new TextGrid(Array.ConvertAll(_rows, r => r.Replace('V', '.'))) : null;
 
-    public bool IsLockedDoor(int x, int y) =>
-        y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == 'D';
-
-    /// <summary>'~' is open water the farmer can stand in (a bridge's planks, the Town river): walkable, but never a place a lift lands.</summary>
+    /// <summary>'~' is open water the farmer can stand in (a bridge's planks, the Town river): walkable like floor.</summary>
     public bool IsWater(int x, int y) =>
         y >= 0 && y < _rows.Length && x >= 0 && x < _rows[y].Length && _rows[y][x] == '~';
 
@@ -52,8 +49,7 @@ internal sealed class TextGrid : IWalkableGrid
     }
 
     /// <summary>
-    /// Length of the shortest 4-direction route, or null when there is none; a start with no open tile to its four sides
-    /// may take its first step diagonally. Independent of the A* under test.
+    /// Length of the shortest 4-direction route, or null when there is none. Independent of the A* under test.
     /// </summary>
     public int? ShortestSteps(int fromX, int fromY, int toX, int toY)
     {
@@ -64,21 +60,7 @@ internal sealed class TextGrid : IWalkableGrid
         var dist = new Dictionary<(int, int), int> { [(fromX, fromY)] = 0 };
         var queue = new Queue<(int X, int Y)>();
         var moves = new[] { (0, -1), (1, 0), (0, 1), (-1, 0) };
-        if (BoxedIn(fromX, fromY))
-        {
-            foreach (var (dx, dy) in new[] { (1, -1), (1, 1), (-1, 1), (-1, -1) })
-            {
-                var next = (X: fromX + dx, Y: fromY + dy);
-                if (!Open(next.X, next.Y))
-                    continue;
-                if (next.X == toX && next.Y == toY)
-                    return 1;
-                dist[next] = 1;
-                queue.Enqueue(next);
-            }
-        }
-        else
-            queue.Enqueue((fromX, fromY));
+        queue.Enqueue((fromX, fromY));
         while (queue.Count > 0)
         {
             var cur = queue.Dequeue();
@@ -95,7 +77,4 @@ internal sealed class TextGrid : IWalkableGrid
         }
         return null;
     }
-
-    /// <summary>No open tile to the four sides of (x, y).</summary>
-    public bool BoxedIn(int x, int y) => !Open(x, y - 1) && !Open(x + 1, y) && !Open(x, y + 1) && !Open(x - 1, y);
 }

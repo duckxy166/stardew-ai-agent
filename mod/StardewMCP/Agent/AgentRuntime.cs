@@ -99,6 +99,24 @@ public class AgentRuntime
     /// <summary>Holds the first action of a new task until the seat has said why with think. See ThinkGate.cs.</summary>
     public ThinkGate Think { get; } = new();
 
+    /// <summary>Whether go_to_bed needs a new journal: one written after the farmer's last action of the day. See BedJournal.cs.</summary>
+    public BedJournal Bed { get; } = new();
+
+    /// <summary>
+    /// The running go_to_bed was answered because someone talked to the sleeper (<see cref="Perception"/>): the farmer still lies
+    /// ready for the night, and its AI's next action decides (<see cref="SleepRules.BackToSleep"/>). Game thread.
+    /// </summary>
+    public bool AwakeInBed { get; set; }
+
+    /// <summary>Someone talked to this sleeper and its AI has sent nothing since: /api/state "wokenInBed", the runner relaunches a seat whose session has ended.</summary>
+    public volatile bool WakeUnheard;
+
+    /// <summary>What the sleeper was told when someone talked to it (who, and the messages), for /api/state "wake" while <see cref="WakeUnheard"/>.</summary>
+    public volatile string? WakeText;
+
+    /// <summary>go_to_bed is ended to lie on in bed: its cleanup leaves the sleep ready check open. Game thread.</summary>
+    internal bool StayInBed;
+
     /// <summary>What the farmer walked past during the running action (forage, spots to dig...). See <see cref="Sightings"/>.</summary>
     public SightLog Sights { get; } = new();
 
@@ -108,6 +126,8 @@ public class AgentRuntime
     /// <summary>True while an action that lets game time pass is running (or a heart event plays by itself).</summary>
     public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
+    /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
+    public RunningTool Running { get; } = new();
     /// <summary>The call in the action lane (check <see cref="PendingCall.Instant"/>), or null. <see cref="Perception"/> reads it.</summary>
     public PendingCall? CurrentCall => _actionLane.Current;
 
@@ -154,6 +174,7 @@ public class AgentRuntime
         }
         if (call.FromAgent)
         {
+            WakeUnheard = false; // its AI is there and has seen what woke it (or will, in this call's result)
             if (!GameSession.TryAdmit(out var generation))
             {
                 call.Answer(false, NoSaveText, new ToolOutcome(false, Reasons.NotReady, false, null));
@@ -183,6 +204,9 @@ public class AgentRuntime
                 call.Answer(false, text, outcome);
         Guard = new LoopGuard(Config, Log, _monitor);
         Think.Reset();
+        Bed.Reset();
+        AwakeInBed = StayInBed = false;
+        WakeUnheard = false;
         Story = new StoryWatcher();
         Sights.Clear();
         Thefts.Clear();
@@ -225,8 +249,37 @@ public class AgentRuntime
         Stats.Tick();
         NightEvents.Tick(this);
         Sightings.Tick(this);
+        SleeperDecides();
         _actionLane.Tick(_actions);
         _observeLane.Tick(_observations);
+    }
+
+    /// <summary>
+    /// A sleeper someone talked to (<see cref="AwakeInBed"/>) sent an action, which waits behind its go_to_bed: go_to_bed lies on
+    /// in bed, still ready for the night; anything else gets the farmer up first (the ready check's own Cancel). Once the night
+    /// has begun it is too late to get up: the calls are answered so they never run on tomorrow's farmer.
+    /// </summary>
+    private void SleeperDecides()
+    {
+        if (!AwakeInBed) return;
+        if (_actionLane.Current is not { Tool.Name: "go_to_bed", Answered: true })
+        {
+            AwakeInBed = false;
+            return;
+        }
+        // calls answered while they waited (a deadline refused them) are dropped here as the lane would, or one left at the head
+        // would keep every later action from reaching this decision
+        while (_actions.TryPeek(out var head) && head.Answered) _actions.TryDequeue(out _);
+        if (!_actions.TryPeek(out var next)) return;
+        if (!Perception.SleepCheckCancelable())
+        {
+            if (AnswerQueued("The night began while you lay in bed: you are asleep until the morning.") > 0)
+                Log.Add("system", text: "Refused a call sent from bed: the night has begun");
+            return;
+        }
+        StayInBed = SleepRules.BackToSleep(next.Tool.Name);
+        AwakeInBed = false;
+        _actionLane.Interrupt(StayInBed ? "Lay on in bed." : "Got up.");
     }
 
     private void AutoHandleOverlays()
@@ -368,7 +421,11 @@ public class AgentRuntime
                     return;
                 }
 
-                _stack.Push(call.Tool.Run(call.Args, _ctx));
+                // stopped before it finishes, an action still says what it put in or took from the inventory (a tool can say more)
+                if (!call.Instant && Context.IsWorldReady)
+                    _ctx.Progress = AgentTools.InventoryProgress();
+                using (_rt.Running.Enter(call.Tool.Name))
+                    _stack.Push(call.Tool.Run(call.Args, _ctx));
             }
             catch (Exception ex)
             {
@@ -412,6 +469,7 @@ public class AgentRuntime
                 return;
             }
 
+            using var running = _rt.Running.Enter(Current!.Tool.Name); // whose code moves the money, whichever lane (MoneyWatch)
             try
             {
                 // Run until the coroutine yields a "wait one tick" (null) or finishes.
@@ -443,13 +501,16 @@ public class AgentRuntime
         public bool Interrupt(string result)
         {
             if (Current == null || Current.Instant) return false;
+            string progress = "";
+            try { progress = _ctx?.Progress?.Invoke() ?? ""; }
+            catch (Exception ex) { _rt._monitor.Log($"Tool {Current.Tool.Name} could not say how far it got: {ex.Message}", LogLevel.Warn); }
             while (_stack.Count > 0)
             {
                 try { (_stack.Pop() as IDisposable)?.Dispose(); }
                 catch (Exception ex) { _rt._monitor.Log($"Tool {Current.Tool.Name} failed while being interrupted: {ex.Message}", LogLevel.Warn); }
             }
             _ctx!.Ok = true;
-            _ctx.Result = result;
+            _ctx.Result = progress.Length > 0 ? result + "\n" + progress : result;
             Finish();
             return true;
         }
@@ -474,9 +535,20 @@ public class AgentRuntime
         {
             var call = Current!;
             var ctx = _ctx!;
-            _stack.Clear();
+            // a call ended before its coroutines did (timeout, damage, pass-out, a refusal): their cleanup still runs (fish
+            // takes in its line, go_to_bed gets out of the ready check)
+            while (_stack.Count > 0)
+            {
+                try { (_stack.Pop() as IDisposable)?.Dispose(); }
+                catch (Exception ex) { _rt._monitor.Log($"Tool {call.Tool.Name} failed while being ended: {ex.Message}", LogLevel.Warn); }
+            }
             Current = null;
             _ctx = null;
+
+            // the farmer did something: a journal written before it no longer covers the day (go_to_bed asks for a new one)
+            if (Context.IsWorldReady &&
+                BedJournal.Counts(call.Tool.Name, call.FromAgent, call.Instant, ctx.Ok, _ticksInCall, Game1.player.isInBed.Value))
+                _rt.Bed.Acted(call.Tool.Name, AgentLog.FarmDay, WorldText.FormatTime(Game1.timeOfDay));
 
             var text = ctx.Result;
             // Loop guard: "you tried this 3 times", "you haven't done anything for a while".

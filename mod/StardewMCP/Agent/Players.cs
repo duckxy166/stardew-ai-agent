@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using StardewModdingAPI;
@@ -32,8 +33,11 @@ public class PlayerSlot
     public long LastTick;
     private readonly Stopwatch _sinceTick = new();
 
-    /// <summary>True once an MCP client has talked to this seat; only connected AIs can hold the world frozen.</summary>
+    /// <summary>True once an MCP client (or the built-in brain) has played this seat: stats, bedtime warnings, heart events.</summary>
     public volatile bool Connected;
+
+    /// <summary>Whether a client is attached right now (<see cref="SeatContact"/>); only an attached seat holds the world frozen.</summary>
+    public SeatContact Contact { get; } = new();
 
     /// <summary>Set by <see cref="WorldClock"/> when this AI thought longer than the configured timeout.</summary>
     public volatile bool TimedOut;
@@ -72,12 +76,30 @@ public class PlayerSlot
     /// <summary>Release (or take back the release of) this seat's freeze for the current farm day. Needs a loaded world.</summary>
     public void SetReleased(bool on) => _releasedDay = on ? AgentLog.FarmDay : 0;
 
-    /// <summary>Called when a request for this seat's AI arrives.</summary>
+    /// <summary>
+    /// Called when a request for this seat's AI arrives (each message of an MCP batch). It does not attach an HTTP client: that
+    /// happens once per request in <see cref="SeatContact.Begin"/>, so an old batch still being dispatched cannot attach a
+    /// client again after a newer request showed it has gone.
+    /// </summary>
     public void MarkContact()
     {
         Connected = true;
         TimedOut = false;
         _releasedDay = 0;
+    }
+
+    /// <summary>The built-in brain acts for this seat: contact, and attached (it has no HTTP request to attach it).</summary>
+    public void MarkBrainContact()
+    {
+        MarkContact();
+        Contact.Mark();
+    }
+
+    /// <summary>No AI plays this seat any more (the built-in brain stopped or crashed, a debug op): not connected, not attached.</summary>
+    public void Disconnect()
+    {
+        Connected = false;
+        Contact.Detach();
     }
 }
 
@@ -206,6 +228,13 @@ public static class Players
         ScreenCount = config.SplitScreen ? last + 1 : 1;
         for (int i = 0; i < Seats; i++)
             Slots[i].Role = roles[i];
+    }
+
+    /// <summary>Ids of the online farmers that sit on a camera seat (matched by name, as <see cref="Ownership.SeatOf"/> does). Game thread.</summary>
+    public static List<long> CameraFarmerIds()
+    {
+        var names = Slots.Where(s => s.Role == SeatRole.Camera).Select(s => (s.State as ScreenState)?.Name).Where(n => n != null).ToHashSet();
+        return Game1.getOnlineFarmers().Where(f => names.Contains(f.Name)).Select(f => f.UniqueMultiplayerID).ToList();
     }
 
     /// <summary>The seat of the screen being updated. Only valid on the game thread.</summary>

@@ -74,7 +74,8 @@ public static class WorldClock
         var watch = _thinking[slot.Screen];
         // Only a seat an AI has talked to (an MCP call, or its built-in brain) holds the world: a fresh install with
         // nothing connected must not stop the clock on every save.
-        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && slot.Connected &&
+        // A seat whose client is gone (session ended, answer undeliverable: SeatContact) no longer holds it either.
+        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && slot.Connected && slot.Contact.Attached &&
                          (split ? slot.Active : slot.Screen == 0);
         if (!candidate || slot.TimedOut || slot.Released)
         {

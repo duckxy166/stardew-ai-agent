@@ -126,7 +126,7 @@ public static partial class AgentTools
     /// The first steps of the shortest walkable route to a tile next to the monster (empty when already next to it),
     /// or null when no tile next to it can be reached.
     /// </summary>
-    private static Stack<Point>? ApproachSteps(GameLocation loc, Monster mon, int maxSteps)
+    private static List<Vector2>? ApproachSteps(GameLocation loc, Monster mon, int maxSteps)
     {
         var me = P.TilePoint;
         var goal = mon.TilePoint;
@@ -139,19 +139,11 @@ public static partial class AgentTools
         List<Vector2>? best = null;
         foreach (var q in neighbours)
         {
-            if (q == me) return new Stack<Point>();
+            if (q == me) return new List<Vector2>();
             var path = new Pathfinder().FindPath(loc, me.ToVector2(), q.ToVector2());
-            // A route that starts with a lift is not a way to the monster: this walk can't put the farmer on its first tile, it
-            // would push into the wall until the fight's time is up.
-            if (path != null && !Pathfinder.StartsWithLift(me, path) && (best == null || path.Count < best.Count)) best = path;
+            if (path != null && (best == null || path.Count < best.Count)) best = path;
         }
-        if (best == null) return null;
-
-        // The controller pops from the top of the stack, so push the route backwards.
-        var steps = new Stack<Point>();
-        for (int i = Math.Min(best.Count, maxSteps) - 1; i >= 0; i--)
-            steps.Push(new Point((int)best[i].X, (int)best[i].Y));
-        return steps;
+        return best?.Take(maxSteps).ToList();
     }
 
     // The two checks below are ported from Pichaya31847/stardew-ai-agent (MIT, commit 464e777; their days 58-101: whole
@@ -195,6 +187,7 @@ public static partial class AgentTools
         bool allClear = false;
         var eaten = new List<string>();
         bool noFood = false;
+        string? boxedIn = null;
 
         int t = 0;
         for (; t < budget; t++)
@@ -279,15 +272,23 @@ public static partial class AgentTools
             }
             else if (!P.UsingTool && t >= nextPlan)
             {
-                // The monster moves, so re-plan a short route every few ticks instead of walking a long one.
+                // The monster moves, so re-plan a short route every few ticks instead of walking a long one. Planned with the
+                // last walk taken off the farmer (put back when there is no new one), as in talk_to: a plan never sees the
+                // farmer mid-walk.
+                var walking = P.controller;
+                P.controller = null;
                 var steps = ApproachSteps(loc, mon, FightPathSteps);
                 if (steps == null)
-                    ignoreUntil[mon] = t + FightIgnoreTicks;
-                else if (steps.Count > 0)
                 {
-                    P.controller = new WalkController(steps, P, loc);
-                    P.setRunning(true, true);
+                    ignoreUntil[mon] = t + FightIgnoreTicks;
+                    P.controller = walking;
+                    // Standing where the game lets it take no step: say so instead of only leaving the monster alone.
+                    boxedIn ??= StuckNote(loc, me);
                 }
+                else if (steps.Count > 0)
+                    StartWalk(loc, steps); // opens the doors on the way, as every walk does
+                else
+                    P.controller = walking;
                 nextPlan = t + FightReplanTicks;
             }
             yield return null;
@@ -315,6 +316,7 @@ public static partial class AgentTools
         if (noEffect.Count > 0) sb.Append($"\nNo effect after {FightNoEffectSwings} swings, left alone: {string.Join(", ", noEffect.Select(m => m.Name).Distinct())}.");
         if (eaten.Count > 0) sb.Append($"\nAte: {string.Join(", ", eaten)}.");
         if (noFood) sb.Append("\neat_below: you carry no (more) food that restores health.");
+        if (boxedIn != null) sb.Append("\nCan't walk to any monster:").Append(boxedIn);
         sb.Append($"\nHealth {healthStart} → {P.health}/{P.maxHealth}.");
         var diff = Diff(before);
         if (diff.Length > 0) sb.Append('\n').Append(diff);

@@ -64,4 +64,48 @@ public class WalkMathTests
         Assert.All(around, p => Assert.Equal(1, WalkMath.Steps(p, new Point(5, 5))));
         Assert.All(around.Take(4), p => Assert.True(p.X == 5 || p.Y == 5));
     }
+
+    // ------------------------------------------------------------------ walls while our walk drives a farmer
+
+    [Theory]
+    [InlineData(false, true, true, true)]    // the game says no walls (it has a controller), our walk drives a farmer: walls
+    [InlineData(false, true, false, false)]  // a farmer walked by someone else's controller (an event): the game's answer
+    [InlineData(false, false, true, false)]  // not a farmer: the game's answer
+    [InlineData(true, true, false, true)]    // no controller: the game already says walls
+    [InlineData(true, false, false, true)]
+    public void Our_walk_keeps_walls_for_the_farmer_it_drives(bool gameSays, bool isFarmer, bool ours, bool collides) =>
+        Assert.Equal(collides, WalkMath.CollidesWithWalls(gameSays, isFarmer, ours));
+
+    // ------------------------------------------------------------------ taking a warp the game's way
+
+    private static System.Func<int, int, bool> Open(params (int X, int Y)[] open) =>
+        (x, y) => open.Contains((x, y));
+
+    [Fact]
+    public void A_warp_tile_that_can_be_stood_on_is_walked_onto()
+    {
+        Assert.Equal(new[] { new Point(54, 109) }, WalkMath.WarpStands(new Point(54, 109), Open((54, 109), (54, 108))));
+    }
+
+    [Fact]
+    public void An_edge_warp_is_taken_from_the_open_tile_beside_it()
+    {
+        // Beach (38,-1) to Town: (38,0) is open below it.
+        Assert.Equal(new[] { new Point(38, 0) }, WalkMath.WarpStands(new Point(38, -1), Open((38, 0), (37, 0), (39, 1))));
+    }
+
+    [Fact]
+    public void A_warp_with_only_diagonal_or_far_ground_has_no_stand()
+    {
+        // Beach (67,-1) to Town: nothing open beside it. A tile diagonal or 3 away was where the old shortcut warped from.
+        Assert.Empty(WalkMath.WarpStands(new Point(67, -1), Open((66, 0), (68, 0), (67, 2))));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, true)]   // warped to the next map
+    [InlineData(false, true, false, true)]   // the warp has started (fade)
+    [InlineData(false, false, true, true)]   // a festival's "festivalStart" ready check (Egg Festival, Exp7), or its hours message
+    [InlineData(false, false, false, false)] // nothing: the game refused the step
+    public void A_step_into_a_warp_counts_whatever_the_game_answered(bool leftMap, bool warping, bool menu, bool answered) =>
+        Assert.Equal(answered, WalkMath.StepAnswered(leftMap, warping, menu));
 }

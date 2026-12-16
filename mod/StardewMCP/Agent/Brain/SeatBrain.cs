@@ -65,7 +65,7 @@ public sealed class SeatBrain
     public void Stop()
     {
         _cts?.Cancel();
-        _slot.Connected = false;
+        _slot.Disconnect();
         Status = "stopped";
     }
 
@@ -87,7 +87,7 @@ public sealed class SeatBrain
                     await Task.Delay(500, ct);
 
                 int day = Day;
-                _slot.MarkContact();
+                _slot.MarkBrainContact();
                 Log.Add("system", text: $"{Id}: {_llm.Name} {_llm.Model} starts day {day}");
                 bool alive = await PlayDay(day, ct);
                 if (!alive)
@@ -109,7 +109,7 @@ public sealed class SeatBrain
             Status = "crashed: " + Prompts.Clip(ex.Message, 120);
             _mon.Log($"[{Id}] built-in AI crashed: {ex}", LogLevel.Error);
             Log.Add("system", text: $"{Id}: built-in AI crashed: {ex.Message}");
-            _slot.Connected = false;
+            _slot.Disconnect();
         }
     }
 
@@ -286,7 +286,7 @@ public sealed class SeatBrain
                     Status = "AI error: " + Prompts.Clip(ex.Message, 160);
                     _mon.Log($"[{Id}] built-in AI stopped: {ex.Message}", LogLevel.Error);
                     Log.Add("system", text: $"{Id}: AI stopped: {ex.Message}");
-                    _slot.Connected = false;
+                    _slot.Disconnect();
                     return null;
                 }
                 int wait = Math.Min(120, 5 << Math.Min(attempt - 1, 4));
@@ -316,7 +316,7 @@ public sealed class SeatBrain
         if (!_slot.Active)
             return (false, "You are not in the game yet. Wait a moment and try again.");
 
-        _slot.MarkContact();
+        _slot.MarkBrainContact();
         Status = tool.Name;
         var pending = _slot.Runtime.EnqueueCall(tool, args, CallSource.Brain);
         var (ok, text) = await pending.Done.Task.WaitAsync(ct);

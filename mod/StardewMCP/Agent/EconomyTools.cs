@@ -47,6 +47,7 @@ public static class EconomyTools
         me.team.AddIndividualMoney(other, amount);
         me.stats.onMoneyGifted((uint)amount);
         int otherAfter = me.team.GetIndividualMoney(other);
+        MoneyWatch.Received(to, amount); // the receiver's wallet changes from here, not through its own screen
 
         var from = SocialTools.Label(Players.ById(SocialTools.Me)!);
         SocialTools.Deliver(to, $"[{WorldText.FormatTime(Game1.timeOfDay)}] {from} paid you {amount}g{(reason.Length > 0 ? $" ({reason})" : "")}. You now have {otherAfter}g.");

@@ -84,7 +84,8 @@ makes every choice.
 - You can play P1 yourself next to them
 - One shared chat that every player reads, wherever they are; emotes; handing over items (`say`, `emote`, `give`)
 - Each farmer sees what the others are *actually* doing next to what they last said, so lies can be caught
-- Interrupts: an @mention, a gift, someone arriving or entering your house, a theft, rain or crows stop a long action
+- Interrupts: an @mention, a gift, someone arriving or entering your house, a theft, rain or crows stop a long action (a fish only while its line waits for a bite, a wait at a festival in its free time); in bed for the night only an @mention reaches a farmer: it hears it still lying in bed and decides itself whether to sleep on or get up
+- The diary is written last: going to bed needs a journal written after the day's last action, and the game hands over what the farmer really did that day (items given and received, chest puts and takes, whose plot a harvest came from)
 - Ownership: who planted a crop, who placed a chest, and a `theft` record when someone takes what isn't theirs; every chest change is written down, and the owner hears what others put in or took out (in the chest's result and the morning briefing)
 - Marriage between players (`propose`, `answer_proposal`), a bedtime warning when the others wait for you; a message box left open while someone waits in bed is closed after a while
 - Co-op festivals: entering, starting and leaving wait a minute for the other farmers, tell them, then give up instead of getting stuck
@@ -102,8 +103,8 @@ makes every choice.
 - JSONL logs, diaries, daily stats and failure summaries for every day
 - Frozen frames that look live, speech bubbles timed to the running world, Thai and English UI
 - Every farmer walks with a smooth running stride on its own screen too, not in stop-and-go taps
-- A walk blocked by a villager finds a way around them, or waits for one standing in the only doorway; a locked door ends it with the door's message; a farmer a villager
-  pushed into a wall steps back out
+- A walk blocked by a villager finds a way around them, or waits for one standing in the only doorway; a locked door ends it with the door's message; walls
+  always block a walk as they do the keyboard, and a farmer is never moved without walking
 
 ## ⏱️ Time and control
 
