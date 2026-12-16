@@ -46,6 +46,32 @@ public static class WalkMath
         yield return new Point(p.X - 1, p.Y + 1);
     }
 
+    /// <summary>
+    /// What <c>WalkController.BuildingLayer_Postfix</c> makes of the game's <c>shouldCollideWithBuildingLayer</c>: a farmer our
+    /// walk drives keeps colliding with walls (the game's own answer is false for anyone with a controller); everyone else
+    /// keeps the game's answer.
+    /// </summary>
+    public static bool CollidesWithWalls(bool gameSays, bool isFarmer, bool walkedByWalkController) =>
+        gameSays || (isFarmer && walkedByWalkController);
+
+    /// <summary>
+    /// Where a farmer can stand to take a warp the game's way: on the warp tile itself when it can be stood on (walking onto it
+    /// warps), otherwise on an open tile beside it (four sides), from which one step toward it makes the game warp the farmer
+    /// (Farmer.MovePositionImpl checks warps before walls, so a warp on a wall or off the map edge works from there). Empty when
+    /// neither exists: a keyboard player could not take that warp either (Beach (67,-1) to Town, behind the rocks).
+    /// </summary>
+    public static List<Point> WarpStands(Point warp, Func<int, int, bool> canStand)
+    {
+        if (canStand(warp.X, warp.Y)) return new List<Point> { warp };
+        var stands = new List<Point>();
+        foreach (var p in Around(warp))
+        {
+            if (Math.Abs(p.X - warp.X) + Math.Abs(p.Y - warp.Y) != 1) continue; // diagonals: no single step reaches the warp
+            if (canStand(p.X, p.Y)) stands.Add(p);
+        }
+        return stands;
+    }
+
     /// <summary>Tiles between two tiles when moving in eight directions (the larger of the two axis distances).</summary>
     public static int Steps(Point a, Point b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 }

@@ -859,6 +859,12 @@ public static partial class AgentTools
             prefix: new HarmonyMethod(typeof(WalkController), nameof(WalkController.ControlInput_Prefix)));
         harmony.Patch(AccessTools.Method(typeof(Character), nameof(Character.shouldCollideWithBuildingLayer)),
             postfix: new HarmonyMethod(typeof(WalkController), nameof(WalkController.BuildingLayer_Postfix)));
+        harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.isCollidingPosition), new[]
+            {
+                typeof(Rectangle), typeof(xTile.Dimensions.Rectangle), typeof(bool), typeof(int), typeof(bool), typeof(Character),
+                typeof(bool), typeof(bool), typeof(bool), typeof(bool),
+            }),
+            prefix: new HarmonyMethod(typeof(Pathfinder), nameof(Pathfinder.Collision_Prefix)));
     }
 
     /// <summary>Player chests, the shipping bin, fish ponds, bushes and furniture only answer a fresh action-button press.</summary>
@@ -1157,22 +1163,38 @@ public static partial class AgentTools
                 }
                 else
                 {
-                    // Edge exits sit just off the walkable map: get as close as possible, then step through.
-                    var near = Pathfinder.IsWalkable(loc, exit.Tile.X, exit.Tile.Y) ? exit.Tile : NearestWalkable(loc, exit.Tile, 3);
-                    if (near == null) { noStand ??= $"Can't find a walkable tile near the exit to {next} at ({exit.Tile.X},{exit.Tile.Y})."; continue; }
-                    yield return WalkTo(near.Value, sub);
+                    // A warp tile (mostly just off the map edge) is taken the game's way: walk onto it, or to an open tile beside it
+                    // and take one step toward it, and the game's own movement warps the farmer (Farmer.MovePositionImpl). The
+                    // farmer used to be put through with Game1.warpFarmer from wherever the walk ended, up to 3 tiles off and
+                    // through walls (the nearest walkable tile in a 7x7 square, or within 1 tile of a walk that failed).
+                    var stands = WarpStands(loc, exit.Tile);
+                    if (stands.Count == 0)
+                    {
+                        noStand ??= $"No tile to step onto the exit to {next} at ({exit.Tile.X},{exit.Tile.Y}) from: the game lets nobody walk there.";
+                        continue;
+                    }
+                    var from = P.TilePoint; // an earlier way out may have walked the farmer elsewhere
+                    var toStand = new Pathfinder().FindPathToAny(loc, from.ToVector2(), stands);
+                    var stand = toStand == null ? stands[0] : toStand.Count == 0 ? from : new Point((int)toStand[^1].X, (int)toStand[^1].Y);
+                    yield return WalkTo(stand, sub);
                     if (Loc == loc && !Game1.isWarping)
                     {
-                        // The last step onto an edge exit is often blocked by the map edge itself, so being right next to it is enough.
-                        var here = P.TilePoint;
-                        bool atExit = Math.Abs(here.X - exit.Tile.X) + Math.Abs(here.Y - exit.Tile.Y) <= 1;
-                        if (!sub.Ok && !atExit)
+                        if (!sub.Ok)
                         {
                             if (walkFail == null) { walkFail = $"Can't reach the exit to {next}: {sub.Result}"; walkReason = sub.Reason; }
                             continue;
                         }
-                        var w = exit.Warp!;
-                        Game1.warpFarmer(w.TargetName, w.TargetX, w.TargetY, false);
+                        yield return StepIntoWarp(loc, exit.Tile);
+                        if (Loc == loc && !Game1.isWarping)
+                        {
+                            if (walkFail == null)
+                            {
+                                walkFail = $"Can't reach the exit to {next}: walked to ({P.TilePoint.X},{P.TilePoint.Y}) beside it at " +
+                                           $"({exit.Tile.X},{exit.Tile.Y}), but the game did not let you step onto it.";
+                                walkReason = Reasons.NoPath;
+                            }
+                            continue;
+                        }
                     }
                 }
                 went = true;
@@ -1235,24 +1257,37 @@ public static partial class AgentTools
                 : Dirs.Select(d => new Point(e.Tile.X + d.X, e.Tile.Y + d.Y)).Where(n => Pathfinder.IsWalkable(loc, n.X, n.Y)).Cast<Point?>().FirstOrDefault();
         }
         else
-            goal = Pathfinder.IsWalkable(loc, e.Tile.X, e.Tile.Y) ? e.Tile : NearestWalkable(loc, e.Tile, 3);
+            return new Pathfinder().FindPathToAny(loc, from.ToVector2(), WarpStands(loc, e.Tile)) != null;
         if (goal == null) return false;
         return goal.Value == from || new Pathfinder().FindPath(loc, from.ToVector2(), goal.Value.ToVector2()) != null;
     }
 
-    private static Point? NearestWalkable(GameLocation loc, Point p, int radius)
+    /// <summary>Where the farmer can stand to take this warp the game's way (<see cref="WalkMath.WarpStands"/>).</summary>
+    private static List<Point> WarpStands(GameLocation loc, Point warp) =>
+        WalkMath.WarpStands(warp, (x, y) => Pathfinder.IsWalkable(loc, x, y) && !FarmerOn(loc, new Point(x, y)));
+
+    /// <summary>Ticks of running world one step toward a warp may take before the game is taken to have refused it.</summary>
+    private const int WarpStepTicks = 120;
+
+    /// <summary>
+    /// From a tile beside a warp (or on it), walk toward the warp tile with a <see cref="WalkController"/>: the game's own
+    /// movement takes the farmer through when its next step touches the warp, as a held key would. Ends when the warp starts,
+    /// or after <see cref="WarpStepTicks"/> running ticks without one (the farmer is left where it stands).
+    /// </summary>
+    private static IEnumerator StepIntoWarp(GameLocation loc, Point warp)
     {
-        Point? best = null;
-        int bestD = int.MaxValue;
-        for (int dx = -radius; dx <= radius; dx++)
-        for (int dy = -radius; dy <= radius; dy++)
+        var step = new Stack<Point>();
+        step.Push(warp);
+        P.controller = new WalkController(step, P, loc);
+        P.setRunning(true, true);
+        for (int t = 0; t < WarpStepTicks;)
         {
-            var q = new Point(p.X + dx, p.Y + dy);
-            if (!Pathfinder.IsWalkable(loc, q.X, q.Y)) continue;
-            int d = Math.Abs(dx) + Math.Abs(dy);
-            if (d < bestD) { bestD = d; best = q; }
+            if (Game1.isWarping || Loc != loc) { P.controller = null; yield break; }
+            if (P.controller == null) break;
+            if (!WorldClock.Frozen) t++;
+            yield return null;
         }
-        return best;
+        StopWalk();
     }
 
     // ------------------------------------------------------------------ shop / ship / eat

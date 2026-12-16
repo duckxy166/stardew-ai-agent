@@ -63,9 +63,6 @@ public sealed class WalkController : PathFindController
     /// Harmony postfix on <c>Character.shouldCollideWithBuildingLayer</c>: a farmer this controller walks collides with walls
     /// like a farmer walked with the keyboard. If the game does not let a farmer walk somewhere, neither does a walk.
     /// </summary>
-    internal static void BuildingLayer_Postfix(Character __instance, ref bool __result)
-    {
-        if (__instance is Farmer { controller: WalkController })
-            __result = true;
-    }
+    internal static void BuildingLayer_Postfix(Character __instance, ref bool __result) =>
+        __result = WalkMath.CollidesWithWalls(__result, __instance is Farmer, __instance.controller is WalkController);
 }

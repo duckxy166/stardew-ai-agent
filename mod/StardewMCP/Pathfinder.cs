@@ -60,18 +60,55 @@ public partial class Pathfinder
         if (Pathfinder.DoorLocks(location.doesTileHaveProperty(x, y, "TouchAction", "Back"), n => MayEnterRoom(Game1.player, n)))
             return false;
 
+        // A suspension bridge (Ginger Island): the game lets a farmer on it pass anywhere inside its bounds, over the
+        // Buildings tiles of its ends and the chasm (GameLocation.isCollidingPosition, farmer.onBridge).
+        if (OnSuspensionBridge(location, x, y))
+            return true;
+
         // Same footprint the game uses for a farmer standing on the tile. Asked with the farmer itself (objects, villagers,
         // events), so the game's map-layer rule is asked again without the two things that depend on the farmer: a controller
         // walking it makes the game skip the Buildings layer, and the tile its own corners stand in is skipped. Planning
         // while a walk was still on (talk_to following a villager) routed ฟ้า through the wall beside Willy's shop into
         // Beach (29,32), where the walk ended and left her inside the wall (tester, Exp6 walk-area, 2026-12-16).
-        // No collision effects: a plan must not shake bushes or push animals and villagers it only asks about.
+        if (WallOn(location, x, y))
+            return CanPassDoor(location, x, y, Game1.player);
+        // No collision effects: a plan must not shake grass, slow the farmer or push pets, animals and villagers it only asks
+        // about. FarmHouse and cabins, Forest and the island maps drop skipCollisionEffects on the way to the base check, so
+        // Collision_Prefix sets it again there while Planning is on.
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
-        if (!WallOn(location, x, y)
-            && !location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers, skipCollisionEffects: true))
-            return true;
+        bool colliding;
+        Planning = true;
+        try { colliding = location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers, skipCollisionEffects: true); }
+        finally { Planning = false; }
+        return !colliding || CanPassDoor(location, x, y, Game1.player);
+    }
 
-        return CanPassDoor(location, x, y, Game1.player);
+    /// <summary>True while <see cref="IsWalkable(GameLocation, int, int, bool)"/> asks the game's collision check (game thread only).</summary>
+    private static bool Planning;
+
+    /// <summary>
+    /// Harmony prefix on the base <c>GameLocation.isCollidingPosition</c> (the ten-argument one every override ends in): while a
+    /// plan asks, no collision effects, whatever an override passed on.
+    /// </summary>
+    internal static void Collision_Prefix(ref bool skipCollisionEffects)
+    {
+        if (Planning) skipCollisionEffects = true;
+    }
+
+    /// <summary>The tile lies inside one of the location's suspension bridges (IslandNorth, IslandSecret).</summary>
+    private static bool OnSuspensionBridge(GameLocation location, int x, int y)
+    {
+        var bridges = location switch
+        {
+            StardewValley.Locations.IslandNorth n => n.suspensionBridges,
+            StardewValley.Locations.IslandSecret s => s.suspensionBridges,
+            _ => null,
+        };
+        if (bridges == null) return false;
+        foreach (var b in bridges)
+            if (b.bridgeBounds.Contains(x * Game1.tileSize + Game1.tileSize / 2, y * Game1.tileSize + Game1.tileSize / 2))
+                return true;
+        return false;
     }
 
     /// <summary>No tile to the four sides of <paramref name="tile"/> can be stood on (see <see cref="BoxedIn(IWalkableGrid, Point)"/>).</summary>
@@ -83,11 +120,8 @@ public partial class Pathfinder
         var back = location.map.GetLayer("Back")?.Tiles[x, y];
         var bld = location.map.GetLayer("Buildings")?.Tiles[x, y];
         return MapTileBlocks(
-            back != null && (back.TileIndexProperties.ContainsKey("Passable") || back.Properties.ContainsKey("Passable")),
-            back != null && back.Properties.ContainsKey("TemporaryBarrier"),
-            bld != null,
-            bld != null && bld.TileIndexProperties.ContainsKey("Shadow"),
-            bld != null && (bld.TileIndexProperties.ContainsKey("Passable") || bld.Properties.ContainsKey("Passable")));
+            back == null ? null : back.TileIndexProperties.ContainsKey, back == null ? null : back.Properties.ContainsKey,
+            bld == null ? null : bld.TileIndexProperties.ContainsKey, bld == null ? null : bld.Properties.ContainsKey);
     }
 
     public static bool CanPassDoor(GameLocation location, int x, int y, Farmer? who)

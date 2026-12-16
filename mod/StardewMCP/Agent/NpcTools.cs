@@ -782,6 +782,11 @@ public static partial class AgentTools
                     // already off, so StopWalk would not halt the farmer.)
                     P.Halt();
                     plannedFor = null;
+                    if (StuckNote(loc, me) is { } stuck)
+                    {
+                        c.Fail(Reasons.NoPath, $"Can't walk to {npc.displayName} at ({at.X},{at.Y}):" + stuck);
+                        yield break;
+                    }
                     if ((unreachable += ReplanTicks) >= UnreachableTicks)
                     {
                         c.Fail(Reasons.NoPath, $"No free tile next to {npc.displayName} at ({at.X},{at.Y}) can be reached from here: " +

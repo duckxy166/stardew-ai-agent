@@ -61,6 +61,20 @@ public partial class Pathfinder
     public static bool MapTileBlocks(bool backPassable, bool backTemporaryBarrier, bool hasBuildingsTile, bool buildingsShadow, bool buildingsPassable) =>
         backPassable || backTemporaryBarrier || (hasBuildingsTile && !buildingsShadow && !buildingsPassable);
 
+    /// <summary>
+    /// <see cref="MapTileBlocks(bool, bool, bool, bool, bool)"/> read from a tile's two property maps per layer the way
+    /// GameLocation.isCollidingPosition reads them: "Passable" from either map, "TemporaryBarrier" from the tile's own map only,
+    /// "Shadow" from the tile index's map only. A null layer lookup means the layer has no tile there.
+    /// </summary>
+    public static bool MapTileBlocks(Func<string, bool>? backIndexHas, Func<string, bool>? backHas, Func<string, bool>? buildingsIndexHas,
+        Func<string, bool>? buildingsHas) =>
+        MapTileBlocks(
+            backHas != null && (backIndexHas!("Passable") || backHas("Passable")),
+            backHas != null && backHas("TemporaryBarrier"),
+            buildingsHas != null,
+            buildingsHas != null && buildingsIndexHas!("Shadow"),
+            buildingsHas != null && (buildingsIndexHas!("Passable") || buildingsHas("Passable")));
+
     /// <summary>Tiles expanded before giving up; big maps (Farm, Forest) need tens of thousands.</summary>
     private const int ExpandLimit = 60000;
 

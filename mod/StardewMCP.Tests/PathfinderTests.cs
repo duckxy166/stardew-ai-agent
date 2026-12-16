@@ -367,6 +367,27 @@ public class PathfinderTests
     public void Wall_rule_follows_the_game(bool backPassable, bool backBarrier, bool buildings, bool shadow, bool passable, bool blocks) =>
         Assert.Equal(blocks, Pathfinder.MapTileBlocks(backPassable, backBarrier, buildings, shadow, passable));
 
+    private static Func<string, bool>? Props(params string[] keys) => keys.Length == 1 && keys[0] == "none" ? null : keys.Contains;
+
+    [Theory]
+    // back index | back own | buildings index | buildings own | blocks   ("none" = no tile on that layer)
+    [InlineData("", "", "none", "none", false)]                         // plain floor
+    [InlineData("none", "none", "none", "none", false)]                 // no Back tile either: the game does not block it
+    [InlineData("Passable", "", "none", "none", true)]                  // Back Passable from the tile index (water edges)
+    [InlineData("", "Passable", "none", "none", true)]                  // ... or from the tile itself
+    [InlineData("", "TemporaryBarrier", "none", "none", true)]          // a door opening
+    [InlineData("TemporaryBarrier", "", "none", "none", false)]         // the game reads TemporaryBarrier from the tile only
+    [InlineData("", "", "", "", true)]                                  // a Buildings tile: wall (Beach (29,32), Buildings 478)
+    [InlineData("", "", "Shadow", "", false)]                           // a shadow drawn on the Buildings layer
+    [InlineData("", "", "", "Shadow", true)]                            // Shadow counts from the tile index only
+    [InlineData("", "", "Passable", "", false)]                         // Island hut door (Buildings 913, index Passable)
+    [InlineData("", "", "", "Passable", false)]
+    [InlineData("", "", "", "Action", true)]                            // a door or counter is a wall (doors: CanPassDoor)
+    public void Wall_rule_reads_the_tile_properties_the_game_reads(string backIndex, string back, string bldIndex, string bld, bool blocks) =>
+        Assert.Equal(blocks, Pathfinder.MapTileBlocks(Props(Split(backIndex)), Props(Split(back)), Props(Split(bldIndex)), Props(Split(bld))));
+
+    private static string[] Split(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
     // ------------------------------------------------------------------ AvoidingGrid (re-plan around villagers)
 
     [Fact]
