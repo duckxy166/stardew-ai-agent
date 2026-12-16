@@ -12,38 +12,17 @@ public class PathfinderTests
 
     private static List<(int X, int Y)> Steps(IEnumerable<Vector2> route) => route.Select(t => ((int)t.X, (int)t.Y)).ToList();
 
-    /// <summary>The start's walkable area (four-way, the start itself counted) is a pocket of at most 24 tiles.</summary>
-    private static bool Shut(TextGrid map, Vector2 start)
-    {
-        var seen = new HashSet<(int, int)> { ((int)start.X, (int)start.Y) };
-        var queue = new Queue<(int X, int Y)>(seen);
-        while (queue.Count > 0)
-        {
-            var (x, y) = queue.Dequeue();
-            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
-                if (map.Open(nx, ny) && seen.Add((nx, ny)))
-                    queue.Enqueue((nx, ny));
-        }
-        return seen.Count <= 24;
-    }
-
     /// <summary>
-    /// The route must start next to <paramref name="start"/>, move one tile at a time, only touch open tiles and end on
-    /// <paramref name="goal"/>. Only the first step out of a start walled in on all four sides may be diagonal.
+    /// The route must start next to <paramref name="start"/>, move one tile at a time (never diagonally, never a jump), only
+    /// touch open tiles and end on <paramref name="goal"/>.
     /// </summary>
     private static void AssertValidRoute(TextGrid map, Vector2 start, Vector2 goal, List<Vector2> route)
     {
         Assert.NotEmpty(route);
         var previous = (X: (int)start.X, Y: (int)start.Y);
-        bool first = true;
         foreach (var tile in Steps(route))
         {
-            int dx = Math.Abs(tile.X - previous.X), dy = Math.Abs(tile.Y - previous.Y);
-            if (first && map.BoxedIn(previous.X, previous.Y))
-                Assert.True(dx == 1 && dy == 1, $"step out of a walled-in start must be diagonal, was ({tile.X},{tile.Y})");
-            else
-                Assert.Equal(1, dx + dy);
-            first = false;
+            Assert.Equal(1, Math.Abs(tile.X - previous.X) + Math.Abs(tile.Y - previous.Y));
             Assert.True(map.Open(tile.X, tile.Y), $"route steps on blocked tile ({tile.X},{tile.Y})");
             previous = tile;
         }
@@ -175,8 +154,6 @@ public class PathfinderTests
             var route = Route(map, start, goal);
             int? expected = map.ShortestSteps((int)start.X, (int)start.Y, (int)goal.X, (int)goal.Y);
 
-            if (expected == null && route != null && Shut(map, start))
-                continue; // a start shut in a small pocket is lifted out (its own test above)
             if (expected == null)
                 Assert.Null(route);
             else
@@ -189,49 +166,38 @@ public class PathfinderTests
         }
     }
 
+    // ------------------------------------------------------------------ no lifts: a farmer the game can't walk out gets no route
+
     [Fact]
-    public void A_start_walled_in_on_four_sides_steps_out_diagonally()
+    public void A_start_walled_in_on_four_sides_gets_no_route_not_a_diagonal_step()
     {
-        // Town on day 4 of the soundtest run: the farmer at (64,85), wedged into Lewis's house wall after Lewis walked
-        // through it, with only (65,86) open around it. Every walk failed for 15 game hours.
+        // Town on day 4 of the soundtest run: the farmer at (64,85), inside Lewis's house wall, with only (65,86) open around
+        // it. It walked in there itself while a walk's controller made the game ignore walls; the game lets nobody walk out,
+        // so neither does a route (the diagonal step out put the farmer on a tile it could not walk to).
         var map = new TextGrid(
             "#####...",
             "##S##...",
             "###.....",
             "........");
         var start = map.Find('S');
-        var route = Route(map, start, new Vector2(0, 3));
-        Assert.NotNull(route);
-        Assert.Equal((3, 2), Steps(route!)[0]);
-        AssertValidRoute(map, start, new Vector2(0, 3), route!);
-
-        var oneStep = Route(map, start, new Vector2(3, 2));
-        Assert.Equal(new List<(int X, int Y)> { (3, 2) }, Steps(oneStep!));
+        Assert.Null(Route(map, start, new Vector2(0, 3)));
+        Assert.Null(Route(map, start, new Vector2(3, 2)));
+        Assert.True(Pathfinder.BoxedIn(map, new Point((int)start.X, (int)start.Y)));
     }
 
     [Fact]
-    public void A_start_shut_in_a_small_pocket_is_lifted_to_the_nearest_open_ground()
+    public void A_start_shut_in_a_small_pocket_gets_no_route_and_is_never_lifted_out()
     {
-        // Season 1 day 1: the farmer closed Willy's "gone fishing" letter and stood in a pocket beside the Fish Shop at
-        // Beach (29,32). Every walk, travel_to and go_to_bed failed until the night.
+        // Season 1 day 1: ฟ้า stood inside the wall beside the Fish Shop at Beach (29,32). The pocket lift put her 2 tiles
+        // over the wall; now the walk fails and says why.
         var map = new TextGrid(
             "..........",
             "...####...",
             "...#S.#...",
             "...####...",
             ".........G");
-        var start = map.Find('S');
-        var goal = map.Find('G');
-        var route = Route(map, start, goal);
-        Assert.NotNull(route);
-        var steps = Steps(route!);
-        Assert.Equal((4, 0), steps[0]); // two tiles up, over the wall: the nearest open tile outside the pocket
-        for (int i = 1; i < steps.Count; i++)
-        {
-            Assert.Equal(1, Math.Abs(steps[i].X - steps[i - 1].X) + Math.Abs(steps[i].Y - steps[i - 1].Y));
-            Assert.True(map.Open(steps[i].X, steps[i].Y));
-        }
-        Assert.Equal(((int)goal.X, (int)goal.Y), steps[^1]);
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
+        Assert.False(Pathfinder.BoxedIn(map, new Point(4, 2))); // (5,2) is open: it may step there, just not further
     }
 
     [Fact]
@@ -245,64 +211,55 @@ public class PathfinderTests
     }
 
     [Fact]
-    public void A_villager_nearby_does_not_stop_the_lift_out_of_a_real_pocket()
+    public void A_villager_beside_a_real_pocket_does_not_open_it()
     {
         var map = new TextGrid(
             "#########",
             "#SV#...G#",
             "#########");
-        var route = Route(map, map.Find('S'), map.Find('G'))!;
-        Assert.True(Pathfinder.StartsWithLift(new Point(1, 1), route));
-        Assert.Equal((4, 1), Steps(route)[0]);
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
     [Fact]
-    public void A_boxed_in_farmer_is_never_lifted_onto_a_villager()
+    public void A_boxed_in_farmer_gets_no_route_even_with_a_villager_beside_it()
     {
         var map = new TextGrid(
             "#####",
             "#S###",
             "##V.G",
             "#####");
-        Assert.Equal(new List<(int X, int Y)> { (3, 2), (4, 2) }, Steps(Route(map, map.Find('S'), map.Find('G'))!));
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
     [Fact]
-    public void After_a_lift_every_step_is_a_plain_one()
+    public void A_pocket_whose_only_way_out_is_through_a_wall_gets_no_route()
     {
-        // (3,2) is open but walled in on its four sides: landing there left a diagonal step across two blocked corners.
         var map = new TextGrid(
             "######",
             "#.S###",
             "###.##",
             "####.G",
             "######");
-        var steps = Steps(Route(map, map.Find('S'), map.Find('G'))!);
-        for (int i = 1; i < steps.Count; i++)
-            Assert.Equal(1, Math.Abs(steps[i].X - steps[i - 1].X) + Math.Abs(steps[i].Y - steps[i - 1].Y));
-        Assert.Equal((5, 3), steps[^1]);
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
     [Fact]
-    public void A_pocket_lift_never_lands_in_water()
+    public void A_pocket_beside_water_gets_no_route_and_nothing_lands_in_the_water()
     {
-        // Season 1 day 2: ฟ้า stood in a pocket on the Town bridge; the lift put her over the bank into the river, where the
-        // game let her wade, and no walk ever reached the shore again. Water is never a place to land.
+        // Season 1 day 2 (Town bridge): no lift, so no lift over the bank into the river either.
         var map = new TextGrid(
             "#####~~~~~~~~~~",
             "#S.#~~~~~~~~~~.",
             "#####~~~~~~~~~.",
             "..............G");
-        var route = Route(map, map.Find('S'), map.Find('G'));
-        Assert.NotNull(route);
-        Assert.All(Steps(route!), s => Assert.False(map.IsWater(s.X, s.Y)));
+        Assert.Null(Route(map, map.Find('S'), map.Find('G')));
     }
 
     [Fact]
-    public void A_farmer_standing_in_water_is_lifted_to_the_shore_from_further_than_a_pocket_jump()
+    public void A_farmer_in_water_walled_in_by_its_banks_gets_no_route()
     {
-        // The river at Town (83,68) where ฟ้า was stuck: the game let her wade in it, but its banks collide, so the water is
-        // a big area of its own (more than a pocket) with no way out, and the shore is 5 tiles away, more than a pocket jump.
+        // The river at Town (83,68): the game lets a farmer wade in it, but its banks collide. ฟ้า got in by walking through
+        // a bank while a walk's controller made the game ignore it (day 2, talk_to Alex: (61,89) to (78,89) in one walk).
         var map = new TextGrid(
             "...........",
             "###########",
@@ -315,16 +272,9 @@ public class PathfinderTests
             "~~~~~~~~~~~",
             "###########",
             "G..........");
-        var goal = map.Find('G');
-        var start = new Vector2(5, 5); // in the middle of the river
-        Assert.True(map.IsWater(5, 5));
-        var route = Route(map, start, goal);
-        Assert.NotNull(route);
-        var steps = Steps(route!);
-        // The bank up at (5,0) is as near but leads nowhere: the first shore tile that reaches the goal is straight down.
-        Assert.Equal((5, 10), steps[0]);
-        Assert.All(steps, s => Assert.False(map.IsWater(s.X, s.Y)));
-        Assert.Equal(((int)goal.X, (int)goal.Y), steps[^1]);
+        Assert.Null(Route(map, new Vector2(5, 5), map.Find('G')));
+        // Within the water it still walks, as the game lets it.
+        Assert.NotNull(Route(map, new Vector2(5, 5), new Vector2(9, 2)));
     }
 
     [Fact]
@@ -339,9 +289,9 @@ public class PathfinderTests
     }
 
     [Fact]
-    public void A_big_closed_area_is_not_a_pocket_and_nobody_is_lifted_out()
+    public void A_big_closed_area_has_no_route_out()
     {
-        // A fenced field of 156 tiles with no way out is a real dead end, not a glitch: no lift over the fence.
+        // A fenced field of 156 tiles with no way out is a real dead end.
         var map = new TextGrid(
             "###############...",
             "#S............#...",
@@ -361,11 +311,11 @@ public class PathfinderTests
     }
 
     [Fact]
-    public void A_pocket_closed_by_a_locked_door_is_not_lifted_over_the_door()
+    public void A_locked_bedroom_door_is_never_on_a_route()
     {
-        // Season 1 day 1 (2026-12-04): the stairs into SebastianRoom are 3 tiles, (1,0)-(1,2), above his door at (1,3).
-        // talk_to at 0 hearts lifted ฟ้า 3 tiles over the locked door into his room (55 tiles, too big to be lifted out of),
-        // and every travel_to and go_to_bed failed until she passed out at 2:00.
+        // Season 1 day 1 (2026-12-04): the stairs into SebastianRoom are 3 tiles, (1,0)-(1,2), above his door at (1,3). At 0
+        // hearts his room is closed to the farmer: no route through the door, and the way out (the stairs' warp at (1,0)) is
+        // a plain walk.
         var map = new TextGrid(
             "#.#######",
             "#S#######",
@@ -376,17 +326,7 @@ public class PathfinderTests
             "#......G#",
             "#########");
         Assert.Null(Route(map, map.Find('S'), map.Find('G')));
-        // The way out (the stairs' warp at (1,0)) is still a plain walk.
         Assert.Equal(new List<(int X, int Y)> { (1, 0) }, Steps(Route(map, map.Find('S'), new Vector2(1, 0))!));
-    }
-
-    [Fact]
-    public void Avoiding_grid_keeps_the_inner_grid_s_locked_doors()
-    {
-        var map = new TextGrid("#D#", "#.#");
-        var avoiding = new AvoidingGrid(map, new HashSet<Point>());
-        Assert.True(avoiding.IsLockedDoor(1, 0));
-        Assert.False(avoiding.IsLockedDoor(1, 1));
     }
 
     [Fact]
@@ -397,25 +337,56 @@ public class PathfinderTests
             "#S###",
             "###..",
             ".....");
-        // (2,2) is diagonal to S, but S can walk up, so it never steps out diagonally. Shut in with (1,0), it is lifted
-        // to the nearest open tile that leads on instead of cutting the corner.
-        var route = Route(map, map.Find('S'), new Vector2(4, 3));
-        Assert.NotNull(route);
-        Assert.Equal((1, 3), Steps(route!)[0]); // two tiles down, the nearest open tile
+        // (2,2) is diagonal to S, and the ground below is two tiles away through a wall: no route there, never a corner cut
+        // or a jump. Up is a plain step.
+        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 3)));
         Assert.Equal(new List<(int X, int Y)> { (1, 0) }, Steps(Route(map, map.Find('S'), new Vector2(1, 0))!));
     }
 
     [Fact]
-    public void A_start_walled_in_on_all_eight_sides_is_lifted_to_the_nearest_open_tile()
+    public void A_start_walled_in_on_all_eight_sides_gets_no_route()
     {
         // Season 1 day 1: Beach (29,32) beside Willy's shop door, walled in on all eight sides.
         var map = new TextGrid(
             "###..",
             "#S#..",
             "###..");
-        var route = Route(map, map.Find('S'), new Vector2(4, 1));
-        Assert.Equal(new List<(int X, int Y)> { (3, 1), (4, 1) }, Steps(route!));
+        Assert.Null(Route(map, map.Find('S'), new Vector2(4, 1)));
+        Assert.True(Pathfinder.BoxedIn(map, new Point(1, 1)));
     }
+
+    // ------------------------------------------------------------------ the game's wall rule, for any farmer in any state
+
+    [Theory]
+    [InlineData(false, false, false, false, false, false)] // plain floor
+    [InlineData(true, false, false, false, false, true)]   // Back "Passable": the game's odd name for "blocked"
+    [InlineData(false, true, false, false, false, true)]   // Back "TemporaryBarrier" (a door just opening)
+    [InlineData(false, false, true, false, false, true)]   // a Buildings tile: a wall (Beach (29,32) is Buildings 478)
+    [InlineData(false, false, true, true, false, false)]   // a shadow drawn on the Buildings layer
+    [InlineData(false, false, true, false, true, false)]   // a Buildings tile marked Passable
+    public void Wall_rule_follows_the_game(bool backPassable, bool backBarrier, bool buildings, bool shadow, bool passable, bool blocks) =>
+        Assert.Equal(blocks, Pathfinder.MapTileBlocks(backPassable, backBarrier, buildings, shadow, passable));
+
+    private static Func<string, bool>? Props(params string[] keys) => keys.Length == 1 && keys[0] == "none" ? null : keys.Contains;
+
+    [Theory]
+    // back index | back own | buildings index | buildings own | blocks   ("none" = no tile on that layer)
+    [InlineData("", "", "none", "none", false)]                         // plain floor
+    [InlineData("none", "none", "none", "none", false)]                 // no Back tile either: the game does not block it
+    [InlineData("Passable", "", "none", "none", true)]                  // Back Passable from the tile index (water edges)
+    [InlineData("", "Passable", "none", "none", true)]                  // ... or from the tile itself
+    [InlineData("", "TemporaryBarrier", "none", "none", true)]          // a door opening
+    [InlineData("TemporaryBarrier", "", "none", "none", false)]         // the game reads TemporaryBarrier from the tile only
+    [InlineData("", "", "", "", true)]                                  // a Buildings tile: wall (Beach (29,32), Buildings 478)
+    [InlineData("", "", "Shadow", "", false)]                           // a shadow drawn on the Buildings layer
+    [InlineData("", "", "", "Shadow", true)]                            // Shadow counts from the tile index only
+    [InlineData("", "", "Passable", "", false)]                         // Island hut door (Buildings 913, index Passable)
+    [InlineData("", "", "", "Passable", false)]
+    [InlineData("", "", "", "Action", true)]                            // a door or counter is a wall (doors: CanPassDoor)
+    public void Wall_rule_reads_the_tile_properties_the_game_reads(string backIndex, string back, string bldIndex, string bld, bool blocks) =>
+        Assert.Equal(blocks, Pathfinder.MapTileBlocks(Props(Split(backIndex)), Props(Split(back)), Props(Split(bldIndex)), Props(Split(bld))));
+
+    private static string[] Split(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     // ------------------------------------------------------------------ AvoidingGrid (re-plan around villagers)
 
@@ -499,8 +470,6 @@ public class PathfinderTests
             var route = RouteToAny(map, start, goals);
             var best = goals.Select(g => map.ShortestSteps((int)start.X, (int)start.Y, g.X, g.Y)).Where(n => n != null).Min();
 
-            if (best == null && route != null && Shut(map, start))
-                continue; // a start shut in a small pocket is lifted out
             if (best == null)
                 Assert.Null(route);
             else

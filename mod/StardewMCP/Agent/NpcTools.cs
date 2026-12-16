@@ -770,12 +770,23 @@ public static partial class AgentTools
             if (replan && t >= nextPlan)
             {
                 nextPlan = t + ReplanTicks;
+                // Take the walk off the farmer before planning: the game walks a farmer with a controller through walls, and a
+                // plan asked mid-walk saw every wall as floor. Following Lewis up the Beach, ฟ้า was routed through the wall
+                // beside Willy's shop and left inside it at (29,32) (Season 1 day 1; tester, Exp6 walk-area). StartWalk below
+                // puts the new walk on in the same tick, so the farmer does not stop.
+                P.controller = null;
                 var route = new Pathfinder().FindPathToAny(loc, me.ToVector2(), WalkMath.Around(at).Where(q => !FarmerOn(loc, q) && !WarpOn(loc, q)));
                 if (route == null)
                 {
-                    // Nothing around them can be reached right now; they may step out of a corner in a moment.
-                    StopWalk();
+                    // Nothing around them can be reached right now; they may step out of a corner in a moment. (The walk is
+                    // already off, so StopWalk would not halt the farmer.)
+                    P.Halt();
                     plannedFor = null;
+                    if (StuckNote(loc, me) is { } stuck)
+                    {
+                        c.Fail(Reasons.NoPath, $"Can't walk to {npc.displayName} at ({at.X},{at.Y}):" + stuck);
+                        yield break;
+                    }
                     if ((unreachable += ReplanTicks) >= UnreachableTicks)
                     {
                         c.Fail(Reasons.NoPath, $"No free tile next to {npc.displayName} at ({at.X},{at.Y}) can be reached from here: " +
