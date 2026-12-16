@@ -44,6 +44,13 @@ public class AgentLog
     private readonly IMonitor _monitor;
     private long _seq;
 
+    /// <summary>
+    /// UTF-8 without a byte order mark, for every file the mod writes. <c>Encoding.UTF8</c> puts EF BB BF at the start of
+    /// a new file, and the runner (Python, plain utf-8) then failed to parse the first JSON line of each day log, every
+    /// day_NNN_summary.json and every stats file (Season 1, 2026-12). Readers in the mod still accept old files with one.
+    /// </summary>
+    public static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -114,7 +121,7 @@ public class AgentLog
                 _feed.RemoveRange(0, _feed.Count - 500);
             try
             {
-                File.AppendAllText(DayFile(e.Day), JsonSerializer.Serialize(e, Json) + "\n", Encoding.UTF8);
+                File.AppendAllText(DayFile(e.Day), JsonSerializer.Serialize(e, Json) + "\n", Utf8NoBom);
             }
             catch (Exception ex)
             {
@@ -234,7 +241,7 @@ public class AgentLog
             LoadJournals();
             var key = JournalKey(day, player);
             if (_journals.Add(key))
-                File.AppendAllText(JournalsFile, key + "\n", Encoding.UTF8);
+                File.AppendAllText(JournalsFile, key + "\n", Utf8NoBom);
         }
     }
 
@@ -242,7 +249,7 @@ public class AgentLog
     {
         var header = $"# Day {day} — {DateLabel(day)}\n\n";
         lock (_memoryLock)
-            File.WriteAllText(DiaryFile(day, player), header + text.Trim() + "\n", Encoding.UTF8);
+            File.WriteAllText(DiaryFile(day, player), header + text.Trim() + "\n", Utf8NoBom);
         // A catch-up diary (day < today) is logged on today's page; args say which day it belongs to.
         Add("diary", text: text, args: day == FarmDay ? (object?)null : new { day }, player: player);
     }
@@ -258,7 +265,7 @@ public class AgentLog
             var prefix = $"- Day {day}: ";
             var lines = ReadLines(LessonsFile(player)).Where(l => !l.StartsWith(prefix, StringComparison.Ordinal)).ToList();
             lines.AddRange(lessons.Select(l => prefix + l));
-            File.WriteAllText(LessonsFile(player), string.Join("\n", lines) + "\n", Encoding.UTF8);
+            File.WriteAllText(LessonsFile(player), string.Join("\n", lines) + "\n", Utf8NoBom);
             return lines.Count;
         }
     }
@@ -267,7 +274,7 @@ public class AgentLog
     public void WritePlan(string plan, string? player = null)
     {
         lock (_memoryLock)
-            File.WriteAllText(PlanFile(player), plan.Trim() + "\n", Encoding.UTF8);
+            File.WriteAllText(PlanFile(player), plan.Trim() + "\n", Utf8NoBom);
     }
 
     /// <summary>
@@ -287,7 +294,7 @@ public class AgentLog
                 added++;
             }
             if (added > 0)
-                File.WriteAllText(NotesFile(player), string.Join("\n", lines) + "\n", Encoding.UTF8);
+                File.WriteAllText(NotesFile(player), string.Join("\n", lines) + "\n", Utf8NoBom);
             return (added, lines.Count);
         }
     }
@@ -316,7 +323,7 @@ public class AgentLog
     {
         lock (_memoryLock)
         {
-            File.WriteAllText(SelfFile(player), text.Trim() + "\n", Encoding.UTF8);
+            File.WriteAllText(SelfFile(player), text.Trim() + "\n", Utf8NoBom);
         }
     }
 
@@ -324,7 +331,7 @@ public class AgentLog
     {
         lock (_memoryLock)
         {
-            File.WriteAllText(PeopleFile(player), text.Trim() + "\n", Encoding.UTF8);
+            File.WriteAllText(PeopleFile(player), text.Trim() + "\n", Utf8NoBom);
         }
     }
 

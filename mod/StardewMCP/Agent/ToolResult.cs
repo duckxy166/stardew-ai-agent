@@ -242,7 +242,7 @@ public static class DaySummary
             var source = log.DayFile(day);
             if (day <= 0 || !File.Exists(source)) return;
             var summary = Build(day, ReadLines(source));
-            File.WriteAllText(Path.Combine(log.Dir, FileName(day)), JsonSerializer.Serialize(summary, AgentLog.Json), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(log.Dir, FileName(day)), JsonSerializer.Serialize(summary, AgentLog.Json), AgentLog.Utf8NoBom);
         }
         catch (Exception ex)
         {
