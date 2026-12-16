@@ -433,6 +433,14 @@ public static partial class AgentTools
                                        (said.Length > 0 ? $" The door said: \"{said}\"" : ""));
                 yield break;
             }
+            // The game asks the farmers to be ready together (a festival's warp in co-op): the walk is over, the step was taken.
+            if (Game1.activeClickableMenu is ReadyCheckDialog ready && !ReferenceEquals(ready, menuAtStart))
+            {
+                P.controller = null;
+                P.Halt();
+                c.Fail(Reasons.MenuOpen, $"Stopped at ({P.TilePoint.X},{P.TilePoint.Y}): the game is waiting for every farmer to be ready ({ready.checkName}).");
+                yield break;
+            }
             if (P.controller == null) break;
             if (WorldClock.Frozen) { yield return null; continue; }
             t++;
@@ -1192,7 +1200,8 @@ public static partial class AgentTools
                     var toStand = new Pathfinder().FindPathToAny(loc, from.ToVector2(), stands);
                     var stand = toStand == null ? stands[0] : toStand.Count == 0 ? from : new Point((int)toStand[^1].X, (int)toStand[^1].Y);
                     yield return WalkTo(stand, sub);
-                    if (Loc == loc && !Game1.isWarping)
+                    // The walk itself may have touched the warp (a wide edge): a festival's ready check is the game taking it.
+                    if (!WalkMath.StepAnswered(Loc != loc, Game1.isWarping, Game1.activeClickableMenu is ReadyCheckDialog))
                     {
                         if (!sub.Ok)
                         {
@@ -1200,7 +1209,7 @@ public static partial class AgentTools
                             continue;
                         }
                         yield return StepIntoWarp(loc, exit.Tile);
-                        if (Loc == loc && !Game1.isWarping)
+                        if (!WalkMath.StepAnswered(Loc != loc, Game1.isWarping, Game1.activeClickableMenu != null))
                         {
                             if (walkFail == null)
                             {
@@ -1297,7 +1306,7 @@ public static partial class AgentTools
         P.setRunning(true, true);
         for (int t = 0; t < WarpStepTicks;)
         {
-            if (Game1.isWarping || Loc != loc) { P.controller = null; yield break; }
+            if (WalkMath.StepAnswered(Loc != loc, Game1.isWarping, Game1.activeClickableMenu != null)) { StopWalk(); yield break; }
             if (P.controller == null) break;
             if (!WorldClock.Frozen) t++;
             yield return null;
