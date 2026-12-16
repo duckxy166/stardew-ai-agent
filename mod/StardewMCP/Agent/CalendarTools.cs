@@ -429,6 +429,8 @@ public static partial class AgentTools
         "festivalStart" => "to go into today's festival: the game lets farmers in only together",
         "festivalEnd" => "to leave the festival: the game lets farmers out only together",
         "sleep" => "to sleep",
+        _ when name.StartsWith("start_movie_") => "to start the movie",
+        _ when name.StartsWith("weddingEnd") => "to finish the wedding",
         _ => "to go on with the festival"
     };
 

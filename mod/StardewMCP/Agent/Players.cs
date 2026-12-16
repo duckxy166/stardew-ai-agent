@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using StardewModdingAPI;
@@ -206,6 +207,13 @@ public static class Players
         ScreenCount = config.SplitScreen ? last + 1 : 1;
         for (int i = 0; i < Seats; i++)
             Slots[i].Role = roles[i];
+    }
+
+    /// <summary>Ids of the online farmers that sit on a camera seat (matched by name, as <see cref="Ownership.SeatOf"/> does). Game thread.</summary>
+    public static List<long> CameraFarmerIds()
+    {
+        var names = Slots.Where(s => s.Role == SeatRole.Camera).Select(s => (s.State as ScreenState)?.Name).Where(n => n != null).ToHashSet();
+        return Game1.getOnlineFarmers().Where(f => names.Contains(f.Name)).Select(f => f.UniqueMultiplayerID).ToList();
     }
 
     /// <summary>The seat of the screen being updated. Only valid on the game thread.</summary>
