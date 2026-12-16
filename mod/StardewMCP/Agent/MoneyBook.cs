@@ -44,6 +44,8 @@ public readonly record struct MoneyMoment(bool Night = false, int ShopCharge = 0
 /// (<see cref="MoneyWatch"/>); <see cref="Settle"/> puts what no hook saw (the game's rare direct paths) under "other", so
 /// income minus spending is always the change in cash. Season 1: <c>income.earned</c> was the whole farm's total and the
 /// narration said ส้ม had the least money because he planned worse, when he had spent it on seeds and owned the most crops.
+/// Only a farm with separate wallets has money of each farmer's own: with a shared purse every farmer's money is the farm's,
+/// and the game pays the whole shipping bin to the host. The stats file says which (<c>wallets</c>).
 /// Game-free (unit tests); each seat's <see cref="DayStats"/> keeps one per day.
 /// </summary>
 public sealed class MoneyBook
@@ -66,6 +68,7 @@ public sealed class MoneyBook
             "pay" => MoneyWhy.ToFarmers,
             "build" or "upgrade_house" => MoneyWhy.Buildings,
             "buy_animal" => MoneyWhy.Animals,
+            "crack_geode" => MoneyWhy.Shop, // Clint's fee, charged by the tool with no shop open
             _ => m.Menu switch
             {
                 "CarpenterMenu" => MoneyWhy.Buildings,

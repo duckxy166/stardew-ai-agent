@@ -51,7 +51,7 @@ public static class MoneyWatch
             Night: Game1.newDay,
             ShopCharge: _charge,
             Buying: _buying,
-            Tool: seat.Runtime.CurrentTool,
+            Tool: seat.Runtime.Running.Name, // not CurrentTool: that is the action lane only, and pay is instant
             Menu: Game1.activeClickableMenu?.GetType().Name));
     }
 

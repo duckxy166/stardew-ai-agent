@@ -48,13 +48,18 @@ public static class Ownership
     /// The place tool left the game's owner at 0, so every chest was "unowned" and เขียว stored a fish in ฟ้า's chest
     /// believing it his own (Season 1 day 6).
     /// </summary>
-    public static string? OwnerOf(SObject obj)
+    public static string? OwnerOf(SObject obj) =>
+        KnownOwnerOf(obj) ?? (obj.Location is { } loc ? ChestLedger.FirstUserOf(loc.NameOrUniqueName, (int)obj.TileLocation.X, (int)obj.TileLocation.Y) : null);
+
+    /// <summary>Like <see cref="OwnerOf(SObject)"/> without the last guess (the first seat that used it): placed by, the game's
+    /// owner, or the house it stands in. Net worth counts only these, so a shared chest is nobody's.</summary>
+    public static string? KnownOwnerOf(SObject obj)
     {
         if (obj.modData.TryGetValue(PlacedByKey, out var seat)) return seat;
         if (SeatOf(obj.owner.Value)?.Id is { } owner) return owner;
         if (obj.Location is FarmHouse house && house.owner is { } farmer && SeatOf(farmer.UniqueMultiplayerID)?.Id is { } home)
             return home;
-        return obj.Location is { } loc ? ChestLedger.FirstUserOf(loc.NameOrUniqueName, (int)obj.TileLocation.X, (int)obj.TileLocation.Y) : null;
+        return null;
     }
 
     /// <summary>Mark a chest or machine as placed by this seat.</summary>

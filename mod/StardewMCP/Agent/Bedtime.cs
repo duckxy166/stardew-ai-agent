@@ -24,8 +24,8 @@ public static class Bedtime
     private static readonly FieldInfo? ChecksField =
         typeof(ReadySynchronizer).GetField("ReadyChecks", BindingFlags.NonPublic | BindingFlags.Instance);
 
-    /// <summary>The farmers each open check was last told to wait for here, by check object (a new day makes new ones).</summary>
-    private static readonly Dictionary<object, HashSet<long>> Written = new(ReferenceEqualityComparer.Instance);
+    /// <summary>What was written into each open check here, and whether it stood for everyone online.</summary>
+    private static readonly ReadyCheckBook Written = new();
 
     /// <summary>The game's co-op ready checks open on the host, by name, with the farmers each waits for (empty: everyone online).</summary>
     internal static List<(string name, object check, HashSet<long> required)> OpenChecks()
@@ -57,16 +57,14 @@ public static class Bedtime
         var open = OpenChecks();
         if (!open.Any(c => c.name == "sleep"))
             open.Add(("sleep", new object(), new HashSet<long>()));
-        foreach (var key in Written.Keys.Where(k => !open.Any(c => ReferenceEquals(c.check, k))).ToList())
-            Written.Remove(key);
+        Written.KeepOnly(open.Select(c => c.check));
         foreach (var (name, check, required) in open)
         {
-            bool ours = Written.TryGetValue(check, out var wrote) && wrote.SetEquals(required);
-            if (ReadyCheckRules.Required(name, required, ours, ids, cameras) is not { } want)
+            if (Written.Next(check, name, required, ids, cameras, out bool everyone) is not { } want)
                 continue;
             Game1.netReady.SetLocalRequiredFarmers(name, online.Where(f => want.Contains(f.UniqueMultiplayerID)).ToList());
             if (OpenChecks().FirstOrDefault(c => c.name == name).check is { } made)
-                Written[made] = want;
+                Written.Wrote(made, want, everyone);
         }
     }
 

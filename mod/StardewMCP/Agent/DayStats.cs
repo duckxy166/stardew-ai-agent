@@ -262,9 +262,12 @@ public class DayStats
         _deadSeen = scan.Dead;
 
         long farmEarned = Earned(p) - d.EarnedStart;
-        if (p.team.useSeparateWallets.Value) d.Money.Settle(d.MoneyStart, p.Money);
+        if (p.team.useSeparateWallets.Value) d.Money.Settle(d.MoneyStart, p.Money); // shared money also moves with the others
         var book = d.Money;
-        var worth = ReadNetWorth(p, Player);
+        bool separate = p.team.useSeparateWallets.Value;
+        NetWorth? worth = null;
+        try { worth = ReadNetWorth(p, Player); }
+        catch (Exception ex) { _plog.Add("system", text: $"Net worth for day {d.Day} failed: {ex.Message}"); } // the rest of the day is still written
         var bin = s.Bin ?? new BinInfo();
         var (hearts, friendship) = ReadFriends(p);
         var statNow = ReadStats();
@@ -285,6 +288,9 @@ public class DayStats
             passOutCause = passedOut ? cause : null,
             passOutSource = passedOut ? source : null,
             endTime = WorldText.FormatTime(s.Time),
+            // "separate": money, income, spending and netWorth.cash are this farmer's own. "shared": they are the farm's purse
+            // (the host is also paid the whole shipping bin), so they say nothing about one farmer and must not be compared.
+            wallets = separate ? "separate" : "shared",
             money = new { start = d.MoneyStart, bedtime = s.Money, end = p.Money },
             // This farmer's own money, from every change of its wallet over the day (MoneyWatch); with shared wallets the
             // money is the farm's and "other" also holds the other farmers' changes. farmEarned is the farm's total (version 1's earned).
@@ -318,7 +324,7 @@ public class DayStats
                 planted = d.Planted,
                 harvested = d.Harvested,
                 harvestedFromOthers = d.HarvestedFromOthers,
-                owned = worth.cropsOwned,
+                owned = worth?.cropsOwned,
                 died,
                 growing = scan.Growing,
                 unwateredAtBedtime = s.Unwatered
@@ -473,8 +479,9 @@ public class DayStats
     /// <summary>How net worth is counted, written into every file next to the numbers.</summary>
     private const string WorthRule =
         "cash + items at the price a shop or the shipping bin pays now (sell price x stack; tools and weapons not counted) " +
-        "in the inventory and in the chests this farmer owns (placed, or in its house, fridge included) + for every living crop " +
-        "this farmer planted, ripe or not, one harvest at normal quality (sell price x the crop's smallest harvest)";
+        "in the inventory and in the chests this farmer owns (placed by it, or in its house, fridge included; a chest nobody " +
+        "placed is left out) + for every living crop this farmer planted, ripe or not, one harvest at normal quality (sell price " +
+        "x the crop's smallest harvest). Garden pots, machines and their output are left out. With shared wallets cash is the farm's";
 
     internal sealed record NetWorth(long total, int cash, long inventory, long chests, long crops, int cropsOwned, int cropsRipe, string rule);
 
@@ -487,7 +494,7 @@ public class DayStats
         Utility.ForEachLocation(loc =>
         {
             foreach (var obj in loc.objects.Values)
-                if (obj is Chest { playerChest.Value: true } chest && Ownership.OwnerOf(chest) == seat)
+                if (obj is Chest { playerChest.Value: true } chest && Ownership.KnownOwnerOf(chest) == seat)
                     chests += chest.Items.Sum(ItemValue);
             if (loc is FarmHouse house && house.owner?.UniqueMultiplayerID == p.UniqueMultiplayerID && house.fridge.Value is { } fridge)
                 chests += fridge.Items.Sum(ItemValue);
