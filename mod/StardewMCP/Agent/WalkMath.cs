@@ -72,6 +72,14 @@ public static class WalkMath
         return stands;
     }
 
+    /// <summary>
+    /// Whether the game answered a step into a warp: it took the farmer off the map or started the warp, or it opened a menu
+    /// instead. A festival in co-op opens its "festivalStart" ready check (Game1.warpFarmer) and warps only once every farmer
+    /// is in; before its hours it shows a message. Either is the game's answer, for travel_to to deal with, not a refused step
+    /// (Egg Festival, Exp7: the first two farmers were told "the game did not let you step onto it" at 1/3 and 2/3).
+    /// </summary>
+    public static bool StepAnswered(bool leftMap, bool warping, bool menuOpened) => leftMap || warping || menuOpened;
+
     /// <summary>Tiles between two tiles when moving in eight directions (the larger of the two axis distances).</summary>
     public static int Steps(Point a, Point b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 }

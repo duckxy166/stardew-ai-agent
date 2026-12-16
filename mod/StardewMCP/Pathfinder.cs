@@ -72,13 +72,18 @@ public partial class Pathfinder
         // Beach (29,32), where the walk ended and left her inside the wall (tester, Exp6 walk-area, 2026-12-16).
         if (WallOn(location, x, y))
             return CanPassDoor(location, x, y, Game1.player);
-        // No collision effects: a plan must not shake grass, slow the farmer or push pets, animals and villagers it only asks
-        // about. FarmHouse and cabins, Forest and the island maps drop skipCollisionEffects on the way to the base check, so
-        // Collision_Prefix sets it again there while Planning is on.
+        // Asked through the six-argument overload, the one Farmer.MovePositionImpl asks when a farmer moves: every location's
+        // own blockers are overrides of it (Mountain's landslide, which the ten-argument call skipped, so a plan walked a farmer
+        // into it on day 1 and left it at (49,7); also the Railroad train, the Desert merchant, Beach's old mariner, Ginger
+        // Island's boulder and turtles), and it ends in the ten-argument checks of FarmHouse, Forest, the island maps and the
+        // Volcano. That overload has no flags, so Collision_Prefix sets them on the base check while Planning is on: villagers
+        // left out when asked, and no collision effects (a plan must not shake grass, slow the farmer or push pets, animals
+        // and villagers it only asks about).
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
         bool colliding;
         Planning = true;
-        try { colliding = location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers, skipCollisionEffects: true); }
+        PlanningIgnoresVillagers = ignoreVillagers;
+        try { colliding = location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player); }
         finally { Planning = false; }
         return !colliding || CanPassDoor(location, x, y, Game1.player);
     }
@@ -86,13 +91,19 @@ public partial class Pathfinder
     /// <summary>True while <see cref="IsWalkable(GameLocation, int, int, bool)"/> asks the game's collision check (game thread only).</summary>
     private static bool Planning;
 
+    /// <summary>The <c>ignoreVillagers</c> of the question being asked while <see cref="Planning"/>.</summary>
+    private static bool PlanningIgnoresVillagers;
+
     /// <summary>
     /// Harmony prefix on the base <c>GameLocation.isCollidingPosition</c> (the ten-argument one every override ends in): while a
-    /// plan asks, no collision effects, whatever an override passed on.
+    /// plan asks, villagers count or not as the plan asked (the game's pathfinding flag) and there are no collision effects,
+    /// whatever an override passed on.
     /// </summary>
-    internal static void Collision_Prefix(ref bool skipCollisionEffects)
+    internal static void Collision_Prefix(ref bool pathfinding, ref bool skipCollisionEffects)
     {
-        if (Planning) skipCollisionEffects = true;
+        if (!Planning) return;
+        pathfinding = PlanningIgnoresVillagers;
+        skipCollisionEffects = true;
     }
 
     /// <summary>The tile lies inside one of the location's suspension bridges (IslandNorth, IslandSecret).</summary>

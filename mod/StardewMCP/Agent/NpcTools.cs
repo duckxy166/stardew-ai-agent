@@ -789,8 +789,11 @@ public static partial class AgentTools
                     }
                     if ((unreachable += ReplanTicks) >= UnreachableTicks)
                     {
-                        c.Fail(Reasons.NoPath, $"No free tile next to {npc.displayName} at ({at.X},{at.Y}) can be reached from here: " +
-                                               "they may be behind a counter, a locked door or furniture.");
+                        // A locked bedroom door beside where the farmer can walk is the reason it names, as walk_to does
+                        // (Exp7: talk_to Vincent in his room said only "behind a counter, a locked door or furniture").
+                        var locked = LockedRoomNote(loc, me);
+                        c.Fail(Reasons.NoPath, $"No free tile next to {npc.displayName} at ({at.X},{at.Y}) can be reached from here" +
+                                               (locked.Length > 0 ? "." + locked : ": they may be behind a counter, a locked door or furniture."));
                         yield break;
                     }
                 }

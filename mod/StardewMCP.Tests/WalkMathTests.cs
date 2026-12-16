@@ -100,4 +100,12 @@ public class WalkMathTests
         // Beach (67,-1) to Town: nothing open beside it. A tile diagonal or 3 away was where the old shortcut warped from.
         Assert.Empty(WalkMath.WarpStands(new Point(67, -1), Open((66, 0), (68, 0), (67, 2))));
     }
+
+    [Theory]
+    [InlineData(true, false, false, true)]   // warped to the next map
+    [InlineData(false, true, false, true)]   // the warp has started (fade)
+    [InlineData(false, false, true, true)]   // a festival's "festivalStart" ready check (Egg Festival, Exp7), or its hours message
+    [InlineData(false, false, false, false)] // nothing: the game refused the step
+    public void A_step_into_a_warp_counts_whatever_the_game_answered(bool leftMap, bool warping, bool menu, bool answered) =>
+        Assert.Equal(answered, WalkMath.StepAnswered(leftMap, warping, menu));
 }
