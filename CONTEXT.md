@@ -172,6 +172,11 @@ _Avoid_: persona (a persona is written by a person beforehand)
 **People note**:
 One line per other farmer: the AI's current stance towards them and why.
 
+**Day record**:
+What a farmer really did on a day, read from the game's log: one line per thing done and the day added up. The diary is
+written from it.
+_Avoid_: summary (the AI writes that)
+
 **Briefing**:
 The morning summary of a seat: overnight results, shipping, mail, weather, the farm.
 

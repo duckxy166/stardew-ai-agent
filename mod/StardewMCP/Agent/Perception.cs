@@ -47,13 +47,6 @@ public static class Perception
     /// </summary>
     public static bool Interrupts { get; set; } = true;
 
-    // Tools that may be stopped, and only where nothing is half done (SafeToStop): a wait at any time, a rest once in bed,
-    // go_to_bed only while it waits in bed for the others (the game lets a sleeper cancel then), the others while the farmer walks.
-    private static readonly HashSet<string> Stoppable = new()
-    {
-        "walk_to", "travel_to", "wait", "rest", "go_to_bed", "use_tool", "plant", "harvest", "interact", "talk_to", "ship"
-    };
-
     private static readonly ConcurrentQueue<SeenEvent>[] Queues = Enumerable.Range(0, Players.Seats).Select(_ => new ConcurrentQueue<SeenEvent>()).ToArray();
     private static readonly SeatAction?[] Acts = new SeatAction?[Players.Seats];
     private static readonly PendingCall?[] Tracked = new PendingCall?[Players.Seats];
@@ -417,22 +410,22 @@ public static class Perception
         Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog { checkName: "sleep" } check && check.isCancelable();
 
     /// <summary>
-    /// Whether the running action may be stopped right now with nothing half done: never mid-swing, in a menu (but a sleeper's
-    /// ready check), during a warp, fade or cutscene. A wait, a rest once in bed and a sleeper stand still and stop anywhere;
-    /// everything else only while its farmer walks between two steps of the job, on a tile of its own. go_to_bed's walk home is
-    /// stopped only for a client deadline (<paramref name="bedWalk"/>), never by an event.
+    /// Whether the running action may be stopped right now with nothing half done (<see cref="StopRules.SafeToStop"/>, which says
+    /// when). go_to_bed's walk home is stopped only for a client deadline (<paramref name="bedWalk"/>), never by an event.
     /// </summary>
     internal static bool SafeToStop(PendingCall call, bool asleep, bool bedWalk = false)
     {
         var name = call.Tool.Name;
-        if (!Stoppable.Contains(name) || (name == "go_to_bed" && !asleep && !bedWalk)) return false;
+        if (!StopRules.Stoppable.Contains(name)) return false;
         var p = Game1.player;
-        if ((Game1.activeClickableMenu != null && !asleep) || Game1.isWarping || Game1.fadeToBlack || Game1.newDay || Game1.eventUp || p.UsingTool)
-            return false;
-        if (asleep || name == "wait" || (name == "rest" && p.isInBed.Value)) return true;
-        // farmers don't collide: stopping on another's tile stacks them, so the walk goes on to the next free tile first
-        return p.controller != null &&
-               !Game1.getOnlineFarmers().Any(f => f != p && f.currentLocation == p.currentLocation && f.TilePoint == p.TilePoint);
+        var scene = new StopScene(
+            MenuOpen: Game1.activeClickableMenu != null, Warping: Game1.isWarping, Fading: Game1.fadeToBlack, NewDay: Game1.newDay,
+            EventUp: Game1.eventUp, FestivalFreeTime: AgentTools.FestivalNow() is { On: true, Control: true },
+            UsingTool: p.UsingTool, InBed: p.isInBed.Value, Walking: p.controller != null,
+            OnAnotherFarmer: p.controller != null &&
+                             Game1.getOnlineFarmers().Any(f => f != p && f.currentLocation == p.currentLocation && f.TilePoint == p.TilePoint),
+            FishWaiting: name == "fish" && AgentTools.FishWaitingForBite(p));
+        return StopRules.SafeToStop(name, asleep, bedWalk, scene);
     }
 
     /// <summary>Halt the farmer's walk and end its running action with <paramref name="text"/> as the result.</summary>
@@ -465,9 +458,13 @@ public static class Perception
 
         var why = string.Join("; ", q.Select(e => e.Short).Distinct().Take(4));
         var tool = call.Tool.Name;
+        // In bed: the farmer hears it lying down and stays there (user 2026-12-16). It used to be got out of bed ("Woken up"),
+        // so a farmer only seen arriving started its day again. Answering costs nothing; go_to_bed lies down again without a
+        // new journal unless it gets up and does something (BedJournal).
         var text = asleep
-            ? $"Woken up: you got out of bed at {WorldText.FormatTime(Game1.timeOfDay)} because {why}. The day goes on; " +
-              "call go_to_bed again when you want to sleep."
+            ? $"Still in bed: at {WorldText.FormatTime(Game1.timeOfDay)}, before you fell asleep, {why}. You have not got up. " +
+              "You can answer (say) lying where you are. To go back to sleep, call go_to_bed again: no new journal is needed " +
+              "while you only talk. If you get up and do something, write your journal again before go_to_bed."
             : $"Interrupted: your {tool} was stopped at {Where()} before it finished, because {why}. " +
               "Its normal result is lost; use look or inventory to see how far it got, then decide what to do.";
         if (Stop(rt, text))

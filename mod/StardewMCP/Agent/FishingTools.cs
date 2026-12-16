@@ -95,6 +95,21 @@ public static partial class AgentTools
     internal static bool FishingNatural(ModConfig cfg) =>
         string.Equals(cfg.FishingAssist?.Trim(), "natural", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The line is in the water and nothing has bitten: no nibble, no hook, no reel-in, no minigame. The only part of fishing an
+    /// interrupt may stop (<see cref="StopRules"/>); the fish tool pulls the line in when it is stopped there.
+    /// </summary>
+    internal static bool FishWaitingForBite(Farmer p) =>
+        p.CurrentTool is FishingRod rod && rod.isFishing && !rod.isNibbling && !rod.hit && !rod.isReeling && !rod.pullingOutOfWater &&
+        !rod.fishCaught && !rod.showingTreasure && Game1.activeClickableMenu == null;
+
+    /// <summary>Pull in a line that waits for a bite, the way using the rod again does (the game's own entry point).</summary>
+    private static void ReelInIfWaiting()
+    {
+        if (FishWaitingForBite(P) && P.CurrentTool is FishingRod rod)
+            rod.DoFunction(Loc, (int)rod.bobber.X, (int)rod.bobber.Y, 1, P);
+    }
+
     /// <summary>Called every tick of every seat's screen; drives the BobberBar only while that seat runs the fish tool.</summary>
     public static void FishingTick(AgentRuntime rt)
     {
@@ -326,29 +341,38 @@ public static partial class AgentTools
         var total = Snapshot();
         string stop = "";
         int casts = 0, caught = 0, landOnLand = 0;
-        for (int n = 1; n <= tries; n++)
+        // stopped by an interrupt while the line waits for a bite: say what the earlier casts brought in (the day's record counts it)
+        c.Progress = () => $"So far: {casts} cast(s), {caught} fish.\n" + (Diff(total) is { Length: > 0 } got ? got : "Nothing was added to your inventory.");
+        try
         {
-            // Level-up and other menus after a catch close on their own (AutoHandleOverlays); wait for them.
-            for (int t = 0; t < 600 && Game1.activeClickableMenu != null; t++)
-                yield return null;
-            if (Game1.activeClickableMenu != null) { stop = "a menu is still open"; break; }
-            if (Game1.currentLocation != loc) { stop = "you left the map"; break; }
-            if (Game1.timeOfDay >= FishCutoffTime) { stop = $"it is {WorldText.FormatTime(Game1.timeOfDay)}, too late for another cast"; break; }
-            if (P.Stamina <= FishMinEnergy) { stop = $"energy is low ({(int)P.Stamina})"; break; }
-            if (FreeSlots() == 0) { stop = "the inventory is full"; break; }
+            for (int n = 1; n <= tries; n++)
+            {
+                // Level-up and other menus after a catch close on their own (AutoHandleOverlays); wait for them.
+                for (int t = 0; t < 600 && Game1.activeClickableMenu != null; t++)
+                    yield return null;
+                if (Game1.activeClickableMenu != null) { stop = "a menu is still open"; break; }
+                if (Game1.currentLocation != loc) { stop = "you left the map"; break; }
+                if (Game1.timeOfDay >= FishCutoffTime) { stop = $"it is {WorldText.FormatTime(Game1.timeOfDay)}, too late for another cast"; break; }
+                if (P.Stamina <= FishMinEnergy) { stop = $"energy is low ({(int)P.Stamina})"; break; }
+                if (FreeSlots() == 0) { stop = "the inventory is full"; break; }
 
-            yield return WaitIdle(300);
-            if (P.UsingTool)
-                P.completelyStopAnimatingOrDoingAction();
+                yield return WaitIdle(300);
+                if (P.UsingTool)
+                    P.completelyStopAnimatingOrDoingAction();
 
-            var report = new FishCastReport();
-            yield return FishCast(n, tries, slot, spot, added, report);
-            casts++;
-            lines.Add(report.Text);
-            if (report.Caught) caught++;
-            landOnLand = report.Land ? landOnLand + 1 : 0;
-            if (report.Fatal) { stop = "the cast could not be played out"; break; }
-            if (landOnLand >= 2) { stop = "two casts in a row landed on land; look for another spot"; break; }
+                var report = new FishCastReport();
+                yield return FishCast(n, tries, slot, spot, added, report);
+                casts++;
+                lines.Add(report.Text);
+                if (report.Caught) caught++;
+                landOnLand = report.Land ? landOnLand + 1 : 0;
+                if (report.Fatal) { stop = "the cast could not be played out"; break; }
+                if (landOnLand >= 2) { stop = "two casts in a row landed on land; look for another spot"; break; }
+            }
+        }
+        finally
+        {
+            ReelInIfWaiting(); // only an interrupt leaves the line in the water
         }
 
         var sb = new StringBuilder();

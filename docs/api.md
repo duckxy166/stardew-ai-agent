@@ -15,12 +15,13 @@ nothing else in the mod is a public contract.
 | `/ui/dialogue-box.png`, `/ui/menu-box.png` | The game's dialogue box and small menu box, cut from the menu texture the game has loaded (a recolour mod shows too), as 9-slice images (64 px and 20 px slices) for the overlay strip. `503` until the game has loaded it |
 | `/ui/Kanit-SemiBold.ttf` | The overlay strip's font (SIL Open Font License, `assets/fonts/OFL.txt`) |
 | `/api/contract` | What a client can rely on: `apiVersion`, `modVersion`, every tool (`name`, `instant`, `instantFor`), every reason code, and the timing to fit client timeouts to (`maxHeldSeconds`, `thinkTimeoutSeconds`, `actionTimeoutSeconds`). See [Versions](#versions) |
-| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
+| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time and whether an AI is attached to it (`connected`), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
 | `/api/control` | [Run control](#run-control): `POST {"action": "pause" \| "resume" \| "stop_after_day" \| "stop_now" \| "clear_stop"}`; `GET` reads the flags |
 | `/api/feed?after=N` | The live log feed the overlay reads: state, thought language, meta and every log entry after id `N` |
 | `/api/days` | The day numbers that have a log |
 | `/api/day?n=N` | One day's log entries and every AI seat's diary (what the replay reads) |
 | `/api/memory` | Each AI seat's lessons, plan and notes (what `journal` wrote) |
+| `/api/day_record?player=p2&day=13` | What that farmer really did that day, from the day's log: `record` (one line per thing done, in order, then an `In all:` line) and `totals` (that last line alone). It names the items given to and received from other farmers, chest puts and takes (whose chest), and how many of a harvest came from another farmer's plot. `day` defaults to today. go_to_bed shows the same record when it asks for the journal |
 | `/api/relationships` | Every AI farmer's friendships (hearts, birthdays, gift tastes found out) |
 | `/api/briefing?seat=p1` | Morning briefing of one AI seat: overnight results, shipping by item, mail, weather, farm |
 | `/api/stats` | Daily stats: the days that have a `stats_NNN.json`; `?n=3` returns day 3 of every AI seat |
@@ -109,6 +110,13 @@ the other seats add `_p2`, `_p3`:
 `apiVersion` (in `/api/contract` and `/api/state`) goes up when an endpoint, a result field or a timing rule changes in a
 way a client has to know about. Adding a tool or a field does not raise it. A client checks it once at startup instead of
 guessing from missing fields. The MCP `initialize` reply reports the mod's version (`manifest.json`) as `serverInfo.version`.
+
+- **2**: `/api/day_record` added. A seat's `connected` turns false again when its MCP client ends the session (`DELETE`) or
+  cannot take an answer because it is gone, and such a seat no longer holds the world while it "thinks"; any request
+  attaches it again. `go_to_bed` refuses until a journal is written after the farmer's last action of the day (not only
+  once a day). A farmer called while asleep stays in bed (`Still in bed:`); `go_to_bed` again lies down without a new
+  journal. `wait` at a festival ends when the festival moves on; `fish` can be stopped while its line waits for a bite.
+- **1**: the first published contract.
 
 ## Browser pages
 

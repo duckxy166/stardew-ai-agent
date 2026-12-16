@@ -13,6 +13,12 @@ public partial class CallContext
     public string Result = "";
     public bool Ok = true;
 
+    /// <summary>
+    /// How far the running tool got, for when it is stopped before it finishes (an interrupt): added under the stop's text, so
+    /// the AI and the day's record keep what was already done. Null when the tool says nothing.
+    /// </summary>
+    public System.Func<string>? Progress;
+
     public void Fail(string message)
     {
         Ok = false;

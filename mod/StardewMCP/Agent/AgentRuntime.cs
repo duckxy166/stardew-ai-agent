@@ -99,6 +99,9 @@ public class AgentRuntime
     /// <summary>Holds the first action of a new task until the seat has said why with think. See ThinkGate.cs.</summary>
     public ThinkGate Think { get; } = new();
 
+    /// <summary>Whether go_to_bed needs a new journal: one written after the farmer's last action of the day. See BedJournal.cs.</summary>
+    public BedJournal Bed { get; } = new();
+
     /// <summary>What the farmer walked past during the running action (forage, spots to dig...). See <see cref="Sightings"/>.</summary>
     public SightLog Sights { get; } = new();
 
@@ -183,6 +186,7 @@ public class AgentRuntime
                 call.Answer(false, text, outcome);
         Guard = new LoopGuard(Config, Log, _monitor);
         Think.Reset();
+        Bed.Reset();
         Story = new StoryWatcher();
         Sights.Clear();
         Thefts.Clear();
@@ -368,6 +372,9 @@ public class AgentRuntime
                     return;
                 }
 
+                // the farmer did something: a journal written before it no longer covers the day (go_to_bed asks for a new one)
+                if (!call.Instant && call.FromAgent && Context.IsWorldReady)
+                    _rt.Bed.Acted(call.Tool.Name, AgentLog.FarmDay, WorldText.FormatTime(Game1.timeOfDay));
                 _stack.Push(call.Tool.Run(call.Args, _ctx));
             }
             catch (Exception ex)
@@ -443,13 +450,16 @@ public class AgentRuntime
         public bool Interrupt(string result)
         {
             if (Current == null || Current.Instant) return false;
+            string progress = "";
+            try { progress = _ctx?.Progress?.Invoke() ?? ""; }
+            catch (Exception ex) { _rt._monitor.Log($"Tool {Current.Tool.Name} could not say how far it got: {ex.Message}", LogLevel.Warn); }
             while (_stack.Count > 0)
             {
                 try { (_stack.Pop() as IDisposable)?.Dispose(); }
                 catch (Exception ex) { _rt._monitor.Log($"Tool {Current.Tool.Name} failed while being interrupted: {ex.Message}", LogLevel.Warn); }
             }
             _ctx!.Ok = true;
-            _ctx.Result = result;
+            _ctx.Result = progress.Length > 0 ? result + "\n" + progress : result;
             Finish();
             return true;
         }

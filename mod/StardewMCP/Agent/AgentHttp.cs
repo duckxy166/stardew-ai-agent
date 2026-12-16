@@ -136,6 +136,9 @@ public class AgentHttp
                     await HandleMcp(req, res, seat);
                 else
                 {
+                    // DELETE: the client ends its session. Its seat no longer holds the world while "thinking" (SeatContact).
+                    if (req.HttpMethod == "DELETE" && seat.Contact.Ended())
+                        Detached(seat, "its MCP client ended the session");
                     res.StatusCode = req.HttpMethod == "DELETE" ? 200 : 405;
                     res.Close();
                 }
@@ -214,6 +217,9 @@ public class AgentHttp
                 case "/api/memory":
                     await Json(res, Players.Slots.Where(s => s.Role == SeatRole.Ai).ToDictionary(s => s.Id, s => _log.ReadMemory(s.Id)));
                     return;
+                case "/api/day_record":
+                    await DayRecordReply(req, res);
+                    return;
                 case "/api/release_freeze" when req.HttpMethod == "POST":
                     await ReleaseFreeze(req, res);
                     return;
@@ -238,6 +244,35 @@ public class AgentHttp
             _monitor.Log($"HTTP error: {ex.Message}", LogLevel.Warn);
             try { res.StatusCode = 500; res.Close(); } catch { }
         }
+    }
+
+    // ------------------------------------------------------------------ the day record
+
+    /// <summary>
+    /// GET /api/day_record?player=p2&amp;day=13: what that farmer really did on that farm day (<see cref="DayRecord"/>), as
+    /// {ok, player, day, record, totals}. day defaults to today. Read from the day's log file; the game is not touched.
+    /// </summary>
+    private async Task DayRecordReply(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        var player = req.QueryString["player"] is { Length: > 0 } p ? p : "p1";
+        if (Players.ById(player) is not { Role: SeatRole.Ai })
+        {
+            await Json(res, new { ok = false, text = $"Unknown AI seat \"{player}\"; use p1, p2 or p3" });
+            return;
+        }
+        int day = int.TryParse(req.QueryString["day"], out var d) ? d : (Players.Host.State as ScreenState)?.Day ?? 0;
+        if (day <= 0)
+        {
+            await Json(res, new { ok = false, text = "Give day=N: no save is loaded" });
+            return;
+        }
+        var lines = _log.DayLines(day);
+        await Json(res, new
+        {
+            ok = true, player, day,
+            record = DayRecord.Record(lines, player, AgentLog.FarmerName),
+            totals = DayRecord.Totals(lines, player, AgentLog.FarmerName)
+        });
     }
 
     // ------------------------------------------------------------------ release the freeze (#22)
@@ -344,10 +379,37 @@ public class AgentHttp
         SessionBreaks.Observe(seat.Id, root, req.QueryString["breaks"]); // "initialize" starts a session; /mcp?breaks=1 opts in (#30)
         seat.ReplyWithinSeconds = int.TryParse(req.QueryString["reply_within"], out var within) ? within : 0; // agy gives up after 3 minutes
 
-        var reply = await _mcp.Handle(root, new McpSeat(seat));
-        if (reply.Body == null) { res.StatusCode = reply.Status; res.Close(); return; }
-        if (reply.SessionId != null) res.Headers["Mcp-Session-Id"] = reply.SessionId;
-        await Json(res, reply.Body);
+        long ticket = seat.Contact.Begin();
+        bool delivered = true;
+        try
+        {
+            var reply = await _mcp.Handle(root, new McpSeat(seat));
+            if (reply.Body == null) { res.StatusCode = reply.Status; res.Close(); return; }
+            if (reply.SessionId != null) res.Headers["Mcp-Session-Id"] = reply.SessionId;
+            await Json(res, reply.Body);
+        }
+        catch (Exception ex) when (ex is HttpListenerException or IOException or ObjectDisposedException)
+        {
+            // the client went away while its call ran (its session ended, its process was stopped): nobody reads this answer
+            delivered = false;
+        }
+        finally
+        {
+            if (seat.Contact.Finish(ticket, delivered))
+                Detached(seat, "its answer could not be delivered (the client is gone)");
+        }
+    }
+
+    /// <summary>A seat's AI is no longer attached: say so in the SMAPI log and the day's log (written on the game thread).</summary>
+    private void Detached(PlayerSlot seat, string why)
+    {
+        _monitor.Log($"{seat.Id}: no AI attached any more, {why}; it no longer holds the world until it calls again.", LogLevel.Info);
+        _ = GameThread.Host.Run<bool>(() =>
+        {
+            if (Context.IsWorldReady)
+                seat.Runtime.Log.Add("system", text: $"{seat.Id}: no AI attached any more ({why}): not freezing the world for it until it calls again");
+            return true;
+        }, TimeSpan.FromSeconds(30)).ContinueWith(_ => { }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
     // ------------------------------------------------------------------ helpers
