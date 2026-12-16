@@ -103,11 +103,14 @@ public static partial class AgentTools
         p.CurrentTool is FishingRod rod && rod.isFishing && !rod.isNibbling && !rod.hit && !rod.isReeling && !rod.pullingOutOfWater &&
         !rod.fishCaught && !rod.showingTreasure && Game1.activeClickableMenu == null;
 
-    /// <summary>Pull in a line that waits for a bite, the way using the rod again does (the game's own entry point).</summary>
+    /// <summary>
+    /// Take in a line that waits for a bite with the game's own end of a cast (<see cref="FishingRod.doneFishing"/>, bait kept).
+    /// It acts at once (its net event is polled locally) and frees the farmer, so the next action never starts mid-animation.
+    /// </summary>
     private static void ReelInIfWaiting()
     {
         if (FishWaitingForBite(P) && P.CurrentTool is FishingRod rod)
-            rod.DoFunction(Loc, (int)rod.bobber.X, (int)rod.bobber.Y, 1, P);
+            rod.doneFishing(P, consumeBaitAndTackle: false);
     }
 
     /// <summary>Called every tick of every seat's screen; drives the BobberBar only while that seat runs the fish tool.</summary>
