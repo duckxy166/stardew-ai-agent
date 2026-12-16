@@ -32,15 +32,11 @@ public class PlayerSlot
     public long LastTick;
     private readonly Stopwatch _sinceTick = new();
 
-    /// <summary>Whether an AI is attached to this seat (<see cref="SeatContact"/>); only connected AIs can hold the world frozen.</summary>
-    public SeatContact Contact { get; } = new();
+    /// <summary>True once an MCP client (or the built-in brain) has played this seat: stats, bedtime warnings, heart events.</summary>
+    public volatile bool Connected;
 
-    /// <summary>True while an AI is attached to this seat: from its first call until its client is gone (<see cref="Contact"/>).</summary>
-    public bool Connected
-    {
-        get => Contact.Connected;
-        set => Contact.Connected = value;
-    }
+    /// <summary>Whether a client is attached right now (<see cref="SeatContact"/>); only an attached seat holds the world frozen.</summary>
+    public SeatContact Contact { get; } = new();
 
     /// <summary>Set by <see cref="WorldClock"/> when this AI thought longer than the configured timeout.</summary>
     public volatile bool TimedOut;
@@ -83,6 +79,7 @@ public class PlayerSlot
     public void MarkContact()
     {
         Connected = true;
+        Contact.Mark();
         TimedOut = false;
         _releasedDay = 0;
     }

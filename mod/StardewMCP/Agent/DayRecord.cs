@@ -62,7 +62,7 @@ public static class DayRecord
         ["quest_completed"] = "finished the quest", ["quest_failed"] = "failed the quest", ["bundle_completed"] = "completed the bundle"
     };
 
-    private const string Harvested = "harvested or picked up", OthersCrops = "took from others' plots";
+    private const string Harvested = "harvested or picked up", OthersCrops = "harvested others' plants";
 
     /// <summary>Words whose things are listed with their numbers ("24 Potato"); the rest are listed by name.</summary>
     private static readonly HashSet<string> WithCounts = new()
@@ -192,9 +192,11 @@ public static class DayRecord
         {
             if (e.Player != player)
             {
-                // the one thing of another farmer's day that is this farmer's too: an item handed to it
+                // what of another farmer's day is this farmer's too: an item handed to it, and what it did at this farmer's chest
                 if (e.Kind == "give" && ArgStr(e.Args, "to") == player && Handed.Match(e.Text) is { Success: true } h)
                     outList.Add((e, new List<Fact> { Fact.Of("got", $"{h.Groups[2].Value} from {Name(e.Player)}", int.Parse(h.Groups[1].Value)) }));
+                else if (e.Kind == "chest" && ArgStr(e.Args, "owner") == player && ChestFacts(e, player, Name, Name(e.Player)) is { Count: > 0 } atMine)
+                    outList.Add((e, atMine));
                 continue;
             }
             if (e.Kind == "action")
@@ -206,7 +208,7 @@ public static class DayRecord
             {
                 var item = ArgStr(e.Args, "item");
                 if (!taken.TryGetValue(item, out var owners)) taken[item] = owners = new Tally();
-                owners.Add($"{Name(ArgStr(e.Args, "victim"))}'s plot", 1);
+                owners.Add(Name(ArgStr(e.Args, "victim")), 1); // one entry per plant (a plant can give more than one item)
                 continue;
             }
             var facts = EntryFacts(e, player, Name);
@@ -221,7 +223,7 @@ public static class DayRecord
                         if (harvest != null && harvest.Things.N.ContainsKey(item))
                             harvest.From[item] = owners;
                         else
-                            foreach (var o in owners.Keys) leftover.Things.Add($"{item} from {o}", owners.N[o]);
+                            foreach (var o in owners.Keys) leftover.Things.Add($"{item} ({o}'s)", owners.N[o]);
                     }
                     if (!leftover.Things.Empty) facts.Add(leftover);
                 }
@@ -262,6 +264,9 @@ public static class DayRecord
             facts.Add(new Fact { Words = "got from the water", Things = got });
             return facts;
         }
+        // stopped before it finished: a pick still says what it put in the inventory (the action's progress line)
+        if (interrupted && Picked.Contains(tool))
+            return Gained(text) is { Empty: false } got ? new List<Fact> { new() { Words = Harvested, Things = got } } : none;
         if (interrupted)
             return Counted.ContainsKey(tool) ? new List<Fact> { Fact.Of("was interrupted, result unknown, during", tool) } : none;
         if (Counted.TryGetValue(tool, out var c))
@@ -288,7 +293,8 @@ public static class DayRecord
     }
 
     /// <summary>"put in your chest: 30 Pumpkin" / "took from ฟ้า's chest: 5 Coal", from the chest ledger's entry.</summary>
-    private static List<Fact> ChestFacts(Entry e, string player, Func<string, string> name)
+    /// <param name="by">Another farmer who did it at this farmer's chest ("ส้ม took from your chest: 5 Coal"); null: the farmer itself.</param>
+    private static List<Fact> ChestFacts(Entry e, string player, Func<string, string> name, string? by = null)
     {
         var facts = new List<Fact>();
         if (e.Args.ValueKind != JsonValueKind.Object || !e.Args.TryGetProperty("changes", out var changes) || changes.ValueKind != JsonValueKind.Array)
@@ -301,7 +307,7 @@ public static class DayRecord
             var item = ArgStr(ch, "item");
             int count = ch.TryGetProperty("count", out var cv) && cv.ValueKind == JsonValueKind.Number && cv.TryGetInt32(out var k) ? k : 0;
             if (item.Length == 0 || count <= 0 || action is not ("put" or "took")) continue;
-            var words = action == "put" ? $"put in {whose}" : $"took from {whose}";
+            var words = (by != null ? by + " " : "") + (action == "put" ? $"put in {whose}" : $"took from {whose}");
             var f = facts.FirstOrDefault(x => x.Words == words);
             if (f == null) facts.Add(f = new Fact { Words = words });
             f.Things.Add(item, count);
@@ -311,9 +317,7 @@ public static class DayRecord
 
     // ------------------------------------------------------------------ facts to text
 
-    private static bool IsChest(string words) =>
-        words.EndsWith(" chest", StringComparison.Ordinal) &&
-        (words.StartsWith("put in ", StringComparison.Ordinal) || words.StartsWith("took from ", StringComparison.Ordinal));
+    private static bool IsChest(string words) => words.EndsWith(" chest", StringComparison.Ordinal);
 
     private static string Things(Fact f)
     {
@@ -327,7 +331,7 @@ public static class DayRecord
         {
             var s = counts ? $"{f.Things.N[k]} {k}" : k;
             if (f.From.TryGetValue(k, out var owners) && !owners.Empty)
-                s += " (" + string.Join(", ", owners.Keys.Select(o => $"{owners.N[o]} from {o}")) + ")";
+                s += " (" + string.Join(", ", owners.Keys.Select(o => $"{owners.N[o]} {(owners.N[o] == 1 ? "plant was" : "plants were")} {o}'s")) + ")";
             return s;
         }));
         return $"{words}: {(listed.Length > 0 ? listed : "nothing")}";

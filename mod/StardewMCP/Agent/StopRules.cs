@@ -55,6 +55,17 @@ public static class StopRules
 public readonly record struct FestivalPhase(bool On, string Script, bool Control, string? ControlId)
 {
     public static readonly FestivalPhase None = new(false, "", false, null);
+
+    /// <summary>The festival's free time or another part the farmer plays (it can move): a wait there may be stopped.</summary>
+    public bool FreeTime => On && Control;
+
+    /// <summary>
+    /// From the game: an event is up (<paramref name="eventUp"/>) and it is a festival, its id and the identity of its running
+    /// script (the main event's script replaces the set-up's when Lewis starts it), and whether the farmer can move
+    /// (Event.playerControlSequence, with its id). Anything but a festival is <see cref="None"/>.
+    /// </summary>
+    public static FestivalPhase Of(bool eventUp, bool isFestival, string id, int scriptIdentity, bool control, string? controlId) =>
+        eventUp && isFestival ? new FestivalPhase(true, $"{id}#{scriptIdentity}", control, controlId) : None;
 }
 
 /// <summary>

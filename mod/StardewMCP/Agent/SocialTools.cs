@@ -183,6 +183,13 @@ public static class SocialTools
         if (slot != null) Deliver(slot, line);
     }
 
+    /// <summary>The seat's messages as <see cref="TakeMail"/> shows them, left in place (for the log line of a sleeper's wake).</summary>
+    public static string PeekMail(string player)
+    {
+        if (!Inbox.TryGetValue(player, out var q) || q.IsEmpty) return "";
+        return "Messages:" + string.Concat(q.ToArray().TakeLast(MaxMailLines).Select(l => "\n  " + l));
+    }
+
     /// <summary>Messages for this seat since its last tool result, as a compact block ("" when none).</summary>
     public static string TakeMail(string player)
     {

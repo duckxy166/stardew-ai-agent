@@ -141,9 +141,9 @@ public class DayRecordTests
             E(new { gameTime = "07:10", tool = "harvest_all", text = "Harvested 3 of 3 ready tiles on Farm.\nInventory change: Carrot +3" }),
         };
         var text = DayRecord.Record(day, "p1", NameOf);
-        Assert.Contains("- 07:10 Farm: harvested or picked up: 3 Carrot (2 from ฟ้า's plot)", text);
+        Assert.Contains("- 07:10 Farm: harvested or picked up: 3 Carrot (2 plants were ฟ้า's)", text);
         Assert.DoesNotContain("(52,21)", text);
-        Assert.Contains("harvested or picked up: 3 Carrot (2 from ฟ้า's plot)", text.Split('\n')[^1]);
+        Assert.Contains("harvested or picked up: 3 Carrot (2 plants were ฟ้า's)", text.Split('\n')[^1]);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class DayRecordTests
             E(new { gameTime = "07:20", tool = "harvest", text = "Harvested 1 of 1.\nInventory change: Parsnip +1" }),
         };
         var text = DayRecord.Record(day, "p1", NameOf);
-        Assert.Contains("took from others' plots: 1 Potato from ฟ้า's plot", text);
+        Assert.Contains("harvested others' plants: 1 Potato (ฟ้า's)", text);
         Assert.Contains("- 07:20 Farm: harvested or picked up: 1 Parsnip", text);
         Assert.DoesNotContain("Parsnip (", text); // the theft of the earlier action is not carried over
     }
@@ -173,5 +173,36 @@ public class DayRecordTests
                            "So far: 2 cast(s), 1 fish.\nInventory change: Sardine +1" }),
         };
         Assert.Contains("- 16:00 Beach: fished, 2 casts; got from the water: 1 Sardine", DayRecord.Record(day, "p1", NameOf));
+    }
+
+    [Fact]
+    public void An_interrupted_harvest_keeps_what_it_put_in_the_inventory()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "08:00", tool = "harvest_all",
+                    text = "Interrupted: your harvest_all was stopped at Farm (60,20) before it finished, because ฟ้า mentioned you in chat.\n" +
+                           "Inventory change: Potato +5" }),
+            E(new { gameTime = "08:10", tool = "use_tool", text = "Interrupted: your use_tool was stopped at Farm (61,20) before it finished, because rain." }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("- 08:00 Farm: harvested or picked up: 5 Potato", text);
+        Assert.DoesNotContain("use_tool", text); // nothing came of it
+    }
+
+    [Fact]
+    public void A_farmer_is_told_what_others_did_at_its_chest()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "13:00", player = "p2", kind = "chest", text = "ฟ้า took 5 Coal from ส้ม's chest",
+                    args = new { owner = "p1", changes = new object[] { new { action = "took", item = "Coal", count = 5 }, new { action = "put", item = "Stone", count = 3 } } } }),
+            E(new { gameTime = "13:10", player = "p2", kind = "chest", text = "ฟ้า put 2 Wood into their own chest",
+                    args = new { owner = "p2", changes = new object[] { new { action = "put", item = "Wood", count = 2 } } } }),
+        };
+        var mine = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("- 13:00 Farm: ฟ้า took from your chest: 5 Coal; ฟ้า put in your chest: 3 Stone", mine);
+        Assert.DoesNotContain("Wood", mine); // her own chest: not ส้ม's business
+        Assert.Contains("ฟ้า took from your chest: 5 Coal", mine.Split('\n')[^1]);
     }
 }

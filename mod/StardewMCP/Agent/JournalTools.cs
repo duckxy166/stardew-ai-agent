@@ -44,8 +44,8 @@ public static class JournalTools
             Name = "journal",
             Description = "Write your journal: your memory across days. A diary, the lessons you learned today and your plan. " +
                           "At the start of every later day you get your lessons, plan and notes back, so write what future you needs to know. " +
-                          "Costs no game time. Write it when your day is done, after your last action: go_to_bed refuses until a journal is written " +
-                          "after everything you did today, and tells you what you really did. " +
+                          "Costs no game time. go_to_bed refuses until a journal written after your last action of the day exists; " +
+                          "its refusal lists what you did that day, from the game's log. " +
                           "Calling it again the same day replaces that day's diary and lessons and updates the plan. " +
                           "Write optional self and people to record who you are becoming and what you think of the others on the farm.",
             Schema = AgentTools.Obj(new

@@ -257,7 +257,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "go_to_bed",
-                Description = "Walk home to your bed and sleep. Night, and the next day, start only once every farmer is in bed; until then you lie awake in bed. Write today's journal first, after your last action of the day (the journal tool: diary, lessons and plan); go_to_bed refuses until it is written, and again when you did something after writing it. Woken in bed, you can answer and lie down again without a new journal. Crops grow and shipped items are sold overnight.",
+                Description = "Walk home to your bed and sleep. Night, and the next day, start only once every farmer is in bed; until then you lie awake in bed. Refuses until a journal (the journal tool) is written after your last action of the day. In bed, only someone talking to you (an @mention) reaches you: you hear it still lying ready for the night; go_to_bed then lies on in bed with no walk and no journal check, and any other action gets you up first. Crops grow and shipped items are sold overnight.",
                 Schema = Obj(new { reason = Str(ReasonDesc) }, "reason"),
                 Run = GoToBed
             }
@@ -594,6 +594,13 @@ public static partial class AgentTools
             if (partial < 0 && (dn.Contains(name) || n.Contains(name))) partial = i;
         }
         return partial;
+    }
+
+    /// <summary>What an action has added to or taken from the inventory since now, for its interrupt text (CallContext.Progress).</summary>
+    internal static Func<string> InventoryProgress()
+    {
+        var before = Snapshot();
+        return () => Diff(before);
     }
 
     private static Dictionary<string, int> Snapshot() =>
@@ -1470,13 +1477,22 @@ public static partial class AgentTools
 
     private static IEnumerator GoToBed(JsonElement a, CallContext c)
     {
+        // Still lying ready for the night (someone talked to it and it lies on, SleepRules): no walk, no checks, back to waiting.
+        bool stillInBed = Perception.SleepCheckCancelable() && P.isInBed.Value;
+        if (stillInBed)
+        {
+            Rt.Log.Add("system", text: "Lying on in bed, still ready for the night");
+            yield return SleepUntilMorning(c, P.Money);
+            yield break;
+        }
+
         // A journal written after the farmer's last action of the day (BedJournal.cs); the refusal hands over the day's real
         // record so the diary is written from the log, not from memory (Season 1: a diary had ส้ม at the egg festival).
         if (Rt.Bed.Refusal(AgentLog.FarmDay, Rt.Log.HasJournal(AgentLog.FarmDay)) is { } notYet)
         {
             var record = Rt.Log.DayRecord(AgentLog.FarmDay);
             c.Fail(Reasons.NotReady, notYet + (record.Length > 0
-                ? "\nWhat you really did today, from the game's log (write your diary from this):\n" + record
+                ? "\nWhat you did today, from the game's log:\n" + record
                 : "\nThe game's log has nothing done by you today."));
             yield break;
         }
@@ -1494,14 +1510,19 @@ public static partial class AgentTools
             yield break;
         }
 
-        int dayBefore = Game1.Date.TotalDays;
         int moneyBefore = P.Money;
         Professions.ResolveDefaults(Rt, P, "not chosen before bed");
         Naming.ResolveDefaults(Rt, "not named before bed");
         var lie = new CallContext();
         yield return LieDown(lie, first: true);
         if (!lie.Ok) { c.Fail(lie.Reason ?? Reasons.NoPath, lie.Result ?? "Couldn't get to bed."); yield break; }
+        yield return SleepUntilMorning(c, moneyBefore);
+    }
 
+    /// <summary>In bed and ready for the night: wait for the new day, clicking through the end-of-day screens.</summary>
+    private static IEnumerator SleepUntilMorning(CallContext c, int moneyBefore)
+    {
+        int dayBefore = Game1.Date.TotalDays;
         // Wait for the new day; click through end-of-day screens.
         var menuWatch = new UnknownMenuWatch(); // an unexpected menu open for 10 s is closed (RunControl.cs)
         int outOfBed = 0;
@@ -1548,16 +1569,17 @@ public static partial class AgentTools
         }
         finally
         {
-            // Stopped while waiting for the others (Perception's interrupt disposes this coroutine): no longer ready for the night,
-            // the way the ready check's Cancel button does it, so the night waits for this farmer's answer. It stays lying in bed:
-            // go_to_bed again lies down where it is. Never once the night has begun (the check is no longer cancelable then).
-            if (Game1.activeClickableMenu is ReadyCheckDialog { checkName: "sleep" } check && check.isCancelable())
+            // Ended while waiting for the others: to lie on in bed (a woken sleeper's go_to_bed, SleepRules), the ready check stays
+            // open; otherwise the farmer gets up the way the ready check's Cancel button does it. Never once the night has begun
+            // (the check is no longer cancelable then).
+            if (Game1.activeClickableMenu is ReadyCheckDialog { checkName: "sleep" } check && check.isCancelable() && !Rt.StayInBed)
             {
                 check.cancel();
                 Briefing.Unseal();
                 Rt.Stats.OnSleepCancelled();
-                Rt.Log.Add("system", text: "Awake in bed: no longer ready for the night");
+                Rt.Log.Add("system", text: "Got out of bed");
             }
+            Rt.StayInBed = false;
         }
 
         if (Game1.Date.TotalDays <= dayBefore) { Briefing.Unseal(); c.Fail("Tried to sleep but the day did not change."); yield break; }

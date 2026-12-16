@@ -250,7 +250,7 @@ public class AgentHttp
 
     /// <summary>
     /// GET /api/day_record?player=p2&amp;day=13: what that farmer really did on that farm day (<see cref="DayRecord"/>), as
-    /// {ok, player, day, record, totals}. day defaults to today. Read from the day's log file; the game is not touched.
+    /// {ok, player, day, logFile, record, totals}. day defaults to today. Read from the day's log file; the game is not touched.
     /// </summary>
     private async Task DayRecordReply(HttpListenerRequest req, HttpListenerResponse res)
     {
@@ -270,6 +270,7 @@ public class AgentHttp
         await Json(res, new
         {
             ok = true, player, day,
+            logFile = _log.DayFile(day), // the runner checks it reads the same log folder
             record = DayRecord.Record(lines, player, AgentLog.FarmerName),
             totals = DayRecord.Totals(lines, player, AgentLog.FarmerName)
         });
@@ -384,14 +385,10 @@ public class AgentHttp
         try
         {
             var reply = await _mcp.Handle(root, new McpSeat(seat));
-            if (reply.Body == null) { res.StatusCode = reply.Status; res.Close(); return; }
-            if (reply.SessionId != null) res.Headers["Mcp-Session-Id"] = reply.SessionId;
-            await Json(res, reply.Body);
-        }
-        catch (Exception ex) when (ex is HttpListenerException or IOException or ObjectDisposedException)
-        {
-            // the client went away while its call ran (its session ended, its process was stopped): nobody reads this answer
-            delivered = false;
+            // only a write that fails under a closed connection means the client has gone (its session ended, its process was
+            // stopped); an error while handling the call is not that and goes to the error handler as before
+            delivered = await McpTransport.TrySend(res, reply.Status,
+                                                   reply.Body == null ? null : JsonSerializer.Serialize(reply.Body, AgentLog.Json), reply.SessionId);
         }
         finally
         {
@@ -475,6 +472,8 @@ public class AgentHttp
                     brain = Brain.Brains.Describe(s.Id),
                     active = s.Active,
                     connected = s.Connected,
+                    attached = s.Contact.Attached,
+                    wokenInBed = s.Runtime.WakeUnheard,
                     state = s.State,
                     action = s.Runtime.CurrentTool,
                     thinkingSeconds = WorldClock.ThinkingSeconds(s),

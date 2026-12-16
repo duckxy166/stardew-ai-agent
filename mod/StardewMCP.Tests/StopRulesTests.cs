@@ -83,4 +83,19 @@ public class StopRulesTests
         for (int i = 1; i < 420; i++) Assert.Null(wait.Tick(FreeTime, true));
         Assert.StartsWith("the time you meant to wait has passed", wait.Tick(FreeTime, true));
     }
+
+    // the phase Perception and wait read from the game (CalendarTools.FestivalNow)
+    [Fact]
+    public void A_festival_phase_comes_from_the_games_event()
+    {
+        Assert.Equal(FestivalPhase.None, FestivalPhase.Of(eventUp: true, isFestival: false, "story", 7, true, null)); // a cutscene
+        Assert.Equal(FestivalPhase.None, FestivalPhase.Of(eventUp: false, isFestival: true, "festival_spring13", 7, true, "eggFestival"));
+        var free = FestivalPhase.Of(true, true, "festival_spring13", 7, true, "eggFestival");
+        var speech = FestivalPhase.Of(true, true, "festival_spring13", 9, false, null);
+        Assert.True(free.FreeTime);
+        Assert.False(speech.FreeTime);
+        Assert.NotEqual(free.Script, speech.Script); // Lewis started the main event: another script
+        Assert.True(StopRules.SafeToStop("wait", false, false, new StopScene(EventUp: true, FestivalFreeTime: free.FreeTime)));
+        Assert.False(StopRules.SafeToStop("wait", false, false, new StopScene(EventUp: true, FestivalFreeTime: speech.FreeTime)));
+    }
 }

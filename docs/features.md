@@ -84,7 +84,7 @@ makes every choice.
 - You can play P1 yourself next to them
 - One shared chat that every player reads, wherever they are; emotes; handing over items (`say`, `emote`, `give`)
 - Each farmer sees what the others are *actually* doing next to what they last said, so lies can be caught
-- Interrupts: an @mention, a gift, someone arriving or entering your house, a theft, rain or crows stop a long action (a fish only while its line waits for a bite, a wait at a festival in its free time); a farmer called while asleep hears it in bed and decides itself whether to sleep on or get up
+- Interrupts: an @mention, a gift, someone arriving or entering your house, a theft, rain or crows stop a long action (a fish only while its line waits for a bite, a wait at a festival in its free time); in bed for the night only an @mention reaches a farmer: it hears it still lying in bed and decides itself whether to sleep on or get up
 - The diary is written last: going to bed needs a journal written after the day's last action, and the game hands over what the farmer really did that day (items given and received, chest puts and takes, whose plot a harvest came from)
 - Ownership: who planted a crop, who placed a chest, and a `theft` record when someone takes what isn't theirs; every chest change is written down, and the owner hears what others put in or took out (in the chest's result and the morning briefing)
 - Marriage between players (`propose`, `answer_proposal`), a bedtime warning when the others wait for you; a message box left open while someone waits in bed is closed after a while

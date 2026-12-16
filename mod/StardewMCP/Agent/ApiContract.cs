@@ -14,8 +14,12 @@ public static class ApiContract
     /// Raised when an endpoint, a result field or a timing rule changes in a way a client has to know about. Adding a tool
     /// or a field does not raise it; renaming or removing one is not allowed anyway (CONTRIBUTING.md, "Don't break").
     /// 1: first version with /api/contract (2026-11).
+    /// 2: camera ready checks and money stats (PR #98).
+    /// 3: GET /api/day_record (the day record moved into the mod); /api/state players[].attached (a client is attached now:
+    ///    only then does the seat hold the world) and wokenInBed; go_to_bed needs a journal written after the last action and
+    ///    a sleeper is reached only by an @mention, staying in bed (2026-12-16).
     /// </summary>
-    public const int ApiVersion = 2;
+    public const int ApiVersion = 3;
 
     /// <summary>Real seconds a non-instant action may run before it fails with <c>timeout</c> (go_to_bed has its own limit).</summary>
     public const int ActionTimeoutSeconds = 6 * 60;

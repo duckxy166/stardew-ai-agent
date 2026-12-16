@@ -284,9 +284,9 @@ public static partial class AgentTools
     /// (<see cref="Event.playerControlSequence"/>, with the game's id of that part: "eggFestival", "eggHunt"...).
     /// </summary>
     internal static FestivalPhase FestivalNow() =>
-        Game1.eventUp && Game1.CurrentEvent is { isFestival: true } ev
-            ? new FestivalPhase(true, $"{ev.id}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(ev.eventCommands)}",
-                                ev.playerControlSequence, ev.playerControlSequenceID)
+        Game1.CurrentEvent is { } ev
+            ? FestivalPhase.Of(Game1.eventUp, ev.isFestival, ev.id, System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(ev.eventCommands),
+                               ev.playerControlSequence, ev.playerControlSequenceID)
             : FestivalPhase.None;
 
     /// <summary>
