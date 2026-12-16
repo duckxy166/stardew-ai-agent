@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace StardewMCP.Agent;
 
 /// <summary>
@@ -18,6 +21,14 @@ public static class StaleMessage
     /// farmer and the box has stayed up <see cref="WaitingSeconds"/> while the world ran. Time the world stood frozen (an AI
     /// thinking, maybe this one reading the box) does not count. Questions are always left for the farmer to answer.
     /// </summary>
+    /// <summary>
+    /// Whether another farmer lies in bed waiting for the night. The camera seat's farmer is parked in bed all day and waits
+    /// for nobody: counted, every message on an AI's screen was closed after 20 s with "another farmer waits in bed", the
+    /// Egg Festival's main event too, line by line (Exp7 integration test, day 13 at 09:40).
+    /// </summary>
+    public static bool OthersWaitingInBed(IEnumerable<(long id, bool inBed)> others, IReadOnlyCollection<long> cameras) =>
+        others.Any(f => f.inBed && !cameras.Contains(f.id));
+
     public static bool ShouldClose(double secondsOpen, double runningSecondsOpen, bool emptyText, bool isQuestion, bool othersWaitingInBed) =>
         !isQuestion && (emptyText ? secondsOpen >= EmptySeconds : othersWaitingInBed && runningSecondsOpen >= WaitingSeconds);
 }

@@ -38,7 +38,9 @@ public static class SleepWaitWatch
         if (!WorldClock.Frozen) open.RunningTicks++;
 
         var text = (box.getCurrentString() ?? "").Replace("\n", " ").Trim();
-        bool othersInBed = !Game1.player.isInBed.Value && Game1.getOnlineFarmers().Any(f => f != Game1.player && f.isInBed.Value);
+        bool othersInBed = !Game1.player.isInBed.Value && StaleMessage.OthersWaitingInBed(
+            Game1.getOnlineFarmers().Where(f => f != Game1.player).Select(f => (f.UniqueMultiplayerID, f.isInBed.Value)),
+            Players.CameraFarmerIds());
         if (box.transitioning || !StaleMessage.ShouldClose(open.Ticks / 60.0, open.RunningTicks / 60.0, text.Length == 0, box.isQuestion, othersInBed))
             return;
 
