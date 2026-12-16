@@ -108,6 +108,8 @@ public class AgentRuntime
     /// <summary>True while an action that lets game time pass is running (or a heart event plays by itself).</summary>
     public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
+    /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
+    public RunningTool Running { get; } = new();
     /// <summary>The call in the action lane (check <see cref="PendingCall.Instant"/>), or null. <see cref="Perception"/> reads it.</summary>
     public PendingCall? CurrentCall => _actionLane.Current;
 
@@ -368,7 +370,8 @@ public class AgentRuntime
                     return;
                 }
 
-                _stack.Push(call.Tool.Run(call.Args, _ctx));
+                using (_rt.Running.Enter(call.Tool.Name))
+                    _stack.Push(call.Tool.Run(call.Args, _ctx));
             }
             catch (Exception ex)
             {
@@ -412,6 +415,7 @@ public class AgentRuntime
                 return;
             }
 
+            using var running = _rt.Running.Enter(Current!.Tool.Name); // whose code moves the money, whichever lane (MoneyWatch)
             try
             {
                 // Run until the coroutine yields a "wait one tick" (null) or finishes.

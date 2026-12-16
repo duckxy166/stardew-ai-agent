@@ -170,15 +170,17 @@ public static class DebugApi
         yield break;
     }
 
-    /// <summary>The game's open co-op ready checks on this screen: name, ready/required, and the festival names Bedtime sets.</summary>
+    /// <summary>The game's open co-op ready checks on this screen: name, ready/required, and on the host the farmers each
+    /// waits for ("everyone" when the game counts every farmer online). The camera farmer must never be listed.</summary>
     private static IEnumerator ReadyChecks(JsonElement a, CallContext c)
     {
-        var f = typeof(StardewValley.Network.NetReady.ReadySynchronizer).GetField("ReadyChecks",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        var keys = f?.GetValue(Game1.netReady) is System.Collections.IDictionary d ? d.Keys.OfType<string>().ToList() : new List<string>();
-        c.Result = $"field {(f == null ? "missing" : "found")}; open: " +
-                   string.Join(", ", keys.Select(k => $"{k} {Game1.netReady.GetNumberReady(k)}/{Game1.netReady.GetNumberRequired(k)}")) +
-                   "; festival names: " + string.Join(", ", Bedtime.FestivalChecks()) +
+        var cameras = Players.CameraFarmerIds();
+        string Who(HashSet<long> ids) => ids.Count == 0 ? "everyone" :
+            string.Join("+", ids.Select(id => (Game1.GetPlayer(id)?.Name ?? id.ToString()) + (cameras.Contains(id) ? "(camera!)" : "")));
+        c.Result = "open: " + string.Join(", ", Bedtime.OpenChecks().Select(k =>
+                       $"{k.name} {Game1.netReady.GetNumberReady(k.name)}/{Game1.netReady.GetNumberRequired(k.name)}" +
+                       (Context.IsMainPlayer ? $" [{Who(k.required)}]" : ""))) +
+                   $"; camera: {string.Join("+", cameras.Select(id => Game1.GetPlayer(id)?.Name))}" +
                    $"; menu: {(Game1.activeClickableMenu is StardewValley.Menus.ReadyCheckDialog r ? r.checkName : "none")}";
         yield break;
     }

@@ -33,7 +33,7 @@ public class ApiContractTests
         var c = ApiContract.Build("0.4.0", SampleTools.All().Values, new[] { "ok" }, new ApiContract.Timing(540, 300, 360));
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(c, Camel));
         var root = doc.RootElement;
-        Assert.Equal(1, root.GetProperty("apiVersion").GetInt32());
+        Assert.Equal(ApiContract.ApiVersion, root.GetProperty("apiVersion").GetInt32());
         Assert.Equal("0.4.0", root.GetProperty("modVersion").GetString());
         var tool = root.GetProperty("tools")[0];
         Assert.True(tool.TryGetProperty("name", out _));

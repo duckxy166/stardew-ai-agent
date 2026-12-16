@@ -59,8 +59,10 @@ from their bedtime to 2:00 AM (about 40 s of real time per game hour while the w
 
 The real hole was P4: nobody puts the camera farmer to bed, so **every** day could only end at 2:00 AM.
 
-Implemented: `Bedtime.Tick` (host, once a second) narrows the "sleep" ready check to the AI seats with
-`Game1.netReady.SetLocalRequiredFarmers` (the movie theater uses the same call). The host-driven new-day
+Implemented: `Bedtime.Tick` (host, once a second) narrows every open co-op ready check to the farmers online minus the
+camera seat with `Game1.netReady.SetLocalRequiredFarmers` (the movie theater uses the same call): sleep, festival
+entry, contests and leaving, the end of a wedding, a movie (whose own ticket-holder list is kept, only the camera taken
+out). The night's own `wakeup` and `ready_for_save` keep every farmer (`ReadyCheckRules`). The host-driven new-day
 sync still carries P4 along, as with the game's dedicated host. And from `BedtimeWarning` (22:00) an AI that is
 not in bed is told once per day that the others are waiting.
 

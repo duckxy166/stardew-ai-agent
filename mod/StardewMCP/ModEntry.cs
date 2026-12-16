@@ -38,6 +38,7 @@ public class ModEntry : Mod
         SplitScreenPatches.Apply(ModManifest, _config);
         SocialTools.Apply(ModManifest);
         Ownership.Apply(ModManifest);
+        MoneyWatch.Apply(ModManifest);
         AgentTools.Apply(ModManifest);
         SoundLog.Apply(ModManifest, _config, _log, Monitor);
         string assetDir = Path.Combine(helper.DirectoryPath, "assets");

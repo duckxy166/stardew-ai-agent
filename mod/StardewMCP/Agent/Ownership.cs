@@ -26,6 +26,7 @@ public static class Ownership
     {
         var harmony = new Harmony(manifest.UniqueID + ".ownership");
         harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.harvest)),
+            prefix: new HarmonyMethod(typeof(Ownership), nameof(Harvest_Prefix)),
             postfix: new HarmonyMethod(typeof(Ownership), nameof(Harvest_Postfix)));
         harmony.Patch(AccessTools.Method(typeof(Chest), nameof(Chest.grabItemFromChest)),
             prefix: new HarmonyMethod(typeof(Ownership), nameof(GrabFromChest_Prefix)));
@@ -47,13 +48,18 @@ public static class Ownership
     /// The place tool left the game's owner at 0, so every chest was "unowned" and เขียว stored a fish in ฟ้า's chest
     /// believing it his own (Season 1 day 6).
     /// </summary>
-    public static string? OwnerOf(SObject obj)
+    public static string? OwnerOf(SObject obj) =>
+        KnownOwnerOf(obj) ?? (obj.Location is { } loc ? ChestLedger.FirstUserOf(loc.NameOrUniqueName, (int)obj.TileLocation.X, (int)obj.TileLocation.Y) : null);
+
+    /// <summary>Like <see cref="OwnerOf(SObject)"/> without the last guess (the first seat that used it): placed by, the game's
+    /// owner, or the house it stands in. Net worth counts only these, so a shared chest is nobody's.</summary>
+    public static string? KnownOwnerOf(SObject obj)
     {
         if (obj.modData.TryGetValue(PlacedByKey, out var seat)) return seat;
         if (SeatOf(obj.owner.Value)?.Id is { } owner) return owner;
         if (obj.Location is FarmHouse house && house.owner is { } farmer && SeatOf(farmer.UniqueMultiplayerID)?.Id is { } home)
             return home;
-        return obj.Location is { } loc ? ChestLedger.FirstUserOf(loc.NameOrUniqueName, (int)obj.TileLocation.X, (int)obj.TileLocation.Y) : null;
+        return null;
     }
 
     /// <summary>Mark a chest or machine as placed by this seat.</summary>
@@ -111,10 +117,19 @@ public static class Ownership
         catch { }
     }
 
-    private static void Harvest_Postfix(Crop __instance, int xTile, int yTile, HoeDirt soil, StardewValley.Characters.JunimoHarvester junimoHarvester, bool __result)
+    private static void Harvest_Prefix(HoeDirt soil, out bool __state) => __state = soil?.readyForHarvest() == true;
+
+    /// <summary>A farmer harvested a plant: counted for its day stats, and a theft when another farmer planted it. Crop.harvest
+    /// returns false for a plant that grows back although it was picked, so whether it was harvested is read from the soil.</summary>
+    private static void Harvest_Postfix(Crop __instance, int xTile, int yTile, HoeDirt soil, StardewValley.Characters.JunimoHarvester junimoHarvester, bool __result, bool __state)
     {
-        if (!__result || junimoHarvester != null || soil == null || OwnerOf(soil) is not { } owner) return;
-        LogTheft("crop", owner, WorldText.CropName(__instance), 1, Game1.currentLocation?.NameOrUniqueName ?? "", xTile, yTile);
+        if (junimoHarvester != null || soil == null || !HarvestRule.Took(__state, __result, soil.readyForHarvest())) return;
+        var owner = OwnerOf(soil);
+        var me = Players.Current;
+        if (me.Role == SeatRole.Ai)
+            me.Runtime.Stats.CropHarvested(othersCrop: owner != null && owner != me.Id);
+        if (owner != null)
+            LogTheft("crop", owner, WorldText.CropName(__instance), 1, Game1.currentLocation?.NameOrUniqueName ?? "", xTile, yTile);
     }
 
     private static void GrabFromChest_Prefix(Chest __instance, Item item, Farmer who)
