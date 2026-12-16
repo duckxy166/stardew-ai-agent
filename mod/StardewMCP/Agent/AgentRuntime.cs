@@ -111,6 +111,9 @@ public class AgentRuntime
     /// <summary>Someone talked to this sleeper and its AI has sent nothing since: /api/state "wokenInBed", the runner relaunches a seat whose session has ended.</summary>
     public volatile bool WakeUnheard;
 
+    /// <summary>What the sleeper was told when someone talked to it (who, and the messages), for /api/state "wake" while <see cref="WakeUnheard"/>.</summary>
+    public volatile string? WakeText;
+
     /// <summary>go_to_bed is ended to lie on in bed: its cleanup leaves the sleep ready check open. Game thread.</summary>
     internal bool StayInBed;
 

@@ -16,7 +16,7 @@ public static class ApiContract
     /// 1: first version with /api/contract (2026-11).
     /// 2: camera ready checks and money stats (PR #98).
     /// 3: GET /api/day_record (the day record moved into the mod); /api/state players[].attached (a client is attached now:
-    ///    only then does the seat hold the world) and wokenInBed; go_to_bed needs a journal written after the last action and
+    ///    only then does the seat hold the world), wokenInBed and wake; go_to_bed needs a journal written after the last action and
     ///    a sleeper is reached only by an @mention, staying in bed (2026-12-16).
     /// </summary>
     public const int ApiVersion = 3;

@@ -15,7 +15,7 @@ nothing else in the mod is a public contract.
 | `/ui/dialogue-box.png`, `/ui/menu-box.png` | The game's dialogue box and small menu box, cut from the menu texture the game has loaded (a recolour mod shows too), as 9-slice images (64 px and 20 px slices) for the overlay strip. `503` until the game has loaded it |
 | `/ui/Kanit-SemiBold.ttf` | The overlay strip's font (SIL Open Font License, `assets/fonts/OFL.txt`) |
 | `/api/contract` | What a client can rely on: `apiVersion`, `modVersion`, every tool (`name`, `instant`, `instantFor`), every reason code, and the timing to fit client timeouts to (`maxHeldSeconds`, `thinkTimeoutSeconds`, `actionTimeoutSeconds`). See [Versions](#versions) |
-| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, `connected` (an AI has played it), `attached` (a client is attached now: only then does the seat hold the world) and `wokenInBed` (someone talked to it in bed and its AI has sent nothing since), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
+| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, `connected` (an AI has played it), `attached` (a client is attached now: only then does the seat hold the world) `wokenInBed` (someone talked to it in bed and its AI has sent nothing since) with `wake`, what it was told (who called, and the messages), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
 | `/api/control` | [Run control](#run-control): `POST {"action": "pause" \| "resume" \| "stop_after_day" \| "stop_now" \| "clear_stop"}`; `GET` reads the flags |
 | `/api/feed?after=N` | The live log feed the overlay reads: state, thought language, meta and every log entry after id `N` |
 | `/api/days` | The day numbers that have a log |
@@ -114,7 +114,7 @@ guessing from missing fields. The MCP `initialize` reply reports the mod's versi
 - **3**: `/api/day_record` added. `/api/state` seats have `attached`: false once the MCP client ended its session
   (`DELETE`, or when its call in flight ends) or could not take an answer because it is gone, and such a seat no longer holds
   the world while it "thinks"; any request attaches it again (`connected` keeps its meaning). A client killed while it
-  thinks cannot be seen: release the seat with `/api/release_freeze`. `wokenInBed` added. `go_to_bed` refuses until a
+  thinks cannot be seen: release the seat with `/api/release_freeze`. `wokenInBed` and `wake` added. `go_to_bed` refuses until a
   journal is written after the farmer's last action of the day (not only once a day). In bed for the night only an
   @mention reaches a farmer: `go_to_bed` is answered (`Still in bed at …`) but keeps the farmer in bed and ready; the AI's
   next `go_to_bed` lies on, any other action gets it up first. `wait` at a festival ends when the festival moves on; `fish`

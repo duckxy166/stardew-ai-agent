@@ -488,6 +488,7 @@ public static class Perception
         var head = $"Still in bed at {Hhmm()}, not asleep yet: {why}.";
         var heard = SocialTools.PeekMail(seat.Id);
         rt.AwakeInBed = true;
+        rt.WakeText = heard.Length > 0 ? head + "\n" + heard : head;
         rt.WakeUnheard = true;
         rt.Log.Add("result", "go_to_bed", heard.Length > 0 ? head + "\n" + heard : head, ok: true);
         rt.Log.Add("interrupt", "go_to_bed", why, args: new { events = talk.Select(e => e.Kind).Distinct().ToArray(), inBed = true });
