@@ -101,7 +101,7 @@ the other seats add `_p2`, `_p3`:
 | `diary_NNN.md` | The AI's diary for the day |
 | `lessons.md`, `plan.md`, `notes.md` | What `journal` keeps across days |
 | `self.md`, `people.md` | The AI's note on who it is, and its line on each other farmer |
-| `stats_NNN.json` | Daily stats, written at the day rollover |
+| `stats_NNN.json` | Daily stats of the seat's farmer, written at the day rollover (file `version` 2). Money is the farmer's own wallet over the day: `money {start, bedtime, end}`; `income {earned, shipped, sold, other, fromFarmers, farmEarned, shippingBin, ...}` (`earned` = shipped + sold + other, `farmEarned` the whole farm's); `spending {total, seeds, tools, shop, buildings, animals, toFarmers, other}`, where income minus spending is the change in cash; `netWorth {total, cash, inventory, chests, crops, cropsOwned, cropsRipe, rule}` the next morning, valued as `rule` says (items at the price a shop or the bin pays, tools not counted; the chests the farmer owns; one harvest of every living crop it planted). `crops {planted, harvested, harvestedFromOthers, owned}` are the farmer's own (`harvested` counts plants picked by any tool or by hand, regrowing ones too); `died`, `growing`, `unwateredAtBedtime` are farm-wide |
 | `chests.jsonl` | One line per chest change, all seats in one file: `{day, time, seat, farmer, owner, action: put\|took, item, count, location, x, y, save}`; `save` is the save folder, so farms that share a log folder keep their own chest history. The same changes are `chest` entries in `day_NNN.jsonl` (args `{owner, location, tile, changes}`) |
 
 ## Versions
@@ -109,6 +109,10 @@ the other seats add `_p2`, `_p3`:
 `apiVersion` (in `/api/contract` and `/api/state`) goes up when an endpoint, a result field or a timing rule changes in a
 way a client has to know about. Adding a tool or a field does not raise it. A client checks it once at startup instead of
 guessing from missing fields. The MCP `initialize` reply reports the mod's version (`manifest.json`) as `serverInfo.version`.
+
+- 2: `stats_NNN.json` / `/api/stats` file version 2: `income.earned` and `crops.harvested` are the seat's own farmer's
+  (they were the farm's total, and harvests by hand in a macro were missed); the farm's total is `income.farmEarned`.
+- 1: first version with `/api/contract`.
 
 ## Browser pages
 

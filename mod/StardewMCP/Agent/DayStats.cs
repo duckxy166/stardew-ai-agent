@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Locations;
+using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
 using StardewValley.Tools;
 
@@ -21,12 +22,15 @@ namespace StardewMCP.Agent;
 ///   * when the farm day changes (sleep or pass-out) and the morning has settled, it writes the day that just ended
 ///     to <c>stats_NNN.json</c> (<c>stats_NNN_p2.json</c> for the other seats) next to the logs, then starts the next day.
 /// The camera seat (P4) and seats no AI has talked to write nothing. Served at GET /api/stats (see <see cref="Api"/>).
-/// The runner (runner/stats.py) turns the files into batch_report.md and the morning line.
+/// The runner (runner/stats.py) turns the files into batch_report.md and the morning line. Money, spending, net worth,
+/// planted and harvested are the seat's own farmer's (version 2); the farm's crop counts are marked farm-wide.
 /// </summary>
 public class DayStats
 {
-    /// <summary>Bump when a field changes meaning; runner/stats.py reads files of any version defensively.</summary>
-    public const int Version = 1;
+    /// <summary>Bump when a field changes meaning; runner/stats.py reads files of any version defensively.
+    /// 2: income.earned and crops.harvested are this farmer's own (were the farm's total, and harvests by hand in a macro
+    /// were missed); spending, netWorth, income.shipped/sold/other/fromFarmers/farmEarned and crops.harvestedFromOthers added.</summary>
+    public const int Version = 2;
 
     /// <summary>Ticks between snapshots (about one second).</summary>
     private const int SnapshotEvery = 60;
@@ -117,11 +121,18 @@ public class DayStats
         if (_day != null) _day.Planted += n;
     }
 
-    /// <summary>The harvest tool acted on a tile; '!' is the map symbol of a crop that is ready.</summary>
-    public void HarvestTile(char before, char after)
+    /// <summary>This farmer harvested a plant, by any tool or by hand (<see cref="Ownership"/> sees the game's Crop.harvest);
+    /// <paramref name="othersCrop"/>: another farmer planted it.</summary>
+    public void CropHarvested(bool othersCrop)
     {
-        if (_day != null && before == '!' && after != '!') _day.Harvested++;
+        if (_day == null) return;
+        _day.Harvested++;
+        if (othersCrop) _day.HarvestedFromOthers++;
     }
+
+    /// <summary>This farmer's own money changed by <paramref name="delta"/> (<see cref="MoneyWatch"/>). During the night it still
+    /// belongs to the day that is ending: the day is written only once the morning has settled.</summary>
+    public void MoneyChanged(int delta, MoneyMoment moment) => _day?.Money.Add(delta, moment);
 
     /// <summary>
     /// For a pass-out record that knows better than the heuristic (#22): the day in progress ends by passing out.
@@ -250,7 +261,10 @@ public class DayStats
         int died = scan.Dead.Count(k => !_deadSeen.Contains(k));
         _deadSeen = scan.Dead;
 
-        long earned = Earned(p) - d.EarnedStart;
+        long farmEarned = Earned(p) - d.EarnedStart;
+        if (p.team.useSeparateWallets.Value) d.Money.Settle(d.MoneyStart, p.Money);
+        var book = d.Money;
+        var worth = ReadNetWorth(p, Player);
         var bin = s.Bin ?? new BinInfo();
         var (hearts, friendship) = ReadFriends(p);
         var statNow = ReadStats();
@@ -272,18 +286,39 @@ public class DayStats
             passOutSource = passedOut ? source : null,
             endTime = WorldText.FormatTime(s.Time),
             money = new { start = d.MoneyStart, bedtime = s.Money, end = p.Money },
+            // This farmer's own money, from every change of its wallet over the day (MoneyWatch); with shared wallets the
+            // money is the farm's and "other" also holds the other farmers' changes. farmEarned is the farm's total (version 1's earned).
             income = new
             {
-                earned,
+                earned = book.Earned,
+                shipped = book[MoneyWhy.Shipped],
+                sold = book[MoneyWhy.Sold],
+                other = book[MoneyWhy.OtherIncome],
+                fromFarmers = book[MoneyWhy.FromFarmers],
+                farmEarned,
                 shippingBin = bin.Value,
                 shippedItems = bin.Items,
                 shippedByCategory = bin.ByCategory
             },
-            // planted and harvested are this seat's own work; died, growing and unwateredAtBedtime are farm-wide (crops have no owner).
+            spending = new
+            {
+                total = book.Spent,
+                seeds = book[MoneyWhy.Seeds],
+                tools = book[MoneyWhy.Tools],
+                shop = book[MoneyWhy.Shop],
+                buildings = book[MoneyWhy.Buildings],
+                animals = book[MoneyWhy.Animals],
+                toFarmers = book[MoneyWhy.ToFarmers],
+                other = book[MoneyWhy.OtherSpending]
+            },
+            netWorth = worth,
+            // planted, harvested and owned are this farmer's own; died, growing and unwateredAtBedtime are farm-wide.
             crops = new
             {
                 planted = d.Planted,
                 harvested = d.Harvested,
+                harvestedFromOthers = d.HarvestedFromOthers,
+                owned = worth.cropsOwned,
                 died,
                 growing = scan.Growing,
                 unwateredAtBedtime = s.Unwatered
@@ -435,6 +470,51 @@ public class DayStats
         return d;
     }
 
+    /// <summary>How net worth is counted, written into every file next to the numbers.</summary>
+    private const string WorthRule =
+        "cash + items at the price a shop or the shipping bin pays now (sell price x stack; tools and weapons not counted) " +
+        "in the inventory and in the chests this farmer owns (placed, or in its house, fridge included) + for every living crop " +
+        "this farmer planted, ripe or not, one harvest at normal quality (sell price x the crop's smallest harvest)";
+
+    internal sealed record NetWorth(long total, int cash, long inventory, long chests, long crops, int cropsOwned, int cropsRipe, string rule);
+
+    /// <summary>What <paramref name="p"/> owns at the end of the day, valued by <see cref="WorthRule"/>.</summary>
+    private static NetWorth ReadNetWorth(Farmer p, string seat)
+    {
+        long inventory = p.Items.Sum(ItemValue), chests = 0, crops = 0;
+        int owned = 0, ripe = 0;
+        var harvestPrice = new Dictionary<string, long>();
+        Utility.ForEachLocation(loc =>
+        {
+            foreach (var obj in loc.objects.Values)
+                if (obj is Chest { playerChest.Value: true } chest && Ownership.OwnerOf(chest) == seat)
+                    chests += chest.Items.Sum(ItemValue);
+            if (loc is FarmHouse house && house.owner?.UniqueMultiplayerID == p.UniqueMultiplayerID && house.fridge.Value is { } fridge)
+                chests += fridge.Items.Sum(ItemValue);
+            foreach (var tf in loc.terrainFeatures.Values)
+            {
+                if (tf is not HoeDirt { crop: { } crop } dirt || crop.dead.Value || Ownership.OwnerOf(dirt) != seat) continue;
+                owned++;
+                if (dirt.readyForHarvest()) ripe++;
+                crops += HarvestValue(crop, harvestPrice);
+            }
+            return true;
+        });
+        return new NetWorth(p.Money + inventory + chests + crops, p.Money, inventory, chests, crops, owned, ripe, WorthRule);
+    }
+
+    private static long ItemValue(Item? it) => it == null || it is Tool ? 0 : Math.Max(0, it.sellToStorePrice()) * (long)it.Stack;
+
+    /// <summary>One harvest of <paramref name="crop"/> at normal quality: the harvest item's sell price x the smallest harvest.</summary>
+    private static long HarvestValue(Crop crop, Dictionary<string, long> cache)
+    {
+        var id = crop.indexOfHarvest.Value;
+        if (string.IsNullOrEmpty(id)) return 0;
+        if (!cache.TryGetValue(id, out var price))
+            cache[id] = price = ItemRegistry.Create(id, 1, 0, allowNull: true) is { } item ? Math.Max(0, item.sellToStorePrice()) : 0;
+        return price * Math.Max(1, crop.GetData()?.HarvestMinStack ?? 1);
+    }
+
     /// <summary>First line of a failure message with every number replaced by '#', so "(12,30) skipped" and "(14,31) skipped" group together.</summary>
     private static string Normalize(string text)
     {
@@ -479,7 +559,8 @@ public class DayStats
         public string Date = "";
         public long EarnedStart;
         public Dictionary<string, long> StatsStart = new();
-        public int Calls, Failed, ActionCalls, InstantCalls, Planted, Harvested;
+        public int Calls, Failed, ActionCalls, InstantCalls, Planted, Harvested, HarvestedFromOthers;
+        public readonly MoneyBook Money = new();
         public bool WentToBed;
         public string? PassOutCause, PassOutSource;
         public readonly Dictionary<string, ToolCount> ByTool = new();

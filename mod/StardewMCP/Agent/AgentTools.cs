@@ -808,7 +808,11 @@ public static partial class AgentTools
             bool sown = !hadCrop && dirt.crop != null;
             bool ok = sown || dirt.fertilizer.Value != hadFert;
             if (sown) Rt.Stats.CropsPlanted(1);
-            if (ok) { batch.Done++; Ownership.ClaimCrop(dirt, Rt.Log.Player); }
+            if (ok)
+            {
+                batch.Done++;
+                if (!hadCrop) Ownership.ClaimCrop(dirt, Rt.Log.Player); // fertilizer on another farmer's crop does not make it yours
+            }
             else
             {
                 lines.Add($"({t.X},{t.Y}) could not plant {item.DisplayName} (occupied, wrong season, or not plantable here)");
@@ -832,12 +836,11 @@ public static partial class AgentTools
             var sub = new CallContext();
             yield return WalkAdjacent(t, sub);
             if (!sub.Ok) { lines.Add($"({t.X},{t.Y}) skipped: {sub.Result}"); batch.Skip(sub.Reason); continue; }
-            var (symBefore, label) = WorldText.Describe(loc, t.X, t.Y);
+            var (_, label) = WorldText.Describe(loc, t.X, t.Y);
             loc.checkAction(new xTile.Dimensions.Location(t.X, t.Y), Game1.viewport, P);
             yield return Ticks(20);
             yield return WaitIdle(120);
             var now = WorldText.Describe(loc, t.X, t.Y);
-            Rt.Stats.HarvestTile(symBefore, now.sym);
             lines.Add($"({t.X},{t.Y}) {label ?? "empty"} → now: {now.label ?? "empty"}");
             if (label != now.label) batch.Done++; else batch.Skip(); // the tile looks the same: nothing was picked up
         }

@@ -14,8 +14,9 @@ public static class ApiContract
     /// Raised when an endpoint, a result field or a timing rule changes in a way a client has to know about. Adding a tool
     /// or a field does not raise it; renaming or removing one is not allowed anyway (CONTRIBUTING.md, "Don't break").
     /// 1: first version with /api/contract (2026-11).
+    /// 2: /api/stats and stats_NNN.json (file version 2): income.earned and crops.harvested are the seat's own farmer's (2026-12).
     /// </summary>
-    public const int ApiVersion = 1;
+    public const int ApiVersion = 2;
 
     /// <summary>Real seconds a non-instant action may run before it fails with <c>timeout</c> (go_to_bed has its own limit).</summary>
     public const int ActionTimeoutSeconds = 6 * 60;

@@ -54,6 +54,7 @@
     <Compile Include="..\StardewMCP\Agent\ChestHistory.cs" Link="Mod\ChestHistory.cs" />
     <Compile Include="..\StardewMCP\Agent\TheftTally.cs" Link="Mod\TheftTally.cs" />
     <Compile Include="..\StardewMCP\Agent\ReadyCheckRules.cs" Link="Mod\ReadyCheckRules.cs" />
+    <Compile Include="..\StardewMCP\Agent\MoneyBook.cs" Link="Mod\MoneyBook.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\Llm.cs" Link="Mod\Brain\Llm.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\AnthropicProvider.cs" Link="Mod\Brain\AnthropicProvider.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\OpenAiProvider.cs" Link="Mod\Brain\OpenAiProvider.cs" />
