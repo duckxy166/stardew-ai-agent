@@ -262,7 +262,7 @@ public static class PassOut
             lock (Gate)
             {
                 Records(rec.Player).Add(rec);
-                File.AppendAllText(_log!.MemoryFile("pass_out", rec.Player, "jsonl"), JsonSerializer.Serialize(rec, AgentLog.Json) + "\n", Encoding.UTF8);
+                File.AppendAllText(_log!.MemoryFile("pass_out", rec.Player, "jsonl"), JsonSerializer.Serialize(rec, AgentLog.Json) + "\n", AgentLog.Utf8NoBom);
             }
         }
         catch (Exception ex)
