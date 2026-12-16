@@ -99,7 +99,7 @@ public class SeatContactTests
     private static async Task<TcpClient> Post(int port)
     {
         var client = new TcpClient();
-        await client.ConnectAsync(IPAddress.Loopback, port);
+        await client.ConnectAsync("localhost", port); // by name: on Linux the "localhost" listener may sit on ::1 only, so 127.0.0.1 was refused (CI, 2026-12-17)
         var body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
         var req = $"POST /mcp/p1 HTTP/1.1\r\nHost: localhost:{port}\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\n\r\n{body}";
         await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(req));
