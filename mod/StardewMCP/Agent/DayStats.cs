@@ -587,12 +587,15 @@ public class DayStats
     public static string StatsFile(AgentLog log, int day, string? player = null) =>
         Path.Combine(log.Dir, player is null or "p1" ? $"stats_{day:000}.json" : $"stats_{day:000}_{player}.json");
 
+    /// <summary>UTF-8 without the byte-order mark: plain JSON for every reader.</summary>
+    private static readonly UTF8Encoding NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     /// <summary>Written to a temp file first, so a reader (the runner, /api/stats) never sees half a file.</summary>
     private static void WriteStats(AgentLog log, int day, string json, string? player)
     {
         var file = StatsFile(log, day, player);
         var tmp = file + ".tmp";
-        File.WriteAllText(tmp, json, Encoding.UTF8);
+        File.WriteAllText(tmp, json, NoBom); // Encoding.UTF8 adds a BOM, and the runner's json reader then saw no stats at all
         File.Move(tmp, file, overwrite: true);
     }
 
