@@ -16,6 +16,10 @@ namespace StardewMCP.Agent;
 /// controller walks.</item>
 /// <item>The base controller stands still for one tick on every tile it reaches. <see cref="moveCharacter"/> goes on
 /// towards the next tile in the same tick; the last tile still ends the walk the base way.</item>
+/// <item>The game lets any character with a controller walk through walls (<c>Character.shouldCollideWithBuildingLayer</c> is
+/// false while <c>controller</c> is set), so a route planned through a wall was walked through it and the farmer was left
+/// inside when the walk ended (Beach (29,32), Town (64,85), the Town river on day 2). <see cref="BuildingLayer_Postfix"/>
+/// keeps the walls for a farmer this controller walks, with the game's own sliding around corners.</item>
 /// </list>
 /// </summary>
 public sealed class WalkController : PathFindController
@@ -54,4 +58,14 @@ public sealed class WalkController : PathFindController
 
     /// <summary>Harmony prefix on <c>Game1.UpdateControlInput</c>: false (skip it) while this controller walks the screen's farmer.</summary>
     internal static bool ControlInput_Prefix() => Game1.player?.controller is not WalkController;
+
+    /// <summary>
+    /// Harmony postfix on <c>Character.shouldCollideWithBuildingLayer</c>: a farmer this controller walks collides with walls
+    /// like a farmer walked with the keyboard. If the game does not let a farmer walk somewhere, neither does a walk.
+    /// </summary>
+    internal static void BuildingLayer_Postfix(Character __instance, ref bool __result)
+    {
+        if (__instance is Farmer { controller: WalkController })
+            __result = true;
+    }
 }

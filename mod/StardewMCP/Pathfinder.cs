@@ -42,7 +42,8 @@ public partial class Pathfinder
     /// <summary>
     /// Whether the farmer could stand on this tile right now: inside the map and not colliding
     /// with anything the game would stop the player on (walls, water, objects, crops with
-    /// trellises, trees, buildings, furniture, villagers, animals).
+    /// trellises, trees, buildings, furniture, villagers, animals). The same answer whatever the farmer is doing: a walk in
+    /// progress or the tile it stands on never turns a wall into floor (see <see cref="MapTileBlocks"/>).
     /// </summary>
     public static bool IsWalkable(GameLocation location, int x, int y) => IsWalkable(location, x, y, ignoreVillagers: false);
 
@@ -59,17 +60,35 @@ public partial class Pathfinder
         if (Pathfinder.DoorLocks(location.doesTileHaveProperty(x, y, "TouchAction", "Back"), n => MayEnterRoom(Game1.player, n)))
             return false;
 
-        // Same footprint the game uses for a farmer standing on the tile.
+        // Same footprint the game uses for a farmer standing on the tile. Asked with the farmer itself (objects, villagers,
+        // events), so the game's map-layer rule is asked again without the two things that depend on the farmer: a controller
+        // walking it makes the game skip the Buildings layer, and the tile its own corners stand in is skipped. Planning
+        // while a walk was still on (talk_to following a villager) routed ฟ้า through the wall beside Willy's shop into
+        // Beach (29,32), where the walk ended and left her inside the wall (tester, Exp6 walk-area, 2026-12-16).
+        // No collision effects: a plan must not shake bushes or push animals and villagers it only asks about.
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
-        if (!location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers))
+        if (!WallOn(location, x, y)
+            && !location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player, pathfinding: ignoreVillagers, skipCollisionEffects: true))
             return true;
 
         return CanPassDoor(location, x, y, Game1.player);
     }
 
-    /// <summary>Open water: the game's water tiles (Back layer "Water"), which a bridge's planks are not.</summary>
-    public static bool IsWater(GameLocation location, int x, int y) =>
-        location.isTileOnMap(x, y) && (location.isWaterTile(x, y) || location.doesTileHaveProperty(x, y, "Water", "Back") != null);
+    /// <summary>No tile to the four sides of <paramref name="tile"/> can be stood on (see <see cref="BoxedIn(IWalkableGrid, Point)"/>).</summary>
+    public static bool BoxedIn(GameLocation location, Point tile) => BoxedIn(new LocationGrid(location), tile);
+
+    /// <summary>The game's map-layer collision on this tile for any farmer, whatever it is doing (<see cref="MapTileBlocks"/>).</summary>
+    public static bool WallOn(GameLocation location, int x, int y)
+    {
+        var back = location.map.GetLayer("Back")?.Tiles[x, y];
+        var bld = location.map.GetLayer("Buildings")?.Tiles[x, y];
+        return MapTileBlocks(
+            back != null && (back.TileIndexProperties.ContainsKey("Passable") || back.Properties.ContainsKey("Passable")),
+            back != null && back.Properties.ContainsKey("TemporaryBarrier"),
+            bld != null,
+            bld != null && bld.TileIndexProperties.ContainsKey("Shadow"),
+            bld != null && (bld.TileIndexProperties.ContainsKey("Passable") || bld.Properties.ContainsKey("Passable")));
+    }
 
     public static bool CanPassDoor(GameLocation location, int x, int y, Farmer? who)
     {
@@ -136,10 +155,6 @@ public partial class Pathfinder
         public LocationGrid(GameLocation location, bool ignoreVillagers = false) { _location = location; _ignoreVillagers = ignoreVillagers; }
 
         public bool IsWalkable(int x, int y) => Pathfinder.IsWalkable(_location, x, y, _ignoreVillagers);
-
-        public bool IsLockedDoor(int x, int y) => Pathfinder.IsLockedDoor(_location, x, y);
-
-        public bool IsWater(int x, int y) => Pathfinder.IsWater(_location, x, y);
 
         public IWalkableGrid? WithoutVillagers => _ignoreVillagers ? null : new LocationGrid(_location, ignoreVillagers: true);
     }

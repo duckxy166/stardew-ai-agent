@@ -141,9 +141,7 @@ public static partial class AgentTools
         {
             if (q == me) return new Stack<Point>();
             var path = new Pathfinder().FindPath(loc, me.ToVector2(), q.ToVector2());
-            // A route that starts with a lift is not a way to the monster: this walk can't put the farmer on its first tile, it
-            // would push into the wall until the fight's time is up.
-            if (path != null && !Pathfinder.StartsWithLift(me, path) && (best == null || path.Count < best.Count)) best = path;
+            if (path != null && (best == null || path.Count < best.Count)) best = path;
         }
         if (best == null) return null;
 
@@ -279,15 +277,24 @@ public static partial class AgentTools
             }
             else if (!P.UsingTool && t >= nextPlan)
             {
-                // The monster moves, so re-plan a short route every few ticks instead of walking a long one.
+                // The monster moves, so re-plan a short route every few ticks instead of walking a long one. Planned with the
+                // last walk taken off the farmer (put back when there is no new one), as in talk_to: a plan never sees the
+                // farmer mid-walk.
+                var walking = P.controller;
+                P.controller = null;
                 var steps = ApproachSteps(loc, mon, FightPathSteps);
                 if (steps == null)
+                {
                     ignoreUntil[mon] = t + FightIgnoreTicks;
+                    P.controller = walking;
+                }
                 else if (steps.Count > 0)
                 {
                     P.controller = new WalkController(steps, P, loc);
                     P.setRunning(true, true);
                 }
+                else
+                    P.controller = walking;
                 nextPlan = t + FightReplanTicks;
             }
             yield return null;

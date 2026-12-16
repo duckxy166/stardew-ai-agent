@@ -13,18 +13,8 @@ public interface IWalkableGrid
 {
     bool IsWalkable(int x, int y);
 
-    /// <summary>A villager's bedroom door this farmer may not pass (not walkable either): a lift never crosses it.</summary>
-    bool IsLockedDoor(int x, int y) => false;
-
-    /// <summary>
-    /// Open water. Walkable when the game lets the farmer stand there (the planks of the bridge before the Mine, Season 1
-    /// day 5: a walk that refused all water cut the way to the Mine); a lift never lands on it, and a farmer standing in it
-    /// with no way to the goal is lifted to the shore from further away.
-    /// </summary>
-    bool IsWater(int x, int y) => false;
-
     /// <summary>The same map with villagers out of the way, or null when this grid doesn't count them: one who closes the only way
-    /// out steps aside, so a walk waits for them where a wall needs a lift.</summary>
+    /// out steps aside, so a walk waits for them.</summary>
     IWalkableGrid? WithoutVillagers => null;
 }
 
@@ -40,10 +30,6 @@ public sealed class AvoidingGrid : IWalkableGrid
     public AvoidingGrid(IWalkableGrid inner, ISet<Point> avoid) { _inner = inner; _avoid = avoid; }
 
     public bool IsWalkable(int x, int y) => !_avoid.Contains(new Point(x, y)) && _inner.IsWalkable(x, y);
-
-    public bool IsLockedDoor(int x, int y) => _inner.IsLockedDoor(x, y);
-
-    public bool IsWater(int x, int y) => _inner.IsWater(x, y);
 }
 
 // Game-free half of Pathfinder: the search itself only needs Point and Vector2, so the unit
@@ -65,23 +51,26 @@ public partial class Pathfinder
         return true;
     }
 
+    /// <summary>
+    /// The game's own map-layer rule for a farmer on a tile (GameLocation.isCollidingPosition): a Back tile with "Passable" or
+    /// "TemporaryBarrier" blocks, and so does any Buildings tile without "Shadow" or "Passable". The game skips the Buildings
+    /// half for a farmer while a controller walks it (Character.shouldCollideWithBuildingLayer) and skips every tile the
+    /// farmer's own corners stand in; a plan must do neither, or a farmer inside a wall, or one being walked, finds walls
+    /// walkable (Beach (29,32) and Town (64,85), Season 1).
+    /// </summary>
+    public static bool MapTileBlocks(bool backPassable, bool backTemporaryBarrier, bool hasBuildingsTile, bool buildingsShadow, bool buildingsPassable) =>
+        backPassable || backTemporaryBarrier || (hasBuildingsTile && !buildingsShadow && !buildingsPassable);
+
     /// <summary>Tiles expanded before giving up; big maps (Farm, Forest) need tens of thousands.</summary>
     private const int ExpandLimit = 60000;
 
-    /// <summary>A start whose whole walkable area is at most this many tiles is shut in (see <see cref="FindPathToAny"/>).</summary>
+    /// <summary>
+    /// A start whose whole walkable area is at most this many tiles is shut in: a villager standing in its only way out is
+    /// waited for (see <see cref="FindPathToAny"/>).
+    /// </summary>
     private const int PocketLimit = 24;
 
-    /// <summary>How far (in tiles, any direction) a farmer shut in a pocket may be lifted out to open ground.</summary>
-    private const int PocketJump = 3;
-
-    /// <summary>How far a farmer found standing in water may be lifted out to the shore.</summary>
-    private const int WaterJump = 10;
-
-    /// <summary>Areas next to a shut-in start that are tried before giving up.</summary>
-    private const int PocketTries = 4;
-
     private static readonly Point[] Moves = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
-    private static readonly Point[] Diagonals = { new(1, -1), new(1, 1), new(-1, 1), new(-1, -1) };
 
     private readonly Dictionary<Point, bool> _walkable = new();
 
@@ -97,12 +86,10 @@ public partial class Pathfinder
     /// Route to whichever of <paramref name="goals"/> is the shortest walk away, as the tiles to step on in order,
     /// excluding the start tile and ending on that goal. Empty when <paramref name="start"/> is one of the goals, null
     /// when none of them can be stood on or reached. One search, however many goals (the tiles around a villager).
-    /// A start walled in on all four sides may step out diagonally: the farmer is wedged into a wall (a villager walked
-    /// through it), and the first step of such a route is the one tile the walk snaps the farmer onto.
-    /// A start shut in a pocket of at most <see cref="PocketLimit"/> tiles that leads nowhere is lifted out the same way: the
-    /// route starts on the nearest open tile within <see cref="PocketJump"/> that leads to the goal (Season 1 day 1: a
-    /// farmer who closed Willy's "gone fishing" letter stood in a pocket beside the Fish Shop at Beach (29,32), and every
-    /// walk, travel and go_to_bed failed until the night).
+    /// Every step is a plain one to a tile next to the last: a farmer the game does not let walk out of where it stands
+    /// gets no route. Nothing here ever puts a farmer anywhere (the lifts out of walls, pockets and water are gone: the
+    /// farmer only got into those by walking through walls while a walk's controller made the game ignore them, which
+    /// <c>WalkController.BuildingLayer_Postfix</c> and <c>Pathfinder.IsWalkable</c> now rule out).
     /// </summary>
     public List<Vector2>? FindPathToAny(IWalkableGrid grid, Vector2 start, IEnumerable<Point> goals)
     {
@@ -115,68 +102,19 @@ public partial class Pathfinder
             return null;
 
         var route = Search(grid, from, targets, out var reached);
-        // Not around villagers kept out of the way: a lift past them would jump through Sam in his door, not wait for him.
-        // Standing in water with no way to the goal (Season 1 day 2: a lift put ฟ้า in the river at Town, where the game let
-        // her wade but never back over the bank) is a pocket whatever its size, and the shore may be further than a jump.
-        bool inWater = grid.IsWater(from.X, from.Y);
-        if (route != null || reached == null || (reached.Count > PocketLimit && !inWater) || grid is AvoidingGrid)
-            return route;
-        // A pocket closed by a villager's locked bedroom door is that door doing its job (the stairs into SebastianRoom): a
-        // lift over it put the farmer inside a room it can't walk out of (Season 1 day 1, 2026-12-04).
-        if (BesideLockedDoor(grid, reached))
-            return null;
-
-        // Shut in by a villager standing in the only way out: walk up to them, the walk waits until they step aside.
-        if (grid.WithoutVillagers is { } empty && new Pathfinder().Search(empty, from, targets, out _, stepOutDiagonally: false) is { } through)
-            return through;
-
-        // Shut in: walk on from the nearest open tile outside the area that can reach the goal (a few tries, one per area),
-        // never a water tile.
-        int jump = inWater ? WaterJump : PocketJump;
-        var outside = new List<Point>();
-        for (int dx = -jump; dx <= jump; dx++)
-            for (int dy = -jump; dy <= jump; dy++)
-            {
-                var t = new Point(from.X + dx, from.Y + dy);
-                if (!reached.Contains(t) && Walkable(grid, t) && !grid.IsWater(t.X, t.Y))
-                    outside.Add(t);
-            }
-        var tried = new HashSet<Point>();
-        int tries = 0;
-        foreach (var t in outside.OrderBy(t => Math.Abs(t.X - from.X) + Math.Abs(t.Y - from.Y)).ThenBy(t => t.Y).ThenBy(t => t.X))
-        {
-            if (tried.Contains(t))
-                continue; // part of an area already tried
-            if (targets.Contains(t))
-                return new List<Vector2> { t.ToVector2() };
-            if (++tries > PocketTries)
-                break;
-            var rest = Search(grid, t, targets, out var area, stepOutDiagonally: false); // only the first tile is snapped onto
-            if (rest != null)
-            {
-                rest.Insert(0, t.ToVector2());
-                return rest;
-            }
-            if (area == null)
-                break; // a big open map that still can't reach the goal: a lift would not help
-            tried.UnionWith(area);
-        }
-        return null;
+        // Shut in by a villager standing in the only way out (Sam in his front door): walk up to them, the walk waits until
+        // they step aside. Not around villagers kept out of the way on purpose (a re-plan after getting stuck on one).
+        if (route == null && reached != null && reached.Count <= PocketLimit && grid is not AvoidingGrid
+            && grid.WithoutVillagers is { } empty)
+            return new Pathfinder().Search(empty, from, targets, out _);
+        return route;
     }
-
-    /// <summary>Whether <paramref name="route"/> begins with a lift: its first tile is not a plain step away, so the farmer must be put on it.</summary>
-    public static bool StartsWithLift(Point from, IReadOnlyList<Vector2> route) =>
-        route.Count > 0 && Math.Abs(route[0].X - from.X) + Math.Abs(route[0].Y - from.Y) != 1;
-
-    /// <summary>Whether a locked bedroom door is next to (four sides) any tile of <paramref name="area"/>.</summary>
-    public static bool BesideLockedDoor(IWalkableGrid grid, IEnumerable<Point> area) =>
-        area.Any(t => Moves.Any(m => grid.IsLockedDoor(t.X + m.X, t.Y + m.Y)));
 
     /// <summary>
     /// The A* itself. <paramref name="reached"/> is every tile it stood on when it ran out of tiles without finding a goal
     /// (the start's whole walkable area), or null when it found one or gave up at <see cref="ExpandLimit"/>.
     /// </summary>
-    private List<Vector2>? Search(IWalkableGrid grid, Point from, HashSet<Point> targets, out HashSet<Point>? reached, bool stepOutDiagonally = true)
+    private List<Vector2>? Search(IWalkableGrid grid, Point from, HashSet<Point> targets, out HashSet<Point>? reached)
     {
         reached = null;
 
@@ -185,19 +123,6 @@ public partial class Pathfinder
         var done = new HashSet<Point>();
         var frontier = new PriorityQueue<Point, int>();
         frontier.Enqueue(from, Nearest(from, targets));
-        if (stepOutDiagonally && BoxedIn(grid, from))
-        {
-            done.Add(from);
-            foreach (var move in Diagonals)
-            {
-                var next = new Point(from.X + move.X, from.Y + move.Y);
-                if (!Walkable(grid, next))
-                    continue;
-                steps[next] = 1;
-                parent[next] = from;
-                frontier.Enqueue(next, 1 + Nearest(next, targets));
-            }
-        }
 
         while (frontier.TryDequeue(out var tile, out _))
         {
@@ -225,11 +150,14 @@ public partial class Pathfinder
         return null;
     }
 
-    /// <summary>No tile to the four sides of <paramref name="tile"/> can be stood on.</summary>
-    private bool BoxedIn(IWalkableGrid grid, Point tile)
+    /// <summary>
+    /// No tile to the four sides of <paramref name="tile"/> can be stood on: a farmer standing there can't take a step (it got
+    /// into a wall some way the game's own walking does not allow). Only says so; nothing lifts it out.
+    /// </summary>
+    public static bool BoxedIn(IWalkableGrid grid, Point tile)
     {
         foreach (var move in Moves)
-            if (Walkable(grid, new Point(tile.X + move.X, tile.Y + move.Y)))
+            if (grid.IsWalkable(tile.X + move.X, tile.Y + move.Y))
                 return false;
         return true;
     }

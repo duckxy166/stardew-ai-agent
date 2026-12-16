@@ -399,7 +399,7 @@ public static partial class AgentTools
         path ??= new Pathfinder().FindPathThroughVillagers(loc, start.ToVector2(), target.ToVector2());
         if (path == null)
         {
-            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}." + LockedRoomNote(loc, start));
+            c.Fail(Reasons.NoPath, $"No walkable path to ({target.X},{target.Y}) on {loc.Name}." + (StuckNote(loc, start) ?? LockedRoomNote(loc, start)));
             yield break;
         }
         StartWalk(loc, path);
@@ -435,8 +435,8 @@ public static partial class AgentTools
             last = P.Position;
             if (stuck > 90)
             {
-                // Something moved into the way (villager, animal), or the farmer is wedged against a wall: stand square on the
-                // tile and re-plan around where villagers stand, up to MaxReplans times. Ported from
+                // Something moved into the way (villager, animal), or the farmer is wedged against a wall: re-plan from where
+                // it stands around where villagers stand, up to MaxReplans times. Ported from
                 // Pichaya31847/stardew-ai-agent (MIT, commit 7d4f2fe; their days 10 and 28: every walk out of Robin's house
                 // stopped under Maru's locked door without moving, 21 times).
                 if (++replans > MaxReplans) break;
@@ -444,7 +444,6 @@ public static partial class AgentTools
                 P.Halt();
                 if (Game1.activeClickableMenu is DialogueBox { isQuestion: false } msg) { msg.closeDialogue(); Game1.dialogueUp = false; }
                 var here = P.TilePoint;
-                if (Pathfinder.IsWalkable(loc, here.X, here.Y)) P.setTileLocation(here.ToVector2());
                 var avoid = new HashSet<Point>(loc.characters.Select(n => n.TilePoint).Where(p => p != target && p != here));
                 var re = new Pathfinder().FindPath(loc, here.ToVector2(), target.ToVector2(), avoid)
                          ?? new Pathfinder().FindPath(loc, here.ToVector2(), target.ToVector2())
@@ -485,6 +484,18 @@ public static partial class AgentTools
                " and opens at 2 hearts of friendship. Talk to them when they are out of their room.";
     }
 
+    /// <summary>
+    /// " You are standing on a blocked tile ..." when the farmer stands where the game lets it take no step at all (inside a
+    /// wall, none of the four tiles around open), otherwise null. Nothing moves it out: the game doesn't, so neither does a
+    /// walk; the day ends for it at 2:00 like for anyone who never gets home.
+    /// </summary>
+    internal static string? StuckNote(GameLocation loc, Point at)
+    {
+        if (Pathfinder.IsWalkable(loc, at.X, at.Y) || !Pathfinder.BoxedIn(loc, at)) return null;
+        return $" You are standing on a blocked tile at ({at.X},{at.Y}) with no open tile beside it, so the game lets you take no " +
+               "step from here and no walk can start. Nothing you do will move you; the day ends at 2:00 and you wake up at home.";
+    }
+
     /// <summary>Times one walk re-plans after standing still for 90 running ticks.</summary>
     private const int MaxReplans = 3;
 
@@ -495,17 +506,6 @@ public static partial class AgentTools
     internal static void StartWalk(GameLocation loc, IReadOnlyList<Vector2> route)
     {
         if (route.Count == 0) return;
-        // A route whose first tile is not a plain step away lifts the farmer out (Pathfinder.FindPathToAny): diagonally out of
-        // a wall it is wedged into (day 4 of the soundtest run: Lewis walked through a farmer and left it inside his house
-        // wall at Town (64,85) for 15 game hours), or up to 3 tiles out of a pocket that leads nowhere (Season 1 day 1: the
-        // corner beside Willy's shop at Beach (29,32)). The game's own movement can't get it out: put it on that first tile.
-        var here = P.TilePoint;
-        if (Pathfinder.StartsWithLift(here, route))
-        {
-            P.setTileLocation(route[0]);
-            route = route.Skip(1).ToList();
-            if (route.Count == 0) return;
-        }
         foreach (var step in route)
         {
             int sx = (int)step.X, sy = (int)step.Y;
@@ -857,6 +857,8 @@ public static partial class AgentTools
             prefix: new HarmonyMethod(typeof(AgentTools), nameof(JustRightClick_Prefix)));
         harmony.Patch(AccessTools.Method(typeof(Game1), "UpdateControlInput"),
             prefix: new HarmonyMethod(typeof(WalkController), nameof(WalkController.ControlInput_Prefix)));
+        harmony.Patch(AccessTools.Method(typeof(Character), nameof(Character.shouldCollideWithBuildingLayer)),
+            postfix: new HarmonyMethod(typeof(WalkController), nameof(WalkController.BuildingLayer_Postfix)));
     }
 
     /// <summary>Player chests, the shipping bin, fish ponds, bushes and furniture only answer a fresh action-button press.</summary>
@@ -1124,12 +1126,16 @@ public static partial class AgentTools
             if (exits.Count > 1)
                 exits = exits.OrderBy(e => ExitReachable(loc, me, e) ? 0 : 1).Take(MaxExitTries).ToList(); // a stable sort: nearest first within each group
 
+            // A failure names the first way out that was walked to and why that walk failed. A warp with no tile to stand on
+            // near it (Beach (67,-1) to Town, behind the rocks) is only reported when no way out could be walked to at all:
+            // it used to overwrite the real reason, so a farmer stuck at Beach (29,32) read "Can't find a walkable tile near
+            // the exit to Town (tried 4 ways)" instead of why the walk to (38,0) failed (Season 1 day 1).
             var exit = exits[0];
-            string? walkFail = null, walkReason = null;
+            string? walkFail = null, walkReason = null, noStand = null;
+            bool went = false;
             foreach (var cand in exits)
             {
                 exit = cand;
-                walkFail = null;
                 var sub = new CallContext();
                 if (exit.IsDoor)
                 {
@@ -1140,7 +1146,11 @@ public static partial class AgentTools
                     else yield return WalkAdjacent(d, sub);
                     if (Loc == loc)
                     {
-                        if (!sub.Ok) { walkFail = $"Can't reach the door to {next}: {sub.Result}"; walkReason = sub.Reason; continue; }
+                        if (!sub.Ok)
+                        {
+                            if (walkFail == null) { walkFail = $"Can't reach the door to {next}: {sub.Result}"; walkReason = sub.Reason; }
+                            continue;
+                        }
                         Face(d);
                         Game1.tryToCheckAt(d.ToVector2(), P);
                     }
@@ -1149,23 +1159,28 @@ public static partial class AgentTools
                 {
                     // Edge exits sit just off the walkable map: get as close as possible, then step through.
                     var near = Pathfinder.IsWalkable(loc, exit.Tile.X, exit.Tile.Y) ? exit.Tile : NearestWalkable(loc, exit.Tile, 3);
-                    if (near == null) { walkFail = $"Can't find a walkable tile near the exit to {next}."; walkReason = Reasons.NoPath; continue; }
+                    if (near == null) { noStand ??= $"Can't find a walkable tile near the exit to {next} at ({exit.Tile.X},{exit.Tile.Y})."; continue; }
                     yield return WalkTo(near.Value, sub);
                     if (Loc == loc && !Game1.isWarping)
                     {
                         // The last step onto an edge exit is often blocked by the map edge itself, so being right next to it is enough.
                         var here = P.TilePoint;
                         bool atExit = Math.Abs(here.X - exit.Tile.X) + Math.Abs(here.Y - exit.Tile.Y) <= 1;
-                        if (!sub.Ok && !atExit) { walkFail = $"Can't reach the exit to {next}: {sub.Result}"; walkReason = sub.Reason; continue; }
+                        if (!sub.Ok && !atExit)
+                        {
+                            if (walkFail == null) { walkFail = $"Can't reach the exit to {next}: {sub.Result}"; walkReason = sub.Reason; }
+                            continue;
+                        }
                         var w = exit.Warp!;
                         Game1.warpFarmer(w.TargetName, w.TargetX, w.TargetY, false);
                     }
                 }
+                went = true;
                 break;
             }
-            if (walkFail != null)
+            if (!went)
             {
-                c.Fail(walkReason ?? Reasons.NoPath, walkFail + (exits.Count > 1 ? $" (tried {exits.Count} ways out to {next})" : ""));
+                c.Fail(walkReason ?? Reasons.NoPath, (walkFail ?? noStand) + (exits.Count > 1 ? $" (tried {exits.Count} ways out to {next})" : ""));
                 yield break;
             }
 
