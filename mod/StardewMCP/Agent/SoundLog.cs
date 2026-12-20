@@ -146,7 +146,7 @@ public static class SoundLog
         {
             string? map;
             Rectangle view;
-            if (slot.Screen == Context.ScreenId)
+            if (slot == Players.Current)
             {
                 map = Game1.currentLocation?.NameOrUniqueName;
                 view = new Rectangle(Game1.viewport.X, Game1.viewport.Y, Game1.viewport.Width, Game1.viewport.Height);

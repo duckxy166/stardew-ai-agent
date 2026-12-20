@@ -26,7 +26,9 @@ concerns in `mod/`. When the runner needs something new, add an HTTP endpoint or
 
 - SMAPI raises `UpdateTicked` once per split-screen screen (`Context.ScreenId`); `Game1.player`,
   `currentLocation` and menus are per screen. Each seat has its own `AgentRuntime`, ticked on its
-  screen; `AgentTools.Rt` is the seat of the screen being updated.
+  screen; `AgentTools.Rt` is the seat of the screen being updated. A screen id is not a seat number: the
+  game never reuses an id, so a save loaded again has screens 4-6. `Players.Current` (`SeatMap.cs`) maps
+  the id to the seat; only `Context.ScreenId == 0` (the host) may be used directly.
 - MCP requests arrive on the HTTP thread (`AgentHttp.cs`, localhost:8770); the seat's `AgentRuntime`
   runs actions one at a time and instant observations in a second lane. The HTTP thread never touches the game:
   it enqueues a call (with its `CallSource`) or posts work to `GameThread.Host`. A call is answered only through

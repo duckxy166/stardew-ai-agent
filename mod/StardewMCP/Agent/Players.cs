@@ -20,9 +20,10 @@ public enum SeatRole
     Off
 }
 
-/// <summary>One split-screen seat (screen index = SMAPI <c>Context.ScreenId</c>) and its agent runtime.</summary>
+/// <summary>One split-screen seat and its agent runtime.</summary>
 public class PlayerSlot
 {
+    /// <summary>The seat's number, 0 = P1. Not SMAPI's <c>Context.ScreenId</c>: <see cref="Players.Current"/> maps that to a seat.</summary>
     public int Screen { get; }
     public string Id => $"p{Screen + 1}";
     /// <summary>Set again by <see cref="Players.Resolve"/> on each save load (the config menu can change it).</summary>
@@ -237,8 +238,46 @@ public static class Players
         return Game1.getOnlineFarmers().Where(f => names.Contains(f.Name)).Select(f => f.UniqueMultiplayerID).ToList();
     }
 
-    /// <summary>The seat of the screen being updated. Only valid on the game thread.</summary>
-    public static PlayerSlot Current => Slots[Math.Clamp(Context.ScreenId, 0, Seats - 1)];
+    private static readonly SeatMap Seating = new(Seats);
+    private static readonly List<int> LiveScreens = new();
+
+    /// <summary>
+    /// The seat of the screen being updated. Only valid on the game thread. The game gives every new screen a new id
+    /// (<see cref="SeatMap"/>), so the farmhand screens of a save loaded later in the same game are seated again from P2.
+    /// </summary>
+    public static PlayerSlot Current
+    {
+        get
+        {
+            int seat = Seating.SeatOf(Context.ScreenId);
+            return Slots[seat >= 0 ? seat : Seats - 1];
+        }
+    }
+
+    /// <summary>The seat the next screen to join takes, or -1 when every seat has a screen. Game thread.</summary>
+    public static int NextFreeSeat => Seating.FirstFree;
+
+    /// <summary>Host tick: free the seats of screens the game has closed, so the next screen to join can take them.</summary>
+    public static void ForgetClosedScreens()
+    {
+        LiveScreens.Clear();
+        foreach (var game in GameRunner.instance.gameInstances)
+            LiveScreens.Add(game.instanceId);
+        Seating.Keep(LiveScreens);
+    }
+
+    /// <summary>
+    /// The save closed: no farmhand screen holds a seat, and what the farmhand seats last showed is forgotten. The host
+    /// reads a joining seat's <see cref="PlayerSlot.State"/> to see whether it is in the world yet; left from the save
+    /// before, it said so at once and the host added the next screen before this one had picked its farmhand.
+    /// </summary>
+    public static void ResetSeating()
+    {
+        Seating.Clear();
+        foreach (var slot in Slots)
+            if (slot.Screen > 0)
+                slot.State = null;
+    }
 
     public static PlayerSlot Host => Slots[0];
 

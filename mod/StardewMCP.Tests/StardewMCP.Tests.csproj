@@ -59,6 +59,7 @@
     <Compile Include="..\StardewMCP\Agent\RunningTool.cs" Link="Mod\RunningTool.cs" />
     <Compile Include="..\StardewMCP\Agent\DayRecord.cs" Link="Mod\DayRecord.cs" />
     <Compile Include="..\StardewMCP\Agent\BedJournal.cs" Link="Mod\BedJournal.cs" />
+    <Compile Include="..\StardewMCP\Agent\SeatMap.cs" Link="Mod\SeatMap.cs" />
     <Compile Include="..\StardewMCP\Agent\StopRules.cs" Link="Mod\StopRules.cs" />
     <Compile Include="..\StardewMCP\Agent\SeatContact.cs" Link="Mod\SeatContact.cs" />
     <Compile Include="..\StardewMCP\Agent\Brain\Llm.cs" Link="Mod\Brain\Llm.cs" />
