@@ -22,6 +22,7 @@ makes every choice.
 
 - Walk to the best shore for the rod, cast, play the BobberBar minigame and pick up treasure (`fish`)
 - Play it perfectly or like a human who can lose the fish (`FishingAssist`)
+- Crab pots: put them into water that can hold one, see whose pot holds a catch, collect a round and put bait back in; another farmer's catch can be taken, and they hear about it (`crab_pots`)
 - Attach bait and tackle (`equip`)
 
 ## ⛏️ Mines and combat
@@ -123,7 +124,6 @@ makes every choice.
 ## 🚧 Not yet
 
 - Tailoring, the dye pots and the forge
-- Crab pots
 - The arcade, darts, the crane game and the casino; the Fair and ice-fishing games at festivals
 - Upgrading a built coop or barn, house renovations
 - Dancing and having a baby with another player

@@ -22,10 +22,15 @@ Everything here was checked against the decompiled game (1.6) and, where marked,
   `Chest (3 items, owner p2)`, machines show `(owner p2)`, and `/api/state` has an `owned` list.
 - Crops: the planter is written to the soil's `modData` when `plant` succeeds (saved with the game). `look`
   shows `Parsnip READY (owner p1)`. Soil that was planted some other way has no owner.
-- `theft` log entry (kind `theft`, player = thief, args `{victim, what: crop|chest, item, location, tile}`) when a
+- `theft` log entry (kind `theft`, player = thief, args `{victim, what: crop|chest|crab pot|object, item, location, tile}`) when a
   seat harvests a crop planted by another seat (`Crop.harvest`) or takes an item out of a chest another seat
   placed (`Chest.grabItemFromChest`, the callback the chest menu uses). The hooks are Harmony patches, so every
   path counts: `harvest`, `interact`, a scythe swing, and the chest menu (`menu take`).
+  Crab pots work the same way (a patch on `CrabPot.checkForAction`, so the `crab_pots` tool and `interact` both
+  count): the catch taken out of another seat's pot is `what: crab pot`, and the pot itself pulled out of the water
+  (the action button on an empty pot without bait) is `what: object`. A tool swing does not move a pot. Putting bait into another seat's pot is not a theft, and the pot stays its owner's
+  (the game would hand it to whoever baits it). A pot belongs to the seat that put it down; put down again by
+  someone else, it is theirs. `look` shows `Crab Pot (holding Mussel, READY) (owner p1)`.
 - Chest ledger (`ChestLedger`): when a chest menu closes, its contents are compared with what it held when it opened,
   and every change (put or took, any chest, any path) becomes a `chest` log entry and a line in `chests.jsonl`. It sits
   beside the `theft` entries, it does not replace them. The owner hears about it: `chest`'s result adds what others

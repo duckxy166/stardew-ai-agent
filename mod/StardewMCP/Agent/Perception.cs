@@ -241,7 +241,7 @@ public static class Perception
 
     /// <summary>Added up until the taker's call ends (<see cref="TellThefts"/>), so the owner hears one number, not one line per plant.</summary>
     private static void OnTheft(Ownership.TheftEvent ev) =>
-        Players.ById(ev.Taker)?.Runtime.Thefts.Add(ev.Owner, ev.Thing == "crop", ev.Item, ev.Count, ev.Location, ev.X, ev.Y);
+        Players.ById(ev.Taker)?.Runtime.Thefts.Add(ev.Owner, ev.Thing, ev.Item, ev.Count, ev.Location, ev.X, ev.Y);
 
     /// <summary>The seat's call ended: tell each owner what it took from them, and return the line for its own result ("" when none).</summary>
     public static string TellThefts(AgentRuntime rt)

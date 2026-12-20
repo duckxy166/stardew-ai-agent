@@ -176,6 +176,37 @@ public class DayRecordTests
     }
 
     [Fact]
+    public void A_round_of_crab_pots_counts_the_catches_not_the_bait()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "07:10", location = "Beach", tool = "crab_pots",
+                    text = "Crab pots on Beach: collected 2 catches, put bait in 2.\n- (12,34) yours: collected 1 x Crayfish, put in Bait\n" +
+                           "- (13,34) yours: collected 1 x Clam, put in Bait\nInventory change: Crayfish +1, Clam +1, Bait -2" }),
+            E(new { gameTime = "07:30", location = "Beach", tool = "crab_pots", text = "Crab pots on Beach (2):\n- (12,34) yours: baited (Bait), nothing caught yet (a catch comes overnight)" }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("- 07:10 Beach: got from the water: 1 Crayfish, 1 Clam", text);
+        Assert.DoesNotContain("07:30", text); // looking at the pots is not something done
+    }
+
+    [Fact]
+    public void A_catch_out_of_anothers_crab_pot_and_a_pot_taken_away_say_whose_they_were()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "06:50", location = "Beach", kind = "theft", text = "p1 took 1 x Mussel from p2's crab pot at Beach (58,4)",
+                    args = new { victim = "p2", what = "crab pot", item = "1 x Mussel" } }),
+            E(new { gameTime = "06:50", location = "Beach", tool = "interact", text = "Interacted with (58,4). Inventory change: Mussel +1" }),
+            E(new { gameTime = "07:00", location = "Beach", kind = "theft", text = "p1 took away p2's Crab Pot at Beach (58,4)",
+                    args = new { victim = "p2", what = "object", item = "1 x Crab Pot" } }),
+        };
+        var text = DayRecord.Record(day, "p1", NameOf);
+        Assert.Contains("took out of others' crab pots: 1 Mussel (ฟ้า's)", text);
+        Assert.Contains("took away: 1 Crab Pot (ฟ้า's)", text);
+    }
+
+    [Fact]
     public void An_interrupted_harvest_keeps_what_it_put_in_the_inventory()
     {
         var day = new[]

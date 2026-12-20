@@ -52,6 +52,38 @@ public class TheftTallyTests
     }
 
     [Fact]
+    public void A_catch_out_of_a_crab_pot_is_told_as_a_crab_pot_not_a_chest()
+    {
+        var t = new TheftTally();
+        t.Add("p2", "crab pot", "Crayfish", 1, "Beach", 12, 34);
+        t.Add("p2", "crab pot", "Clam", 1, "Beach", 13, 34);
+        // told to the taker on every path: a pot emptied with interact has no other line that says whose it was
+        Assert.Equal("You took 1 Crayfish, 1 Clam out of Gemini's crab pots.", t.ForTaker(Name));
+        Assert.Equal("[07:10] Claude took 1 Crayfish, 1 Clam from your crab pot at (12,34) (13,34) on Beach.", Assert.Single(t.ForOwners("Claude", "07:10")).Detail);
+    }
+
+    [Fact]
+    public void A_crab_pot_pulled_out_of_the_water_is_the_pot_taken_away()
+    {
+        var t = new TheftTally();
+        t.Add("p2", TheftTally.Object, "Crab Pot", 1, "Beach", 12, 34);
+        Assert.Equal("You took away Gemini's 1 Crab Pot.", t.ForTaker(Name));
+        var n = Assert.Single(t.ForOwners("Claude", "07:10"));
+        Assert.Equal("Claude took away your 1 Crab Pot", n.Short);
+        Assert.Equal("[07:10] Claude took away your 1 Crab Pot at (12,34) on Beach.", n.Detail);
+    }
+
+    [Fact]
+    public void A_catch_and_the_pot_itself_are_two_notices()
+    {
+        var t = new TheftTally();
+        t.Add("p2", TheftTally.CrabPot, "Mussel", 1, "Beach", 12, 34);
+        t.Add("p2", TheftTally.Object, "Crab Pot", 1, "Beach", 12, 34);
+        Assert.Equal(new[] { "Claude took 1 Mussel from your crab pot", "Claude took away your 1 Crab Pot" }, t.ForOwners("Claude", "07:10").Select(n => n.Short));
+        Assert.Equal("You took 1 Mussel out of Gemini's crab pot. You took away Gemini's 1 Crab Pot.", t.ForTaker(Name));
+    }
+
+    [Fact]
     public void Clear_forgets_what_was_taken()
     {
         var t = new TheftTally();

@@ -219,6 +219,8 @@ public static partial class AgentTools
                 placed++;
                 if (loc.Objects.TryGetValue(t.ToVector2(), out var put)) Ownership.ClaimPlaced(put, Rt.Log.Player);
             }
+            else if (qid == CrabPotId)
+                lines.Add($"({t.X},{t.Y}) cannot hold a crab pot: {CrabPotWaterRule}. crab_pots(action=\"place\") finds water that can.");
             else lines.Add($"({t.X},{t.Y}) could not place {label} (blocked, not placeable here, or not allowed on this map)");
         }
 
