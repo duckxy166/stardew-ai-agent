@@ -211,6 +211,7 @@ public static partial class WorldText
                     return ('O', $"Chest ({chest.Items.Count(i => i != null)} items{OwnerNote(Ownership.OwnerOf(chest), ", owner ")} — interact, then menu take/put)");
             }
             var held = obj.heldObject.Value != null ? $" (holding {obj.heldObject.Value.DisplayName}{(obj.readyForHarvest.Value ? ", READY" : "")})" : "";
+            if (obj is CrabPot) return ('O', obj.DisplayName + held + OwnerNote(Ownership.KnownOwnerOf(obj), " (owner ", ")"));
             return ('O', obj.DisplayName + held + (obj.GetMachineData() != null ? OwnerNote(Ownership.OwnerOf(obj), " (owner ", ")") : ""));
         }
 

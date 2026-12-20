@@ -68,11 +68,12 @@ public static class DayRecord
     };
 
     private const string Harvested = "harvested or picked up", OthersCrops = "harvested others' plants";
+    private const string OthersPots = "took out of others' crab pots", TookAway = "took away";
 
     /// <summary>Words whose things are listed with their numbers ("24 Potato"); the rest are listed by name.</summary>
     private static readonly HashSet<string> WithCounts = new()
     {
-        "planted", "put in the shipping bin", "sold", "bought", "crafted", "cooked", "got from the water", Harvested, OthersCrops,
+        "planted", "put in the shipping bin", "sold", "bought", "crafted", "cooked", "got from the water", Harvested, OthersCrops, OthersPots, TookAway,
         "ate", "defeated", "gave", "got"
     };
 
@@ -218,6 +219,15 @@ public static class DayRecord
                 owners.Add(Name(ArgStr(e.Args, "victim")), 1); // one entry per plant (a plant can give more than one item)
                 continue;
             }
+            if (e.Kind == "theft" && ArgStr(e.Args, "what") is TheftTally.CrabPot or TheftTally.Object)
+            {
+                // "2 x Mussel" out of another farmer's crab pot, or the pot itself: a line of its own, with whose it was
+                var took = Handed.Match(ArgStr(e.Args, "item"));
+                var thing = took.Success ? took.Groups[2].Value : ArgStr(e.Args, "item");
+                var words = ArgStr(e.Args, "what") == TheftTally.Object ? TookAway : OthersPots;
+                outList.Add((e, new List<Fact> { Fact.Of(words, $"{thing} ({Name(ArgStr(e.Args, "victim"))}'s)", took.Success ? int.Parse(took.Groups[1].Value) : 1) }));
+                continue;
+            }
             var facts = EntryFacts(e, player, Name, actionItem);
             if (e.Kind == "result")
             {
@@ -272,6 +282,9 @@ public static class DayRecord
             facts.Add(new Fact { Words = "got from the water", Things = got });
             return facts;
         }
+        // a round of crab pots, finished or stopped: its catches are in the inventory change (bait only goes down)
+        if (tool == "crab_pots")
+            return Gained(text) is { Empty: false } caught ? new List<Fact> { new() { Words = "got from the water", Things = caught } } : none;
         // stopped before it finished: a pick still says what it put in the inventory (the action's progress line)
         if (interrupted && Picked.Contains(tool))
             return Gained(text) is { Empty: false } got ? new List<Fact> { new() { Words = Harvested, Things = got } } : none;

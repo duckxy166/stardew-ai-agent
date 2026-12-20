@@ -123,7 +123,7 @@ Rules:
 | System | How a human does it | Covered by | Status | Issue |
 |---|---|---|---|---|
 | Fishing | cast, then `BobberBar` | `fish(tries)`: shore spot, cast power, bite, BobberBar driver, treasure | 🟡 written, not yet run in game (smoke `fish`); `fish_info` and bait/tackle `attach` still open | #4 |
-| Crab pots | place, then action holding bait | `place`, `interact(holding)` | ❌ | #4 |
+| Crab pots | place, then action holding bait | `crab_pots`: `place` finds water that passes `CrabPot.IsValidCrabPotLocationTile` and puts the pots down with `Utility.tryToPlaceItem`; `list` (owner, catch, bait); `check` takes the catch with the pot's own `checkForAction` and baits it with `performObjectDropInAction`. On every path (the tool, `interact`) another seat's catch, and its pot pulled out of the water, are `theft` entries and both farmers are told; the pot keeps the owner who placed it, whoever baits it. The `place` tool also works on a tile that passes the test | ✅ smoke `crab_pots` (place, bait, a night, a farmhand taking the host's catch and pot in split-screen); 🟡 the Luremaster case is untested | #4 |
 | Mine ladders, shafts | action on a tile | `interact` | ✅ | |
 | Mine elevator | `MineElevator` → `MineElevatorMenu` | `menu choose` | ✅ smoke `mine_elevator` | #2 |
 | Combat | weapon swings, aim | `fight`: best weapon, walk to the nearest monster, swing with `Farmer.BeginUsingTool`; `eat_below` eats through the `eat` tool's path (`Farmer.eatHeldObject`); a `RockCrab` in its shell is hit with the Pickaxe (`RockCrab.hitWithTool`), an armored `Bug`, a downed `Mummy` and a monster whose health does not move in 8 swings are left alone | 🟡 untested, no smoke case yet | #5, #6 |

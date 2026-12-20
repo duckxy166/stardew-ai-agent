@@ -271,6 +271,9 @@ which first bridged Stardew Valley to MCP through a Go server and a WebSocket mo
 since been rewritten as a standalone mod with its own in-game MCP server, and the original Go server
 and WebSocket code have been removed.
 
+The crab pot round (`crab_pots`) follows an idea from [zanex-dev/jizaihou-stardew](https://github.com/zanex-dev/jizaihou-stardew),
+a co-op plugin built on this mod. The code here is our own.
+
 ## License
 
 [MIT](LICENSE): free to download, use, change and build on, as long as you keep the license text.

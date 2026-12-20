@@ -190,6 +190,7 @@ public static partial class AgentTools
             },
             MenuTool(),
             FishTool(),
+            CrabPotsTool(),
             new()
             {
                 Name = "travel_to",
@@ -920,7 +921,7 @@ public static partial class AgentTools
         var t = new Point(I(a, "x", -1), I(a, "y", -1));
         if (atTile)
         {
-            yield return WalkAdjacent(t, c);
+            yield return WalkBeside(t, c); // the action button reaches a corner too (a crab pot in a bend of the shore)
             if (!c.Ok) yield break;
         }
         else

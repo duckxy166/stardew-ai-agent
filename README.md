@@ -259,6 +259,9 @@ repo นี้ไม่มีสคริปต์สำหรับให้ AI
 ซึ่งเป็นคนแรกที่เชื่อม Stardew Valley กับ MCP ผ่าน Go server และ mod แบบ WebSocket
 ตอนนี้โค้ดถูกเขียนใหม่ทั้งหมดเป็น mod ที่มี MCP server ในตัว และเอาโค้ด Go server กับ WebSocket เดิมออกแล้ว
 
+ระบบเดินเก็บลอบดักปู (`crab_pots`) ได้ไอเดียมาจาก [zanex-dev/jizaihou-stardew](https://github.com/zanex-dev/jizaihou-stardew)
+ซึ่งเป็นปลั๊กอิน co-op ที่สร้างต่อจาก mod นี้ ส่วนโค้ดในนี้เราเขียนเองทั้งหมด
+
 ## สัญญาอนุญาต
 
 [MIT](LICENSE) ดาวน์โหลด ใช้ แก้ไข และนำไปพัฒนาต่อได้ฟรี แค่คงข้อความ license ไว้
