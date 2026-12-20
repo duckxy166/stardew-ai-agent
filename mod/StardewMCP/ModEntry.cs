@@ -56,6 +56,7 @@ public class ModEntry : Mod
         GameSession.OnEnd("pass-out", PassOut.OnReturnedToTitle);
         GameSession.OnEnd("world progress", WorldProgress.Reset);
         GameSession.OnEnd("villagers", NpcInfo.Reset);
+        GameSession.OnEnd("seating", Players.ResetSeating);
 
         helper.Events.GameLoop.GameLaunched += (_, _) =>
         {
@@ -119,6 +120,8 @@ public class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        if (Context.ScreenId == 0)
+            Players.ForgetClosedScreens(); // before any screen of this frame is seated
         var seat = Players.Current;
         seat.OnTick();
 

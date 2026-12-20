@@ -109,7 +109,9 @@ public static class SplitScreen
             }
             return;
         }
-        if (_gaveUp || screens >= Players.ScreenCount)
+        // The seat the new screen will take (Players.Current): the lowest one without a screen, not the screen's own id.
+        int seat = Players.NextFreeSeat;
+        if (_gaveUp || screens >= Players.ScreenCount || seat < 0 || seat >= Players.ScreenCount)
             return;
 
         int free = 0;
@@ -141,7 +143,8 @@ public static class SplitScreen
 
         var used = GameRunner.instance.gameInstances.Select(g => g.instancePlayerOneIndex).ToHashSet();
         var index = Enumerable.Range((int)PlayerIndex.Two, 3).Select(i => (PlayerIndex)i).First(i => !used.Contains(i));
-        _joiningScreen = screens;
+        _joiningScreen = seat;
+        Players.Slots[seat].State = null; // only what the new screen reports counts as joined
         _joinWatch.Restart();
         _monitor.Log($"Split-screen: adding {Players.Slots[_joiningScreen].Id} ({NameFor(_joiningScreen)})", LogLevel.Info);
         // The first call also starts the game's local co-op server (a Windows Firewall prompt may appear once).
@@ -157,7 +160,7 @@ public static class SplitScreen
         Players.Host.Runtime.Log.Add("system", text: text);
     }
 
-    /// <summary>Farmhand screen tick (screens 1..3): finish joining without a gamepad.</summary>
+    /// <summary>Farmhand screen tick (<paramref name="screen"/> = its seat, 1..3): finish joining without a gamepad.</summary>
     public static void GuestTick(int screen)
     {
         if (!_config.SplitScreen)
