@@ -8,6 +8,7 @@ using System.Text.Json;
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Buildings;
+using StardewValley.Extensions;
 using StardewValley.Locations;
 using StardewValley.Menus;
 
@@ -197,12 +198,15 @@ public static partial class AgentTools
         if (attempt.error != null) { c.Fail($"The game refused the order: {attempt.error} Nothing was charged."); yield break; }
         if (!attempt.ok)
         {
-            var blockers = BuildBlockers(farm, x, y, spec.Width, spec.Height);
-            c.Fail($"Robin can't build a {spec.Name} at ({x},{y}): the {spec.Width}x{spec.Height} footprint (x {x}-{x + spec.Width - 1}, y {y}-{y + spec.Height - 1}) must be free, buildable ground." +
-                   (blockers.Length > 0 ? $" Probably in the way: {blockers}." : "") +
+            var blockers = BuildBlockers(farm, spec, x, y);
+            c.Fail($"Robin can't build a {spec.Name} at ({x},{y}): the {spec.Width}x{spec.Height} footprint (x {x}-{x + spec.Width - 1}, y {y}-{y + spec.Height - 1}) must be free, buildable ground and the tile in front of its door must be walkable." +
+                   (blockers.Length > 0 ? $" In the way: {blockers}." : "") +
                    $" Nothing was charged. build(building=\"{spec.Name}\") without x,y suggests free spots.");
             yield break;
         }
+
+        // As the menu does: without it the game doesn't know Robin has a job (her counter would take a second one).
+        if (attempt.building != null) Game1.netWorldState.Value.MarkUnderConstruction(Game1.builder_robin, attempt.building);
 
         // The menu pays after buildStructure succeeds. If this game version already charged, only the rest is taken.
         int rest = Math.Max(0, spec.Cost - (money0 - P.Money));
@@ -240,7 +244,7 @@ public static partial class AgentTools
                 args[i] = ps[i].HasDefaultValue ? ps[i].DefaultValue : (ps[i].ParameterType == typeof(bool) ? false : null);
             try
             {
-                var result = m.Invoke(farm, args);
+                var result = AsCurrentLocation(farm, () => m.Invoke(farm, args));
                 return (true, result is true, result is true ? args[3] as Building : null, null);
             }
             catch (TargetInvocationException ex)
@@ -254,6 +258,43 @@ public static partial class AgentTools
         }
         return (false, false, null, null);
     }
+
+    /// <summary>
+    /// Runs one of the game's placement checks with the farm as <c>Game1.currentLocation</c>. <c>GameLocation.isBuildable</c>
+    /// reads the ground's Buildable and Diggable properties from the current location, not from the location it is called on;
+    /// the menu moves the view to the farm first, but the farmer ordering here stands in Robin's shop, whose map refused
+    /// every spot (#106). The field is set, not the property: the property's setter also changes the music and raises the
+    /// location change triggers.
+    /// </summary>
+    private static T AsCurrentLocation<T>(GameLocation location, Func<T> check)
+    {
+        var was = Game1.game1.instanceGameLocation;
+        Game1.game1.instanceGameLocation = location;
+        try { return check(); }
+        finally { Game1.game1.instanceGameLocation = was; }
+    }
+
+    /// <summary>The tiles that make the game refuse this building here, by the tests <c>buildStructure</c> makes: the footprint,
+    /// the extra tiles some buildings need, and the tile in front of the door.</summary>
+    private static List<(Point tile, bool door)> RefusedTiles(Farm farm, BuildSpec spec, int x, int y) => AsCurrentLocation(farm, () =>
+    {
+        var bad = new List<(Point tile, bool door)>();
+        for (int ty = y; ty < y + spec.Height; ty++)
+        for (int tx = x; tx < x + spec.Width; tx++)
+            if (!farm.isBuildable(new Vector2(tx, ty))) bad.Add((new Point(tx, ty), false));
+
+        if (!Game1.buildingData.TryGetValue(spec.Id, out var data)) return bad;
+        foreach (var extra in data.AdditionalPlacementTiles ?? new())
+            foreach (var t in extra.TileArea.GetPoints())
+                if (!farm.isBuildable(new Vector2(x + t.X, y + t.Y), extra.OnlyNeedsToBePassable)) bad.Add((new Point(x + t.X, y + t.Y), false));
+
+        if (data.HumanDoor != new Point(-1, -1))
+        {
+            var door = new Vector2(x + data.HumanDoor.X, y + data.HumanDoor.Y + 1);
+            if (!farm.isBuildable(door, onlyNeedsToBePassable: true) && !farm.isPath(door)) bad.Add((door.ToPoint(), true));
+        }
+        return bad;
+    });
 
     private static string BuildList(List<BuildSpec> catalog)
     {
@@ -273,18 +314,19 @@ public static partial class AgentTools
     private static string BuildSpots(BuildSpec spec)
     {
         List<Point> spots;
-        try { spots = FreeSpots(Game1.getFarm(), spec.Width, spec.Height, 6); }
+        try { spots = FreeSpots(Game1.getFarm(), spec, 6); }
         catch (Exception ex) { return $"Could not scan the Farm for a free {spec.Width}x{spec.Height} area ({ex.Message}). Walk to the Farm and use look to pick a top-left tile."; }
         var cost = $"{spec.Name} costs {CostText(spec.Cost, spec.Materials)} and takes {spec.Days} day(s).";
         if (spots.Count == 0)
             return $"{cost}\nNo free {spec.Width}x{spec.Height} area of open ground found on the Farm: clear weeds, stones, trees and stumps first (use look on the Farm). x,y is the top-left tile.";
         return $"{cost}\nFree {spec.Width}x{spec.Height} areas on the Farm, nearest the shipping bin first (x,y = top-left tile): {string.Join(" ", spots.Select(p => $"({p.X},{p.Y})"))}\n" +
-               "These come from the map (open tillable ground); the game has the last word when you order. Leave the tiles below the building free so you can reach its door.";
+               "The game accepts these spots as the farm is now. Leave the tiles below the building free so you can reach its door.";
     }
 
-    /// <summary>Top-left tiles of up to <paramref name="max"/> separate free areas, nearest the shipping bin first. Free means open tillable ground or grass on <c>look</c>.</summary>
-    private static List<Point> FreeSpots(Farm farm, int w, int h, int max)
+    /// <summary>Top-left tiles of up to <paramref name="max"/> separate free areas, nearest the shipping bin first. Free means open tillable ground or grass on <c>look</c> that the game would build on.</summary>
+    private static List<Point> FreeSpots(Farm farm, BuildSpec spec, int max)
     {
+        int w = spec.Width, h = spec.Height;
         int mw = farm.Map.Layers[0].LayerWidth, mh = farm.Map.Layers[0].LayerHeight;
         var blocked = new int[mw + 1, mh + 1]; // 2D prefix sums of non-free tiles
         for (int y = 0; y < mh; y++)
@@ -308,29 +350,27 @@ public static partial class AgentTools
         {
             // Skip areas that touch one already picked, so the suggestions are different places.
             if (picked.Any(q => p.X < q.X + w + 1 && q.X < p.X + w + 1 && p.Y < q.Y + h + 1 && q.Y < p.Y + h + 1)) continue;
+            if (RefusedTiles(farm, spec, p.X, p.Y).Count > 0) continue;
             picked.Add(p);
             if (picked.Count >= max) break;
         }
         return picked;
     }
 
-    /// <summary>The tiles of a footprint that are not open ground, as "(x,y) what", for the failure message.</summary>
-    private static string BuildBlockers(Farm farm, int x, int y, int w, int h)
+    /// <summary>What stands on the tiles the game refuses, as "(x,y) what", for the failure message.</summary>
+    private static string BuildBlockers(Farm farm, BuildSpec spec, int x, int y)
     {
-        var bad = new List<string>();
         try
         {
-            for (int ty = y; ty < y + h; ty++)
-            for (int tx = x; tx < x + w; tx++)
+            var bad = RefusedTiles(farm, spec, x, y).Select(t =>
             {
-                var (sym, label) = WorldText.Describe(farm, tx, ty);
-                if (sym == ',' || sym == 'g') continue;
-                var what = label ?? sym switch { '.' => "ground that can't be built on", '#' => "blocked", '~' => "water", _ => sym.ToString() };
-                bad.Add($"({tx},{ty}) {what}");
-            }
+                var (sym, label) = WorldText.Describe(farm, t.tile.X, t.tile.Y);
+                var what = label ?? sym switch { '#' => "blocked", '~' => "water", _ => "ground that can't be built on" };
+                return $"({t.tile.X},{t.tile.Y}) {what}{(t.door ? " (in front of the door)" : "")}";
+            }).ToList();
+            return string.Join(", ", bad.Take(6)) + (bad.Count > 6 ? $" and {bad.Count - 6} more" : "");
         }
-        catch (Exception) { }
-        return bad.Count == 0 ? "" : string.Join(", ", bad.Take(6)) + (bad.Count > 6 ? $" and {bad.Count - 6} more" : "");
+        catch (Exception) { return ""; }
     }
 
     // ------------------------------------------------------------------ house upgrade
