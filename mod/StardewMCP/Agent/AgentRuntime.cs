@@ -123,7 +123,7 @@ public class AgentRuntime
     /// <summary>What the running action took from the other farmers. See <see cref="Perception.TellThefts"/>.</summary>
     public TheftTally Thefts { get; } = new();
 
-    /// <summary>True while an action that lets game time pass is running (or a heart event plays by itself).</summary>
+    /// <summary>True while an action that lets game time pass is running (or an event plays by itself, see <see cref="StoryWatcher"/>).</summary>
     public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
     /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
@@ -312,7 +312,7 @@ public class AgentRuntime
             _eventTicks++;
             if (Story.OnEvent(this))
             {
-                // A heart event the StoryWatcher plays (opt-in PlayHeartEvents): not skipped, not auto-answered.
+                // An event the StoryWatcher plays (a hatched egg; heart events with PlayHeartEvents): not skipped, not auto-answered.
             }
             else if (_eventTicks == 90)
             {

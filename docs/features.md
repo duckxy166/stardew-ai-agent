@@ -49,7 +49,8 @@ makes every choice.
 ## 🐔 Animals and buildings
 
 - Buy animals from Marnie, pet them, collect eggs, milk and wool, fill the hay troughs (`buy_animal`, `animals`)
-- Order a Coop, Barn, Silo, Well or Shed from Robin and upgrade the house (`build`, `upgrade_house`)
+- Hatch eggs in an incubator and name the newborn (`name`)
+- Order a Coop, Barn, Silo, Well or Shed from Robin, move the ones that stand and upgrade the house (`build`, `move_building`, `upgrade_house`)
 - Name pets, animals, the horse and children (`name`), ride the horse (`mount`)
 
 ## 💬 Villagers, romance and festivals

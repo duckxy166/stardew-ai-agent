@@ -15,7 +15,8 @@ using StardewValley.Menus;
 namespace StardewMCP.Agent;
 
 /// <summary>
-/// Robin's carpenter shop (#10): <c>build</c> orders a farm building and <c>upgrade_house</c> the next house level.
+/// Robin's carpenter shop (#10): <c>build</c> orders a farm building, <c>move_building</c> moves one that stands (#110) and
+/// <c>upgrade_house</c> orders the next house level.
 ///
 /// Robin's counter opens <c>CarpenterMenu</c>, which needs the mouse on a map preview. The tools skip the preview and call
 /// what the menu calls: <c>Farm.buildStructure</c> (the game checks the footprint and starts construction) and the answer to
@@ -43,6 +44,24 @@ public static partial class AgentTools
             }, "building", "reason"),
             InstantFor = a => !(Has(a, "x") && Has(a, "y")),
             Run = Build
+        },
+        new()
+        {
+            Name = "move_building",
+            Description = "Have Robin move a building that already stands on your farm (you must be inside her shop, ScienceHouse, while it is open and she is not busy). Free and done at once; what is inside stays inside. " +
+                          "building=list shows the buildings and where they stand. building=<name> without x,y suggests free spots. building=<name> with x,y moves it: x,y is the new TOP-LEFT tile of its footprint on the Farm. " +
+                          "With more than one of that kind, say which with from_x,from_y (any tile of it).",
+            Schema = Obj(new
+            {
+                building = Str("Building name as move_building(building=list) shows it, e.g. Coop, Silo, Farmhouse; or \"list\""),
+                x = Int("New top-left tile x of the footprint on the Farm"),
+                y = Int("New top-left tile y of the footprint on the Farm"),
+                from_x = Int("Tile x of the building to move, when there are several of that kind"),
+                from_y = Int("Tile y of the building to move, when there are several of that kind"),
+                reason = Str(ReasonDesc)
+            }, "building", "reason"),
+            InstantFor = a => !(Has(a, "x") && Has(a, "y")),
+            Run = MoveBuilding
         },
         new()
         {
@@ -275,8 +294,9 @@ public static partial class AgentTools
     }
 
     /// <summary>The tiles that make the game refuse this building here, by the tests <c>buildStructure</c> makes: the footprint,
-    /// the extra tiles some buildings need, and the tile in front of the door.</summary>
-    private static List<(Point tile, bool door)> RefusedTiles(Farm farm, BuildSpec spec, int x, int y) => AsCurrentLocation(farm, () =>
+    /// the extra tiles some buildings need, and the tile in front of the door. For a building that is <paramref name="moving"/>
+    /// the game asks more of the door's tile: ground it could build on, or a path.</summary>
+    private static List<(Point tile, bool door)> RefusedTiles(Farm farm, BuildSpec spec, int x, int y, bool moving = false) => AsCurrentLocation(farm, () =>
     {
         var bad = new List<(Point tile, bool door)>();
         for (int ty = y; ty < y + spec.Height; ty++)
@@ -291,7 +311,7 @@ public static partial class AgentTools
         if (data.HumanDoor != new Point(-1, -1))
         {
             var door = new Vector2(x + data.HumanDoor.X, y + data.HumanDoor.Y + 1);
-            if (!farm.isBuildable(door, onlyNeedsToBePassable: true) && !farm.isPath(door)) bad.Add((door.ToPoint(), true));
+            if (!farm.isBuildable(door, onlyNeedsToBePassable: !moving) && !farm.isPath(door)) bad.Add((door.ToPoint(), true));
         }
         return bad;
     });
@@ -324,7 +344,7 @@ public static partial class AgentTools
     }
 
     /// <summary>Top-left tiles of up to <paramref name="max"/> separate free areas, nearest the shipping bin first. Free means open tillable ground or grass on <c>look</c> that the game would build on.</summary>
-    private static List<Point> FreeSpots(Farm farm, BuildSpec spec, int max)
+    private static List<Point> FreeSpots(Farm farm, BuildSpec spec, int max, bool moving = false)
     {
         int w = spec.Width, h = spec.Height;
         int mw = farm.Map.Layers[0].LayerWidth, mh = farm.Map.Layers[0].LayerHeight;
@@ -350,7 +370,7 @@ public static partial class AgentTools
         {
             // Skip areas that touch one already picked, so the suggestions are different places.
             if (picked.Any(q => p.X < q.X + w + 1 && q.X < p.X + w + 1 && p.Y < q.Y + h + 1 && q.Y < p.Y + h + 1)) continue;
-            if (RefusedTiles(farm, spec, p.X, p.Y).Count > 0) continue;
+            if (RefusedTiles(farm, spec, p.X, p.Y, moving).Count > 0) continue;
             picked.Add(p);
             if (picked.Count >= max) break;
         }
@@ -358,11 +378,11 @@ public static partial class AgentTools
     }
 
     /// <summary>What stands on the tiles the game refuses, as "(x,y) what", for the failure message.</summary>
-    private static string BuildBlockers(Farm farm, BuildSpec spec, int x, int y)
+    private static string BuildBlockers(Farm farm, BuildSpec spec, int x, int y, bool moving = false)
     {
         try
         {
-            var bad = RefusedTiles(farm, spec, x, y).Select(t =>
+            var bad = RefusedTiles(farm, spec, x, y, moving).Select(t =>
             {
                 var (sym, label) = WorldText.Describe(farm, t.tile.X, t.tile.Y);
                 var what = label ?? sym switch { '#' => "blocked", '~' => "water", _ => "ground that can't be built on" };
@@ -371,6 +391,98 @@ public static partial class AgentTools
             return string.Join(", ", bad.Take(6)) + (bad.Count > 6 ? $" and {bad.Count - 6} more" : "");
         }
         catch (Exception) { return ""; }
+    }
+
+    // ------------------------------------------------------------------ move
+
+    private static BuildSpec SpecOf(Building b)
+    {
+        var name = Game1.buildingData.TryGetValue(b.buildingType.Value, out var d) ? RanchReflect.DisplayText(RanchReflect.Str(d, "Name"), b.buildingType.Value) : b.buildingType.Value;
+        return new BuildSpec(b.buildingType.Value, name, 0, new(), 0, b.tilesWide.Value, b.tilesHigh.Value);
+    }
+
+    /// <summary>"Coop at (56,18)", with the owner's name for a cabin.</summary>
+    private static string Standing(Building b) =>
+        $"{SpecOf(b).Name}{(b.GetIndoors() is Cabin { owner.Name.Length: > 0 } cabin ? $" of {cabin.owner.Name}" : "")} at ({b.tileX.Value},{b.tileY.Value})";
+
+    /// <summary>
+    /// Moves a building the way CarpenterMenu's "Move Buildings" does, without its map view (which needs the mouse, #110): the
+    /// menu's own permission and farmhouse access tests, then <c>buildStructure</c> with the building that stands. While it is
+    /// marked as moving, its own tiles don't count as taken; ending the mark tells the other players where it stands now.
+    /// </summary>
+    private static IEnumerator MoveBuilding(JsonElement a, CallContext c)
+    {
+        var farm = Game1.getFarm();
+        var want = S(a, "building").Trim();
+        if (want.Length == 0 || want.Equals("list", StringComparison.OrdinalIgnoreCase))
+        {
+            c.Result = $"Buildings on the farm (top-left tile, size):\n{string.Join("\n", farm.buildings.Select(b => $"  {Standing(b)}, {b.tilesWide.Value}x{b.tilesHigh.Value}{(b.daysOfConstructionLeft.Value > 0 ? ", under construction" : "")}"))}\n" +
+                       "move_building(building=\"Coop\") suggests free spots; add x,y to move it.";
+            yield break;
+        }
+
+        bool Is(Building b, Func<string, bool> test) => test(b.buildingType.Value) || test(SpecOf(b).Name);
+        var found = farm.buildings.Where(b => Is(b, n => n.Equals(want, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (found.Count == 0) found = farm.buildings.Where(b => Is(b, n => n.Contains(want, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (found.Count == 0) { c.Fail(Reasons.NotFound, $"No \"{want}\" stands on the farm. There: {string.Join(", ", farm.buildings.Select(Standing))}."); yield break; }
+        if (Has(a, "from_x") && Has(a, "from_y"))
+        {
+            var from = new Vector2(I(a, "from_x", -1), I(a, "from_y", -1));
+            var there = found.Where(b => b.occupiesTile(from)).ToList();
+            if (there.Count == 0) { c.Fail(Reasons.NotFound, $"No {want} at ({from.X},{from.Y}). There: {string.Join(", ", found.Select(Standing))}."); yield break; }
+            found = there;
+        }
+        if (found.Count > 1) { c.Fail($"Which one? {string.Join(", ", found.Select(Standing))}. Add from_x,from_y."); yield break; }
+
+        var building = found[0];
+        var spec = SpecOf(building);
+        var was = Standing(building);
+        if (!(Has(a, "x") && Has(a, "y")))
+        {
+            var spots = FreeSpots(farm, spec, 6, moving: true);
+            c.Result = $"{was}, {spec.Width}x{spec.Height} tiles. Moving it is free.\n" + (spots.Count == 0
+                ? $"No free {spec.Width}x{spec.Height} area of open ground found on the Farm: clear weeds, stones, trees and stumps first."
+                : $"Free spots, nearest the shipping bin first (x,y = top-left tile): {string.Join(" ", spots.Select(p => $"({p.X},{p.Y})"))}");
+            yield break;
+        }
+
+        int x = I(a, "x", -1), y = I(a, "y", -1);
+        var closed = RobinGate();
+        if (closed != null) { c.Fail(closed); yield break; }
+        if (building.tileX.Value == x && building.tileY.Value == y) { c.Fail($"The {spec.Name} already stands at ({x},{y})."); yield break; }
+
+        var robin = new CarpenterMenu(Game1.builder_robin) { buildingToMove = building }; // never shown: only asked for the game's rules
+        if (!robin.hasPermissionsToMove(building))
+        {
+            c.Fail(building is GreenhouseBuilding && !farm.greenhouseUnlocked.Value
+                ? "The greenhouse can't be moved before it is repaired."
+                : $"You may not move the {spec.Name}: the farm leaves that to {Game1.MasterPlayer.Name}.");
+            yield break;
+        }
+
+        bool ok = false, reachable = true;
+        var blockers = "";
+        building.isMoving = true;
+        try
+        {
+            reachable = AsCurrentLocation(farm, () => robin.ConfirmBuildingAccessibility(new Vector2(x, y)));
+            ok = reachable && AsCurrentLocation(farm, () => farm.buildStructure(building, new Vector2(x, y), P));
+            if (reachable && !ok) blockers = BuildBlockers(farm, spec, x, y, moving: true);
+        }
+        finally { building.isMoving = false; }
+
+        if (!ok)
+        {
+            c.Fail($"Robin can't move the {spec.Name} to ({x},{y}): " +
+                   (reachable
+                       ? $"the {spec.Width}x{spec.Height} footprint (x {x}-{x + spec.Width - 1}, y {y}-{y + spec.Height - 1}) and the tile in front of its door must be free, buildable ground." + (blockers.Length > 0 ? $" In the way: {blockers}." : "")
+                       : "its door could not be reached from the farm's exits there.") +
+                   $" It still stands at ({building.tileX.Value},{building.tileY.Value}). move_building(building=\"{spec.Name}\") without x,y suggests free spots.");
+            yield break;
+        }
+        yield return Ticks(5);
+        var door = building.humanDoor.Value;
+        c.Result = $"Robin moved the {was} to ({x},{y}), free of charge.{(door != new Point(-1, -1) ? $" Its door is reached from ({x + door.X},{y + door.Y + 1})." : "")}";
     }
 
     // ------------------------------------------------------------------ house upgrade

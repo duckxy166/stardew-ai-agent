@@ -110,6 +110,8 @@ public static partial class AgentTools
                 sb.AppendLine($"Buttons: {(buttons.Count > 0 ? string.Join(", ", buttons) : "none with a label")}");
                 break;
         }
+        if (OnMapView)
+            sb.AppendLine("The view is on the farm map, where only the mouse can pick something. cancel goes back to where you stand.");
         sb.Append(Actions(menu));
         return sb.ToString();
     }
@@ -178,10 +180,47 @@ public static partial class AgentTools
             .ToList();
     }
 
+    /// <summary>
+    /// What to do instead of a button that opens the menu's map view (the farm on screen, a place or building picked with the
+    /// mouse), or null for any other button. The tools can't pick there, so such a button is not pressed (#110).
+    /// </summary>
+    private static string? OpensMapView(IClickableMenu menu, ClickableComponent cc) => menu switch
+    {
+        CarpenterMenu m when cc == m.okButton => "Order it with build(building, x, y).",
+        CarpenterMenu m when cc == m.moveButton => "Use move_building(building, x, y).",
+        CarpenterMenu m when cc == m.demolishButton || cc == m.paintButton => "Demolishing and painting are not available.",
+        PurchaseAnimalsMenu m when m.animalsToPurchase.Any(b => b == cc) => "Use buy_animal(type, building, name).",
+        AnimalQueryMenu m when cc == m.moveHomeButton => "Moving an animal to another building is not available.",
+        _ => null
+    };
+
+    /// <summary>The open menu shows its map view: the screen is on another map than the farmer.</summary>
+    private static bool OnMapView =>
+        Game1.activeClickableMenu is CarpenterMenu or PurchaseAnimalsMenu or AnimalQueryMenu && P.viewingLocation.Value != null;
+
+    /// <summary>
+    /// Leaves a map view the way its own cancel button does and waits until the farmer is back on their map. The view changes the
+    /// screen's location: closed without this, the farmer stays on the Farm at the tile they had in the shop (#110).
+    /// </summary>
+    private static IEnumerator LeaveMapView()
+    {
+        if (Game1.activeClickableMenu is not (CarpenterMenu or PurchaseAnimalsMenu or AnimalQueryMenu)) yield break;
+        for (int i = 0; i < 300 && Game1.IsFading(); i++) yield return null; // the view may be opening right now
+        if (!OnMapView) yield break;
+        switch (Game1.activeClickableMenu)
+        {
+            case CarpenterMenu m: m.returnToCarpentryMenu(); break;
+            case PurchaseAnimalsMenu m: m.setUpForReturnToShopMenu(); break;
+            case AnimalQueryMenu m: Game1.globalFadeToBlack(m.prepareForReturnFromPlacement); break;
+        }
+        for (int i = 0; i < 600 && (OnMapView || Game1.isWarping || Game1.IsFading()); i++) yield return null;
+    }
+
     private static IEnumerator PressOk(IClickableMenu menu, CallContext c)
     {
         var ok = menu is NamingMenu nm ? nm.doneNamingButton : Field(menu, "okButton");
         if (ok == null) { c.Fail($"{MenuName(menu)} has no OK button. {Actions(menu)}"); yield break; }
+        if (OpensMapView(menu, ok) is { } instead) { c.Fail($"OK opens a map where only the mouse can pick a place. {instead}"); yield break; }
         Click(menu, ok);
         yield return Ticks(10);
         c.Result = "Pressed OK.";
@@ -190,6 +229,13 @@ public static partial class AgentTools
     /// <summary>The menu's cancel button, else the menu key (Escape), as a player closes it.</summary>
     private static IEnumerator Cancel(IClickableMenu menu, CallContext c)
     {
+        if (OnMapView)
+        {
+            yield return LeaveMapView();
+            if (OnMapView) c.Fail(Reasons.MenuOpen, $"{MenuName(menu)} is still going back from the farm map. Try again in a moment.");
+            else c.Result = "Left the farm map.";
+            yield break;
+        }
         if (Field(menu, "cancelButton") is { } cancel) Click(menu, cancel);
         else menu.receiveKeyPress(Keys.Escape);
         yield return Ticks(10);
@@ -204,6 +250,7 @@ public static partial class AgentTools
         var hit = buttons.FirstOrDefault(b => b.text.Equals(want, StringComparison.OrdinalIgnoreCase));
         if (hit.cc == null && want.Length > 0) hit = buttons.FirstOrDefault(b => b.text.Contains(want, StringComparison.OrdinalIgnoreCase));
         if (hit.cc == null) { c.Fail($"No button \"{want}\". Buttons: {string.Join(", ", buttons.Select(b => b.text).Distinct())}"); yield break; }
+        if (OpensMapView(menu, hit.cc) is { } instead) { c.Fail($"{hit.text} opens a map where only the mouse can pick. {instead}"); yield break; }
         Click(menu, hit.cc);
         yield return Ticks(10);
         c.Result = $"Clicked {hit.text}.";

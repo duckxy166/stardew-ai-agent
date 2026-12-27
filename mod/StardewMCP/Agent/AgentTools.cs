@@ -975,7 +975,7 @@ public static partial class AgentTools
     {
         if (Game1.activeClickableMenu is not DialogueBox box)
         {
-            // A heart event is playing between two lines: wait for the next line or question (NpcStory.cs).
+            // An event is playing between two lines: wait for the next line, question or naming box (NpcStory.cs).
             if (Rt.Story.Active) { yield return Rt.Story.WaitForNext(c); yield break; }
             c.Fail("No dialogue is open.");
             yield break;
@@ -1020,6 +1020,13 @@ public static partial class AgentTools
             yield break;
         }
         var notes = new List<string>();
+        yield return LeaveMapView();
+        if (OnMapView)
+        {
+            // closed now, the farmer would stay on the wrong map without the menu that can bring them back
+            c.Fail(Reasons.MenuOpen, "The menu is still going back from the farm map. Try close_menu again in a moment.");
+            yield break;
+        }
         yield return ClaimBeforeClose(Game1.activeClickableMenu, notes);
         if (Game1.activeClickableMenu != null)
         {
