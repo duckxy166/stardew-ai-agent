@@ -17,8 +17,11 @@ namespace StardewMCP.Agent;
 /// Heart events are opt-in (config PlayHeartEvents, default off). When on, an event counts as a heart event if its
 /// key in Data/Events/&lt;map&gt; has a friendship precondition ("f Abigail 750"). Such an event runs with its seat
 /// counted as acting (so the world keeps moving), its dialogue lines go to the log, lines are advanced after a short
-/// pause, and the event stops at every question so the AI answers with respond(). Every other event is still
-/// skipped by <see cref="AgentRuntime"/> as before.
+/// pause, and the event stops at every question so the AI answers with respond().
+///
+/// The scene of a hatched egg (<see cref="EventRules.IsHatching"/>) always plays, on any seat and without the option: the game
+/// adds the animal in its naming box, which the AI answers with name(text) (<see cref="Naming"/> has the fallbacks). Every other
+/// event is still skipped by <see cref="AgentRuntime"/> as before.
 /// </summary>
 public class StoryWatcher
 {
@@ -32,21 +35,22 @@ public class StoryWatcher
     private DialogueBox? _box;
     private string _lastLine = "";
     private bool _questionLogged;
+    private bool _hatching;
 
     private readonly Dictionary<string, (int Points, string Status)> _seen = new();
     private string _seenKey = "";
     private int _scanTicks;
 
-    /// <summary>A heart event is up and this watcher is handling it.</summary>
+    /// <summary>A heart event or a hatching is up and this watcher is handling it.</summary>
     public volatile bool Active;
 
-    /// <summary>The event is running by itself: the seat counts as acting. False while a question waits for the AI.</summary>
+    /// <summary>The event is running by itself: the seat counts as acting. False while a question or a naming box waits for the AI.</summary>
     public volatile bool Playing;
 
     // ------------------------------------------------------------------ events
 
     /// <summary>
-    /// Called every tick a non-festival event is up. Returns true when it is a heart event this watcher plays,
+    /// Called every tick a non-festival event is up. Returns true when it is an event this watcher plays,
     /// so <see cref="AgentRuntime"/> leaves it alone instead of skipping it.
     /// </summary>
     public bool OnEvent(AgentRuntime rt)
@@ -76,6 +80,16 @@ public class StoryWatcher
         _lastLine = "";
         _playTicks = _lineTicks = _questionTicks = 0;
         _questionLogged = false;
+        _npc = "";
+        _hatching = EventRules.IsHatching(ev?.eventCommands);
+        if (_hatching)
+        {
+            _eventId = $"{ev!.id}";
+            Active = true;
+            Playing = true;
+            rt.Log.Add("system", text: "An egg hatched: playing the scene until the animal has its name");
+            return;
+        }
 
         var seat = Players.Current;
         if (ev == null || !rt.Config.PlayHeartEvents || seat.Role != SeatRole.Ai || !seat.Connected)
@@ -98,16 +112,24 @@ public class StoryWatcher
         if (!Active) return;
         Active = false;
         Playing = false;
+        if (_hatching) return;
         NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
             new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
     }
 
     private void Step(AgentRuntime rt)
     {
+        if (Game1.activeClickableMenu is NamingMenu)
+        {
+            // The AI's choice, like a question; how long it may take is up to Naming, not to the limit below.
+            Playing = false;
+            return;
+        }
+
         bool frozen = WorldClock.WorldPaused;
         if (!frozen && ++_playTicks > MaxPlayTicks)
         {
-            rt.Log.Add("system", text: $"Heart event {_eventId} ran for more than 5 minutes: skipping it");
+            rt.Log.Add("system", text: $"{(_hatching ? "Hatching scene" : "Heart event")} {_eventId} ran for more than 5 minutes: skipping it");
             Game1.CurrentEvent?.skipEvent();
             End(rt, "was skipped (too long)");
             return;
@@ -167,17 +189,17 @@ public class StoryWatcher
     }
 
     /// <summary>
-    /// respond() while a heart event runs but no dialogue box is up: let the story go on until the next line or
-    /// question appears (or the event ends), instead of failing with "No dialogue is open".
+    /// respond() while an event plays but no dialogue box is up: let it go on until the next line, question or
+    /// naming box appears (or the event ends), instead of failing with "No dialogue is open".
     /// </summary>
     public IEnumerator WaitForNext(CallContext c)
     {
         for (int i = 0; i < 60 * 120 && Active; i++)
         {
-            if (Game1.activeClickableMenu is DialogueBox) break;
+            if (Game1.activeClickableMenu is DialogueBox or NamingMenu) break;
             yield return null;
         }
-        c.Result = Active ? "The story goes on." : "The event is over.";
+        c.Result = Game1.activeClickableMenu is NamingMenu ? "A naming box is open: answer it with name(text)." : Active ? "The story goes on." : "The event is over.";
     }
 
     // ------------------------------------------------------------------ milestones
