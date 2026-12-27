@@ -110,7 +110,7 @@ public static partial class AgentTools
                 sb.AppendLine($"Buttons: {(buttons.Count > 0 ? string.Join(", ", buttons) : "none with a label")}");
                 break;
         }
-        if (P.viewingLocation.Value != null)
+        if (OnMapView)
             sb.AppendLine("The view is on the farm map, where only the mouse can pick something. cancel goes back to where you stand.");
         sb.Append(Actions(menu));
         return sb.ToString();
@@ -194,6 +194,10 @@ public static partial class AgentTools
         _ => null
     };
 
+    /// <summary>The open menu shows its map view: the screen is on another map than the farmer.</summary>
+    private static bool OnMapView =>
+        Game1.activeClickableMenu is CarpenterMenu or PurchaseAnimalsMenu or AnimalQueryMenu && P.viewingLocation.Value != null;
+
     /// <summary>
     /// Leaves a map view the way its own cancel button does and waits until the farmer is back on their map. The view changes the
     /// screen's location: closed without this, the farmer stays on the Farm at the tile they had in the shop (#110).
@@ -202,14 +206,14 @@ public static partial class AgentTools
     {
         if (Game1.activeClickableMenu is not (CarpenterMenu or PurchaseAnimalsMenu or AnimalQueryMenu)) yield break;
         for (int i = 0; i < 300 && Game1.IsFading(); i++) yield return null; // the view may be opening right now
-        if (P.viewingLocation.Value == null) yield break;
+        if (!OnMapView) yield break;
         switch (Game1.activeClickableMenu)
         {
             case CarpenterMenu m: m.returnToCarpentryMenu(); break;
             case PurchaseAnimalsMenu m: m.setUpForReturnToShopMenu(); break;
             case AnimalQueryMenu m: Game1.globalFadeToBlack(m.prepareForReturnFromPlacement); break;
         }
-        for (int i = 0; i < 600 && (P.viewingLocation.Value != null || Game1.isWarping || Game1.IsFading()); i++) yield return null;
+        for (int i = 0; i < 600 && (OnMapView || Game1.isWarping || Game1.IsFading()); i++) yield return null;
     }
 
     private static IEnumerator PressOk(IClickableMenu menu, CallContext c)
@@ -225,10 +229,10 @@ public static partial class AgentTools
     /// <summary>The menu's cancel button, else the menu key (Escape), as a player closes it.</summary>
     private static IEnumerator Cancel(IClickableMenu menu, CallContext c)
     {
-        if (P.viewingLocation.Value != null)
+        if (OnMapView)
         {
             yield return LeaveMapView();
-            if (P.viewingLocation.Value != null) c.Fail($"{MenuName(menu)} stayed on the farm map. Try close_menu.");
+            if (OnMapView) c.Fail(Reasons.MenuOpen, $"{MenuName(menu)} is still going back from the farm map. Try again in a moment.");
             else c.Result = "Left the farm map.";
             yield break;
         }

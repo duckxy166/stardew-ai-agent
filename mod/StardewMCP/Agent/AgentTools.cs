@@ -1021,6 +1021,12 @@ public static partial class AgentTools
         }
         var notes = new List<string>();
         yield return LeaveMapView();
+        if (OnMapView)
+        {
+            // closed now, the farmer would stay on the wrong map without the menu that can bring them back
+            c.Fail(Reasons.MenuOpen, "The menu is still going back from the farm map. Try close_menu again in a moment.");
+            yield break;
+        }
         yield return ClaimBeforeClose(Game1.activeClickableMenu, notes);
         if (Game1.activeClickableMenu != null)
         {
