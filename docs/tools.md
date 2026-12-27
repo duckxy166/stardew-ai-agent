@@ -92,6 +92,7 @@ Read from the game's own data, costs no game time.
 | `buy_animal` | *`type`*, *`building`*, *`name`* | Marnie's animals; `type=list` shows them with prices |
 | `animals` | *`action`*, *`name`* | Your animals; `pet`, `collect` (eggs, milk, wool) and `feed` (hay troughs) |
 | `build` | `building`, *`x`*, *`y`* | Order a Coop, Barn, Silo, Well or Shed from Robin; `building=list` shows the costs |
+| `move_building` | `building`, *`x`*, *`y`*, *`from_x`*, *`from_y`* | Have Robin move a building that stands, for free; `building=list` shows where they are, without `x`, `y` it suggests free spots |
 | `upgrade_house` | | Buy the next house level from Robin |
 | `name` ⚡ | `text` | Name the new pet, farm animal, horse or child the open naming box asks for |
 

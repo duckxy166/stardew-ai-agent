@@ -92,6 +92,7 @@
 | `buy_animal` | *`type`*, *`building`*, *`name`* | ซื้อสัตว์จาก Marnie `type=list` แสดงรายการพร้อมราคา |
 | `animals` | *`action`*, *`name`* | สัตว์ของเรา: `pet` ลูบ, `collect` เก็บไข่ นม ขน, `feed` เติมหญ้าแห้ง |
 | `build` | `building`, *`x`*, *`y`* | สั่ง Robin สร้างเล้าไก่ (Coop) โรงนา (Barn) ไซโล บ่อน้ำ หรือโรงเก็บของ (Shed) `building=list` แสดงราคา |
+| `move_building` | `building`, *`x`*, *`y`*, *`from_x`*, *`from_y`* | ให้ Robin ย้ายอาคารที่สร้างแล้ว ไม่เสียเงิน `building=list` บอกว่าอาคารอยู่ตรงไหน ถ้าไม่ใส่ `x`, `y` จะแนะนำที่ว่าง |
 | `upgrade_house` | | ซื้อการอัปเกรดบ้านขั้นต่อไปจาก Robin |
 | `name` ⚡ | `text` | ตั้งชื่อสัตว์เลี้ยง สัตว์ในฟาร์ม ม้า หรือลูก ตามที่กล่องตั้งชื่อถาม |
 
