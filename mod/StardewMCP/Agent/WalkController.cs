@@ -47,7 +47,30 @@ public sealed class WalkController : PathFindController
             pathToEndPoint.Pop();
             timerSinceLastCheckPoint = 0;
         }
-        base.moveCharacter(time);
+        // When a wide horse's centre is already horizontally inside its next tile, keep that lane.
+        // The base controller's narrow-box edge correction tries to centre it before moving north/south,
+        // which can push a valid two-column route into the building beside it.
+        if (_walker is Farmer farmer && farmer.mount != null && pathToEndPoint.Count > 0)
+        {
+            var step = pathToEndPoint.Peek();
+            var box = farmer.GetBoundingBox();
+            if (box.Width > 60 && !Reached(step))
+            {
+                int direction = WalkMath.WideBoxDirection(step.X, step.Y, box.X, box.Y, box.Width, box.Height);
+                farmer.movementDirections.Clear();
+                switch (direction)
+                {
+                    case 0: farmer.SetMovingUp(true); break;
+                    case 1: farmer.SetMovingRight(true); break;
+                    case 2: farmer.SetMovingDown(true); break;
+                    case 3: farmer.SetMovingLeft(true); break;
+                    default: farmer.Halt(); return;
+                }
+                farmer.MovePosition(time, Game1.viewport, location); // original game collision, speed, sliding and warps
+                return;
+            }
+        }
+        base.moveCharacter(time); // includes the game's own last-waypoint completion
     }
 
     private bool Reached(Point tile)

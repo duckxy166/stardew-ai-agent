@@ -52,6 +52,7 @@ makes every choice.
 - Hatch eggs in an incubator and name the newborn (`name`)
 - Order a Coop, Barn, Silo, Well or Shed from Robin, move the ones that stand and upgrade the house (`build`, `move_building`, `upgrade_house`)
 - Name pets, animals, the horse and children (`name`), ride the horse (`mount`)
+- Mounted travel uses the wider horse footprint, keeps its lateral alignment through narrow turns and parks away from doors before entering on foot.
 
 ## 💬 Villagers, romance and festivals
 

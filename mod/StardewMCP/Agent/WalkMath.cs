@@ -27,6 +27,22 @@ public static class WalkMath
     }
 
     /// <summary>
+    /// Steer the wide mounted box to the next waypoint by its centre, matching the game's own wide-box arrival test.
+    /// The base controller compares both horizontal edges against the narrower tile first; for a valid left-lane
+    /// north/south turn this incorrectly moves east into the adjacent wall instead of maintaining that lane.
+    /// </summary>
+    public static int WideBoxDirection(int tileX, int tileY, int boxX, int boxY, int boxWidth, int boxHeight)
+    {
+        int left = tileX * TileSize + 2, right = (tileX + 1) * TileSize - 2;
+        int centerX = boxX + boxWidth / 2;
+        if (centerX < left) return 1;
+        if (centerX >= right) return 3;
+        if (boxY <= tileY * TileSize) return 2;
+        if (boxY + boxHeight >= (tileY + 1) * TileSize - 2) return 0;
+        return -1;
+    }
+
+    /// <summary>
     /// Whether the action button reaches <paramref name="target"/> from <paramref name="me"/>: the game checks a tile
     /// within one of the farmer's own, diagonals included (Utility.tileWithinRadiusOfPlayer).
     /// </summary>
