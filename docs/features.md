@@ -11,7 +11,7 @@ makes every choice.
 
 ## 🌱 Farming
 
-- Clear, till, plant and fertilize, tile by tile or a whole rectangle at once (`clear_area`, `till_area`, `plant`)
+- Clear, till, plant and fertilize, tile by tile or a whole rectangle at once (`clear_area`, `till_area`, `plant`); restore empty tilled soil with a pickaxe (`use_tool`, `untill_only: true` skips occupied tiles)
 - Water every dry crop on the map, refilling the can at the nearest water (`water_all`), or only your own crops
 - Harvest everything that is ripe, forage included (`harvest_all`)
 - A whole-farm report: what is dry, ready, dead or won't make it this season (`farm_summary`)
