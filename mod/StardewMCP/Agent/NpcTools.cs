@@ -289,7 +289,7 @@ internal static class NpcInfo
         var infos = Social().Select(n => Of(who, n)).OrderBy(v => v.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
         var sb = new StringBuilder();
         sb.AppendLine($"Villagers on farm day {AgentLog.FarmDay} ({Game1.currentSeason} {Game1.dayOfMonth}, {Game1.shortDayNameFromDayOfSeason(Game1.dayOfMonth)}). " +
-                      "250 points = 1 heart. Talking: +20 points, once a day. Gifts: at most 1 per day and 2 per week per villager; a birthday gift counts 8x.");
+                      "250 points = 1 heart. Talking: +20 points for the first talk of the day; they may have more to say after it, for no more points. Gifts: at most 1 per day and 2 per week per villager; a birthday gift counts 8x.");
         var relationships = Romance.SelfLine(who);
         if (relationships.Length > 0) sb.AppendLine(relationships);
         foreach (var met in infos.Where(i => i.Met))
@@ -314,6 +314,8 @@ internal static class NpcInfo
         var sb = new StringBuilder();
         sb.AppendLine(Line(v));
         if (!v.Met) sb.AppendLine("You have not met them yet: talk_to introduces you.");
+        if (v.TalkedToToday && npc != null)
+            sb.AppendLine(MoreToSay(who, npc) ? "They still have something to say to you today." : "They have nothing more to say to you today.");
         sb.AppendLine(Romance.Requirements(who, v));
 
         if (book.LastGift.TryGetValue(spot.Name, out var last))
@@ -355,6 +357,18 @@ internal static class NpcInfo
         }
         return sb.ToString().TrimEnd();
     }
+
+    /// <summary>
+    /// Whether a villager who already talked to <paramref name="who"/> today has something left to say: the game keeps a pile of
+    /// the day's lines per farmer (each talk takes one off), and adds one for every recent event they have not commented on yet.
+    /// A spouse is always worth going to. Only for someone talked to today: reading the pile sooner would draw the day's lines early.
+    /// </summary>
+    public static bool MoreToSay(Farmer who, NPC npc) =>
+        npc.CurrentDialogue.Count > 0 || who.spouse == npc.Name || NewTopic(who, npc);
+
+    /// <summary>Something happened lately (a festival, a letter of the game's story) that the villager has not commented on to this farmer.</summary>
+    public static bool NewTopic(Farmer who, NPC npc) =>
+        who.activeDialogueEvents.Keys.Any(k => k != "" && !who.mailReceived.Contains($"{npc.Name}_{k}") && npc.TryGetDialogue(k) != null);
 
     // ------------------------------------------------------------------ places
 
@@ -443,6 +457,7 @@ public static partial class AgentTools
                           "Someone walking somewhere is followed and talked to as soon as you are next to them (a corner tile is close enough). " +
                           "If they are on another map you travel there first (go=false: just tell me where they are). " +
                           "Reports where they were, your friendship points before and after, their first line and the reaction to a gift. " +
+                          "The first talk of the day gives friendship; after it they talk on for as long as they have something to say, and the result tells when that is all. " +
                           "Time spent travelling is game time. " +
                           "With a fellow farmer's name: walks up to them when they are on your map; farmers talk with say.",
             Schema = Obj(new
@@ -502,8 +517,10 @@ public static partial class AgentTools
         if (!P.friendshipData.TryGetValue(npc.Name, out var f)) return null; // not met yet: the first talk introduces you
         if (gift == null)
         {
-            return f.TalkedToToday
-                ? $"You already talked to {npc.DisplayName} today: talking gives friendship once a day. Give a gift (gift_item) or come back tomorrow."
+            if (!f.TalkedToToday || NpcInfo.ByName(npc.Name) is not { } them) return null;
+            if (!NpcInfo.MoreToSay(P, them)) return NothingMore(npc.DisplayName);
+            return Rt.Talks.Repeats(AgentLog.FarmDay, npc.Name, npc.Location)
+                ? $"{npc.DisplayName} only repeats the same words there today. They may say something else at another place, or tomorrow."
                 : null;
         }
         // A bouquet or Mermaid's Pendant is not an ordinary gift (#53): the game decides whether it is accepted today.
@@ -516,6 +533,20 @@ public static partial class AgentTools
         if (f.GiftsThisWeek >= 2 && !spouse && !birthday)
             return $"You already gave {npc.DisplayName} 2 gifts this week (the limit; it starts over on Monday). Talk to them instead, or wait.";
         return null;
+    }
+
+    private static string NothingMore(string name) =>
+        $"You already talked to {name} today and they have nothing more to say. Give a gift (gift_item) or come back tomorrow.";
+
+    /// <summary>What talk_to says about talking on with a villager whose box is open now: its line is still on their pile until it is read to the end.</summary>
+    private static string TalkOn(NPC npc, string line, bool firstTalk)
+    {
+        var pile = npc.CurrentDialogue;
+        bool here = pile.Count > 0 && pile.Peek().removeOnNextMove; // a line for this very place: it comes again until they move on
+        if (here && Rt.Talks.Hear(AgentLog.FarmDay, npc.Name, Loc.Name, line)) return " They said the same before: that is all from them here today.";
+        if (pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";
+        return (here ? " They may say something else later, at another place." : " They have more to say today: talk to them again after this.") +
+               (firstTalk ? " Talking again today gives no more points." : "");
     }
 
     internal static IEnumerator TalkTo(JsonElement a, CallContext c) => TalkToNpc(a, c);
@@ -676,6 +707,11 @@ public static partial class AgentTools
         if (!opened || npc == null)
         {
             spot = NpcInfo.Find(name) ?? spot;
+            if (giftItem == null && failure.Length == 0 && npc != null && before.Talked && !NpcInfo.MoreToSay(P, npc))
+            {
+                c.Fail(NothingMore(spot.DisplayName) + spentText);
+                yield break;
+            }
             var why = failure.Length > 0 ? failure : $"they may be busy, asleep or moving; {spot.DisplayName} is in {NpcInfo.WhereIs(spot)} now";
             c.Fail($"Couldn't start a conversation with {spot.DisplayName} ({why}).{spentText}");
             yield break;
@@ -722,6 +758,8 @@ public static partial class AgentTools
         {
             var line = (box.getCurrentString() ?? "").Replace("\n", " ").Replace("^", " ").Trim();
             if (line.Length > 0) sb.Append($" {npc.displayName} says: \"{line}\"");
+            if (giftItem == null && box.characterDialogue?.speaker == npc && !Game1.eventUp)
+                sb.Append(TalkOn(npc, line, !before.Talked && after.Talked));
         }
         sb.Append(spentText);
         c.Result = sb.ToString();

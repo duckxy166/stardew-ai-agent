@@ -177,7 +177,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "respond",
-                Description = "Continue the open dialogue box, or answer a question by option number.",
+                Description = "Continue the open dialogue box, or answer a question by option number. While a story scene plays: watch it until it asks you something or ends.",
                 Schema = Obj(new { option = Int("Option number for questions; omit to just continue"), reason = Str(ReasonDesc) }),
                 Run = Respond
             },
@@ -1080,10 +1080,10 @@ public static partial class AgentTools
 
     private static IEnumerator Respond(JsonElement a, CallContext c)
     {
+        // A story event plays and asks nothing: watch it until it does, or until it ends (NpcStory.cs).
+        if (Rt.Story.Active && Game1.activeClickableMenu is null or DialogueBox { isQuestion: false }) { yield return Rt.Story.WaitForNext(Rt, c); yield break; }
         if (Game1.activeClickableMenu is not DialogueBox box)
         {
-            // An event is playing between two lines: wait for the next line, question or naming box (NpcStory.cs).
-            if (Rt.Story.Active) { yield return Rt.Story.WaitForNext(c); yield break; }
             c.Fail("No dialogue is open.");
             yield break;
         }

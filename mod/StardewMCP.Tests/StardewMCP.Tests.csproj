@@ -32,6 +32,8 @@
     <Compile Include="..\StardewMCP\PathSearch.cs" Link="Mod\PathSearch.cs" />
     <Compile Include="..\StardewMCP\MountedPathSearch.cs" Link="Mod\MountedPathSearch.cs" />
     <Compile Include="..\StardewMCP\Agent\EventRules.cs" Link="Mod\EventRules.cs" />
+    <Compile Include="..\StardewMCP\Agent\CutsceneText.cs" Link="Mod\CutsceneText.cs" />
+    <Compile Include="..\StardewMCP\Agent\TalkBook.cs" Link="Mod\TalkBook.cs" />
     <Compile Include="..\StardewMCP\Agent\ToolDef.cs" Link="Mod\ToolDef.cs" />
     <Compile Include="..\StardewMCP\Agent\ToolArgs.cs" Link="Mod\ToolArgs.cs" />
     <Compile Include="..\StardewMCP\Agent\ToolContract.cs" Link="Mod\ToolContract.cs" />

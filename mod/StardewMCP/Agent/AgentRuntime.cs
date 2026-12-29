@@ -93,6 +93,9 @@ public class AgentRuntime
     /// <summary>Heart events this seat plays instead of skipping them, and friendship milestones (NpcStory.cs).</summary>
     public StoryWatcher Story { get; private set; } = new();
 
+    /// <summary>What villagers said to this farmer today (talk_to). See TalkBook.cs.</summary>
+    public TalkBook Talks { get; } = new();
+
     /// <summary>Stuck/loop detector for this seat's calls: repeated failures, no progress. Hints per day: <c>Guard.HintsToday</c>. See LoopGuard.cs.</summary>
     public LoopGuard Guard { get; private set; }
 
@@ -208,6 +211,7 @@ public class AgentRuntime
         AwakeInBed = StayInBed = false;
         WakeUnheard = false;
         Story = new StoryWatcher();
+        Talks.Clear();
         Sights.Clear();
         Thefts.Clear();
         PendingProfessions.Clear();
@@ -316,8 +320,7 @@ public class AgentRuntime
             }
             else if (_eventTicks == 90)
             {
-                Log.Add("system", text: $"Skipping cutscene ({Game1.CurrentEvent.id})");
-                Game1.CurrentEvent.skipEvent();
+                Story.Skip(this);
             }
             else if (_eventTicks > 180 && _eventTicks % 60 == 0 && Game1.activeClickableMenu is StardewValley.Menus.DialogueBox db)
             {

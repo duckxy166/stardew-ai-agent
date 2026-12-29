@@ -7,6 +7,7 @@ using System.Text.Json;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.TokenizableStrings;
 
 namespace StardewMCP.Agent;
 
@@ -21,7 +22,10 @@ namespace StardewMCP.Agent;
 ///
 /// The scene of a hatched egg (<see cref="EventRules.IsHatching"/>) always plays, on any seat and without the option: the game
 /// adds the animal in its naming box, which the AI answers with name(text) (<see cref="Naming"/> has the fallbacks). Every other
-/// event is still skipped by <see cref="AgentRuntime"/> as before.
+/// event is skipped (<see cref="Skip"/>).
+///
+/// Either way the farmer was there, so its AI is told the story: the lines it heard when the event played, or the whole scene
+/// read from its script (<see cref="CutsceneText"/>) when it was skipped. They ride on the seat's next result ("Events:").
 /// </summary>
 public class StoryWatcher
 {
@@ -36,6 +40,9 @@ public class StoryWatcher
     private string _lastLine = "";
     private bool _questionLogged;
     private bool _hatching;
+    private string[] _script = Array.Empty<string>(); // as the event began: the game rewrites the commands while it plays
+    private string _place = "";
+    private readonly List<string> _heard = new();      // lines of a playing event the AI has not been told yet
 
     private readonly Dictionary<string, (int Points, string Status)> _seen = new();
     private string _seenKey = "";
@@ -81,6 +88,9 @@ public class StoryWatcher
         _playTicks = _lineTicks = _questionTicks = 0;
         _questionLogged = false;
         _npc = "";
+        _script = ev?.eventCommands?.ToArray() ?? Array.Empty<string>();
+        _place = Game1.currentLocation?.Name ?? "";
+        _heard.Clear();
         _hatching = EventRules.IsHatching(ev?.eventCommands);
         if (_hatching)
         {
@@ -113,8 +123,52 @@ public class StoryWatcher
         Active = false;
         Playing = false;
         if (_hatching) return;
+        TellHeard(rt);
         NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
             new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
+    }
+
+    /// <summary>
+    /// Skip the event that is up and tell its AI what happened in it. The scene's text is read before the skip, while its
+    /// actors are still there; a script that can't be read never keeps the event from being skipped.
+    /// </summary>
+    public void Skip(AgentRuntime rt)
+    {
+        var ev = Game1.CurrentEvent;
+        var told = "";
+        var people = new List<string>();
+        try
+        {
+            var voice = NpcStory.Voice(ev);
+            people = CutsceneText.People(_script, voice);
+            told = CutsceneText.Told(_place, people, CutsceneText.Lines(_script, _place, voice));
+        }
+        catch (Exception ex)
+        {
+            rt.Log.Add("system", text: $"Couldn't read the story of cutscene {ev.id}: {ex.Message}");
+        }
+        rt.Log.Add("system", text: $"Skipping cutscene ({ev.id})");
+        ev.skipEvent();
+        if (told.Length == 0 || Players.Current.Role != SeatRole.Ai) return; // the camera seat has nobody to tell
+        rt.Log.Add("story", text: told, args: new { eventId = $"{ev.id}", skipped = true });
+        NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} lived through a scene{(people.Count > 0 ? " with " + string.Join(", ", people) : "")}",
+            new { eventId = $"{ev.id}", villagers = people, skipped = true });
+        Tell(rt, people.Count > 0 ? string.Join(", ", people) : null, told);
+    }
+
+    /// <summary>Hand the AI the lines of the playing event it has not been told yet.</summary>
+    private void TellHeard(AgentRuntime rt)
+    {
+        if (_heard.Count == 0) return;
+        var who = NPC.GetDisplayName(_npc);
+        Tell(rt, who, CutsceneText.Told(_place, new[] { who }, _heard));
+        _heard.Clear();
+    }
+
+    private static void Tell(AgentRuntime rt, string? who, string told)
+    {
+        if (Players.ById(rt.Log.Player) is { } seat)
+            Perception.Notify(seat, "story", who == null ? "a scene took place in front of you" : $"a scene with {who} took place in front of you", told);
     }
 
     private void Step(AgentRuntime rt)
@@ -154,7 +208,9 @@ public class StoryWatcher
             _lineTicks = _questionTicks = 0;
             _questionLogged = false;
             var speaker = box.characterDialogue?.speaker?.displayName;
-            rt.Log.Add("story", text: speaker == null ? line : $"{speaker}: {line}", args: new { eventId = _eventId, villager = _npc });
+            var spoken = speaker == null ? line : $"{speaker}: {line}";
+            rt.Log.Add("story", text: spoken, args: new { eventId = _eventId, villager = _npc });
+            if (line.Length > 0 && !_hatching) _heard.Add(spoken);
         }
 
         if (box.isQuestion && box.responses?.Length > 0)
@@ -165,6 +221,7 @@ public class StoryWatcher
             if (!_questionLogged)
             {
                 _questionLogged = true;
+                TellHeard(rt); // what led to the question, before it is answered
                 var options = string.Join(" | ", box.responses.Select((r, i) => $"{i}) {r.responseText}"));
                 rt.Log.Add("story", text: $"Question: {options}", args: new { eventId = _eventId, villager = _npc });
             }
@@ -189,17 +246,22 @@ public class StoryWatcher
     }
 
     /// <summary>
-    /// respond() while an event plays but no dialogue box is up: let it go on until the next line, question or
-    /// naming box appears (or the event ends), instead of failing with "No dialogue is open".
+    /// respond() while an event plays and asks nothing: watch it until its next question or naming box, or its end (at most
+    /// two minutes a call), instead of failing with "No dialogue is open" or clicking through it line by line. What was said
+    /// meanwhile comes with the result.
     /// </summary>
-    public IEnumerator WaitForNext(CallContext c)
+    public IEnumerator WaitForNext(AgentRuntime rt, CallContext c)
     {
         for (int i = 0; i < 60 * 120 && Active; i++)
         {
-            if (Game1.activeClickableMenu is DialogueBox or NamingMenu) break;
+            if (Game1.activeClickableMenu is DialogueBox { isQuestion: true } or NamingMenu) break;
             yield return null;
         }
-        c.Result = Game1.activeClickableMenu is NamingMenu ? "A naming box is open: answer it with name(text)." : Active ? "The story goes on." : "The event is over.";
+        TellHeard(rt);
+        c.Result = Game1.activeClickableMenu is NamingMenu ? "A naming box is open: answer it with name(text)."
+            : !Active ? "The scene is over."
+            : Game1.activeClickableMenu is DialogueBox { isQuestion: true } ? "The scene waits for your answer: respond(option)."
+            : "The scene goes on: call respond again to keep watching.";
     }
 
     // ------------------------------------------------------------------ milestones
@@ -280,9 +342,29 @@ public static class NpcStory
         return (null, 0);
     }
 
+    /// <summary>What <see cref="CutsceneText"/> asks of the game while it reads the script of <paramref name="ev"/>. This seat's screen only.</summary>
+    internal static CutsceneVoice Voice(Event ev)
+    {
+        var me = Game1.player;
+        // The game's own name and gender rules hang on a Dialogue, whoever says it
+        var filler = new Dialogue(null, null, "...");
+        return new CutsceneVoice(
+            NameOf: id => ev.getActorByName(id)?.displayName is { Length: > 0 } shown ? shown : NPC.GetDisplayName(id),
+            Translate: text => TokenParser.ParseText(Game1.content.IsValidTranslationKey(text) ? Game1.content.LoadString(text) : text) ?? "",
+            Fill: text => filler.ReplacePlayerEnteredStrings(filler.checkForSpecialCharacters(Dialogue.applyGenderSwitch(me.Gender, text))),
+            Script: (map, key) =>
+            {
+                var asset = $"Data\\Events\\{map}";
+                return Game1.content.DoesAssetExist<Dictionary<string, string>>(asset) &&
+                       Game1.content.Load<Dictionary<string, string>>(asset).TryGetValue(key, out var script)
+                    ? Event.ParseCommands(script, me) : null;
+            },
+            Chosen: id => me.mailReceived.Contains(id) || me.dialogueQuestionsAnswered.Contains(id));
+    }
+
     /// <summary>
     /// A story event for the director and story log. Until /api/events (#42) exists it is a log entry:
-    /// kind "event", tool = the event type (heart_event_start, heart_event_end, gift, birthday, friendship_milestone,
+    /// kind "event", tool = the event type (cutscene, heart_event_start, heart_event_end, gift, birthday, friendship_milestone,
     /// bouquet_given, dating_started, proposal, wedding), args = its data.
     /// </summary>
     internal static void Emit(PlayerLog log, string type, string text, object? data = null) =>

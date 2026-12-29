@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using StardewMCP.Agent;
+using Xunit;
+
+namespace StardewMCP.Tests;
+
+public class CutsceneTextTests
+{
+    private static readonly Dictionary<string, string[]> Scripts = new()
+    {
+        ["Town/later"] = new[] { "speak Robin \"See you!\"", "end" },
+        ["Temp/show"] = new[] { "speak Sam \"One, two...\"" },
+    };
+
+    private static CutsceneVoice Voice(params string[] chosen) => new(
+        id => id == "Robin" ? "โรบิน" : id,
+        text => text == "Strings\\Events:Hello" ? "Hello from the string file" : text,
+        text => text.Replace("@", "ส้ม"),
+        (map, key) => Scripts.GetValueOrDefault($"{map}/{key}"),
+        chosen.Contains);
+
+    private static List<string> Lines(params string[] commands) => CutsceneText.Lines(commands, "Town", Voice());
+
+    [Fact]
+    public void Words_feelings_and_messages_are_told_in_order_and_staging_is_not()
+    {
+        var lines = Lines("none", "64 15", "farmer 64 16 2 Robin 65 16 3", "skippable", "pause 500",
+            "speak Robin \"Hi, @!$h#$b#You must be \\\"the farmer\\\".$8\"", "emote farmer 8", "emote Robin 32 true", "move Robin 1 0 2",
+            "textAboveHead Robin \"Hmm\"", "message \"The door creaks.^It is cold.\"", "speak Robin \"Strings\\Events:Hello\"", "end");
+        Assert.Equal(new[]
+        {
+            "โรบิน: Hi, ส้ม! You must be \"the farmer\".", "(You: puzzled)", "(โรบิน: happy)", "โรบิน: Hmm", "The door creaks. It is cold.",
+            "โรบิน: Hello from the string file"
+        }, lines);
+    }
+
+    [Fact]
+    public void A_question_is_told_with_its_answers_and_without_their_replies()
+    {
+        var lines = Lines("speak Robin \"$q 50 null#Can you keep a secret?$s#$r 50 70 yes#Sure.#$r 50 -500 no#No way!\"",
+            "speak Robin \"$y 'Is it wrong?_Yes._How rude.$a_No._Thanks!#$b#You are kind.'\"",
+            "question fork1 \"#Stay.#Leave.\"",
+            "quickQuestion What now?#Fight#Run(break)speak Robin \"You fight\"(break)speak Robin \"You run\"");
+        Assert.Equal("โรบิน: Can you keep a secret?", lines[0]);
+        Assert.StartsWith("(You could have answered: \"Sure.\" / \"No way!\".", lines[1]);
+        Assert.Equal("โรบิน: Is it wrong?", lines[2]);
+        Assert.StartsWith("(You could have answered: \"Yes.\" / \"No.\".", lines[3]);
+        Assert.StartsWith("(You could have answered: \"Stay.\" / \"Leave.\".", lines[4]);
+        Assert.Equal("Question: What now?", lines[5]);
+        Assert.Equal(7, lines.Count);
+        Assert.DoesNotContain(lines, l => l.Contains("rude") || l.Contains("kind") || l.Contains("You fight"));
+    }
+
+    [Fact]
+    public void The_story_goes_on_in_the_script_it_switches_to()
+    {
+        Assert.Equal(new[] { "โรบิน: Come.", "โรบิน: See you!" }, Lines("speak Robin \"Come.\"", "switchEvent later", "speak Robin \"Never said\""));
+        Assert.Equal(new[] { "Sam: One, two..." }, Lines("changeToTemporaryMap Concert", "switchEvent show"));
+        var fork = new[] { "fork metRobin later", "speak Robin \"Who are you?\"" };
+        Assert.Equal(new[] { "โรบิน: Who are you?" }, CutsceneText.Lines(fork, "Town", Voice()));
+        Assert.Equal(new[] { "โรบิน: See you!" }, CutsceneText.Lines(fork, "Town", Voice("metRobin")));
+        Assert.Equal(new[] { "โรบิน: Who are you?" }, Lines("fork later", "speak Robin \"Who are you?\"")); // waits for an answer given in the scene
+    }
+
+    [Fact]
+    public void A_script_that_switches_to_itself_ends()
+    {
+        var voice = Voice() with { Script = (_, _) => new[] { "speak Robin \"Again\"", "switchEvent loop" } };
+        Assert.InRange(CutsceneText.Lines(new[] { "switchEvent loop" }, "Town", voice).Count, 1, CutsceneText.MaxLines);
+    }
+
+    [Fact]
+    public void The_scene_names_its_place_and_people()
+    {
+        var people = CutsceneText.People(new[] { "none", "64 15", "farmer 64 16 2 Robin 65 16 3 Lewis? 1 1 1", "end" }, Voice());
+        Assert.Equal(new[] { "โรบิน", "Lewis" }, people);
+        var told = CutsceneText.Told("Farm", people, new[] { "โรบิน: Hi" });
+        Assert.StartsWith("A scene took place in front of you at Farm, with โรบิน, Lewis.", told);
+        Assert.EndsWith("\n      โรบิน: Hi", told);
+        Assert.Contains("Nobody said a word", CutsceneText.Told("Farm", people, Array.Empty<string>()));
+        Assert.Equal("", CutsceneText.Told("Farm", Array.Empty<string>(), Array.Empty<string>()));
+        Assert.Empty(CutsceneText.People(new[] { "none" }, Voice()));
+    }
+}

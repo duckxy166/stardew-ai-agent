@@ -55,6 +55,17 @@ public class DayRecordTests
     }
 
     [Fact]
+    public void A_story_scene_is_part_of_the_day()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "09:10", location = "Town", kind = "event", tool = "cutscene", text = "ส้ม lived through a scene with Lewis, Robin", args = new { villagers = new[] { "Lewis", "Robin" } } }),
+            E(new { gameTime = "10:00", location = "Beach", kind = "event", tool = "heart_event_start", text = "...", args = new { villager = "Haley" } }),
+        };
+        Assert.Equal("- 09:10 Town: was in a story scene: with Lewis, Robin\n- 10:00 Beach: was in a story scene: with Haley", DayRecord.Record(day, "p1", NameOf));
+    }
+
+    [Fact]
     public void Failures_other_farmers_thoughts_and_coordinates_stay_out()
     {
         var text = DayRecord.Record(Day, "p1", NameOf);
