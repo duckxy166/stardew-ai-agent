@@ -135,6 +135,7 @@ public class PathfinderTests
         Assert.NotNull(route);
         AssertValidRoute(map, new Vector2(0, 0), new Vector2(119, 119), route!);
         Assert.Equal(238, route!.Count);
+        Assert.True(map.Probes.Count < 800, $"Open map should not examine most of its 14,400 tiles: {map.Probes.Count} probes.");
     }
 
     [Fact]
@@ -409,6 +410,34 @@ public class PathfinderTests
         var map = new TextGrid("S...G");
         Assert.Null(new Pathfinder().FindPath(new AvoidingGrid(map, new HashSet<Point> { new(2, 0) }), map.Find('S'), map.Find('G')));
         Assert.NotNull(new Pathfinder().FindPath(map, map.Find('S'), map.Find('G')));
+    }
+
+    [Fact]
+    public void Replanning_with_the_same_searcher_rechecks_a_failed_step()
+    {
+        var map = new TextGrid("S...G", ".....");
+        var finder = new Pathfinder();
+        var first = finder.FindPath(map, map.Find('S'), map.Find('G'));
+        Assert.NotNull(first);
+        Assert.Contains(new Vector2(2, 0), first!);
+
+        var second = finder.FindPath(new AvoidingGrid(map, new HashSet<Point> { new(2, 0) }), map.Find('S'), map.Find('G'));
+        Assert.NotNull(second);
+        Assert.DoesNotContain(new Vector2(2, 0), second!);
+        Assert.Equal(6, second!.Count);
+        AssertValidRoute(map, map.Find('S'), map.Find('G'), second);
+    }
+
+    [Fact]
+    public void Waiting_for_a_villager_does_not_reopen_earlier_failed_steps()
+    {
+        var map = new TextGrid("S.V.G", ".....");
+        var earlierFailures = new HashSet<Point> { new(1, 0) };
+        var waiting = new AvoidingGrid(map.WithoutVillagers!, earlierFailures);
+        var route = new Pathfinder().FindPath(waiting, map.Find('S'), map.Find('G'));
+        Assert.NotNull(route);
+        Assert.DoesNotContain(new Vector2(1, 0), route!);
+        Assert.Equal(6, route!.Count);
     }
 
     // ------------------------------------------------------------------ FindPathToAny (the tiles around a villager)

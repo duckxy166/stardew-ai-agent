@@ -19,4 +19,19 @@ public static partial class WorldText
     /// </summary>
     public static string MineFloorName(int level) =>
         level >= 121 ? $"Skull Cavern floor {level - 120}" : level == 0 ? "Mine entrance" : $"floor {level}";
+
+    /// <summary>Distinguish mine nodes that share the internal object name "Stone"; unknown IDs keep the ordinary rock label.</summary>
+    public static string StoneName(string itemId) => itemId switch
+    {
+        "2" => "Diamond Node", "4" => "Ruby Node", "6" => "Jade Node",
+        "8" => "Amethyst Node", "10" => "Topaz Node", "12" => "Emerald Node",
+        "14" => "Aquamarine Node", "44" => "Gem Node", "46" => "Mystic Stone",
+        "75" => "Geode Node", "76" => "Frozen Geode Node", "77" => "Magma Geode Node",
+        "751" or "849" => "Copper Node", "290" or "850" => "Iron Node",
+        "764" or "VolcanoGoldNode" => "Gold Node", "765" => "Iridium Node",
+        "95" => "Radioactive Node", "819" => "Omni Geode Node", "25" => "Mussel Node",
+        "843" or "844" => "Cinder Shard Node", "816" or "817" => "Fossil Node", "818" => "Clay Node",
+        "BasicCoalNode0" or "BasicCoalNode1" or "VolcanoCoalNode0" or "VolcanoCoalNode1" => "Coal Node",
+        "CalicoEggStone_0" or "CalicoEggStone_1" or "CalicoEggStone_2" => "Calico Egg Node", _ => "Stone"
+    };
 }

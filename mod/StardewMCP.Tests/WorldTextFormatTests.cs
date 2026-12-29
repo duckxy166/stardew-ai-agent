@@ -41,4 +41,40 @@ public class WorldTextFormatTests
     {
         Assert.Equal(expected, WorldText.MineFloorName(level));
     }
+
+    [Theory]
+    [InlineData("2", "Diamond Node")]
+    [InlineData("4", "Ruby Node")]
+    [InlineData("6", "Jade Node")]
+    [InlineData("8", "Amethyst Node")]
+    [InlineData("10", "Topaz Node")]
+    [InlineData("12", "Emerald Node")]
+    [InlineData("14", "Aquamarine Node")]
+    [InlineData("44", "Gem Node")]
+    [InlineData("46", "Mystic Stone")]
+    [InlineData("75", "Geode Node")]
+    [InlineData("76", "Frozen Geode Node")]
+    [InlineData("77", "Magma Geode Node")]
+    [InlineData("751", "Copper Node")]
+    [InlineData("849", "Copper Node")]
+    [InlineData("290", "Iron Node")]
+    [InlineData("850", "Iron Node")]
+    [InlineData("764", "Gold Node")]
+    [InlineData("VolcanoGoldNode", "Gold Node")]
+    [InlineData("765", "Iridium Node")]
+    [InlineData("95", "Radioactive Node")]
+    [InlineData("819", "Omni Geode Node")]
+    [InlineData("843", "Cinder Shard Node")]
+    [InlineData("844", "Cinder Shard Node")]
+    [InlineData("25", "Mussel Node")]
+    [InlineData("816", "Fossil Node")]
+    [InlineData("818", "Clay Node")]
+    [InlineData("VolcanoCoalNode1", "Coal Node")]
+    [InlineData("CalicoEggStone_2", "Calico Egg Node")]
+    [InlineData("32", "Stone")]
+    [InlineData("unknown", "Stone")]
+    public void StoneName_identifies_ore_and_gem_nodes_and_keeps_ordinary_rocks(string itemId, string expected)
+    {
+        Assert.Equal(expected, WorldText.StoneName(itemId));
+    }
 }

@@ -1,6 +1,6 @@
 # Tools
 
-[ภาษาไทย](tools.th.md) · **English** · [← README](../README.en.md)
+**English** | [ภาษาไทย](tools.th.md) | [← README](../README.md)
 
 Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, `/mcp/p1` … `/mcp/p3`) offers all of them.
 
@@ -15,7 +15,7 @@ Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, 
 | Tool | Arguments | What it does |
 |---|---|---|
 | `status` ⚡ | | Day, time, weather (and tomorrow's), luck, place, energy, money, held item, what is worn, pending choices and any open dialogue or menu |
-| `look` ⚡ | *`radius`*, *`kinds`*, *`diff`* | The surroundings as a tile map (17×17 by default, radius 8) with a legend and a list of things in view, other players included. `kinds` (e.g. `["crops","debris"]`) limits the list; `diff=true` lists only the tiles that changed since the last look |
+| `look` ⚡ | *`radius`*, *`kinds`*, *`diff`* | The surroundings as a tile map (17×17 by default, radius 8) with a legend and a list of things in view, other players included. `kinds` (e.g. `["crops","debris"]`) limits the list; `diff=true` lists only the tiles that changed since the last look; ore, gem and geode nodes retain the stone glyph but have distinct names in the list |
 | `inventory` ⚡ | | Items in the pack, what is worn and what is on the fishing rod |
 | `farm_summary` ⚡ | | Whole-map farm report: empty tilled soil, crops by type with days to harvest, unwatered, ready and dead crops, crops that won't mature this season, forage, debris, watering can and nearest water |
 | `think` ⚡ | `text` | A private thought, shown on the overlay. Nobody in the game sees it |
@@ -24,15 +24,15 @@ Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `walk_to` | `x`, `y` | Pathfind to a tile on the current map. The result lists the forage, spots to dig, berry bushes and dropped items passed on the way that are still there. Blocked on the way (a villager), it plans again around them, up to 3 times; when a villager stands in the only way (a doorway), it walks on and waits for them to step aside; a locked door stops it with `no_path` and the door's message. A walk follows the game's own walls: it never goes through one and never moves the farmer without walking; a farmer standing where the game lets it take no step fails with `no_path` and says so Mounted routes use the wider horse footprint and preserve lateral alignment at north/south turns; narrow gates may need you to dismount. |
-| `travel_to` | `location` | Go to another map. A shop owner's or villager's name also works; a closed door says when it opens. Lists what was seen on the way, like `walk_to`. In co-op the game lets farmers into a festival only together: it waits up to a minute of running time for the others (they are told), then gives up with `not_ready` instead of leaving you stuck in the box. When the nearest way out to the next map can't be reached (a locked bedroom door in the way), it tries the other ways out. An exit at a map edge is taken by walking next to it and stepping in, so the game warps the farmer itself; an exit nobody can walk onto fails with `no_path` For a door opened with the action button, a mounted farmer parks the horse clear of the approach and enters on foot. |
+| `walk_to` | `x`, `y` | Pathfind to a tile on the current map. The result lists the forage, spots to dig, berry bushes and dropped items passed on the way that are still there. Blocked on the way (a villager), it plans again around them, up to 3 times; when a villager stands in the only way (a doorway), it walks on and waits for them to step aside; a locked door stops it with `no_path` and the door's message. A walk follows the game's own walls: it never goes through one and never moves the farmer without walking; a farmer standing where the game lets it take no step fails with `no_path` and says so. Mounted routes use the wider horse footprint and preserve lateral alignment at north/south turns; an open fence gate is wide enough, other one-tile gaps may need you to dismount. When a step stays blocked, the next plan goes around it, and a walk that can't get through names the tile that stopped it. |
+| `travel_to` | `location` | Go to another map. A shop owner's or villager's name also works; a closed door says when it opens. Lists what was seen on the way, like `walk_to`. In co-op the game lets farmers into a festival only together: it waits up to a minute of running time for the others (they are told), then gives up with `not_ready` instead of leaving you stuck in the box. When the nearest way out to the next map can't be reached (a locked bedroom door in the way), it tries the other ways out. An exit at a map edge is taken by walking next to it and stepping in, so the game warps the farmer itself; an exit nobody can walk onto fails with `no_path`. For a door opened with the action button, a mounted farmer parks the horse clear of the approach and enters on foot. |
 | `mount`, `dismount` | | Ride the horse (needs a Stable) and get off |
 
 ## Farm
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `use_tool` | `tool`, `tiles`, *`max_hits`*, *`untill_only`* | Use a tool on one or more tiles (hoe, watering can, axe, pickaxe, scythe...). Pickaxe with `untill_only: true` restores only empty, unoccupied tilled soil, skipping crops and objects. |
+| `use_tool` | `tool`, `tiles`, *`max_hits`*, *`untill_only`* | Use a tool on one or more tiles (hoe, watering can, axe, pickaxe, scythe...). Pickaxe with `untill_only: true` restores only empty, unoccupied tilled soil, skipping crops and objects. After felling a tree the farmer walks to the wood that fell and picks it up; what lies out of reach (a trunk that fell onto a cliff) is named in the result. |
 | `plant` | `item`, *`tiles`* or *`area`* | Plant seeds or fertilizer on tilled soil: listed tiles, an `[x, y, w, h]` area, or no tiles at all = every empty tilled tile on the map |
 | `harvest` | `tiles` | Harvest crops or forage on the given tiles |
 | `water_all` | *`whose`* | Water every dry crop on the map (`whose: "mine"` = only your own); refills the can at the nearest water it can reach and says whose crops it watered |

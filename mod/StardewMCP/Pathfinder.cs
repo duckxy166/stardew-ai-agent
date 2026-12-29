@@ -34,9 +34,12 @@ public partial class Pathfinder
     /// As <see cref="FindPath(GameLocation, Vector2, Vector2)"/>, stepping through villagers as if they weren't there: for a
     /// walk whose only way is where a villager stands (Sam in his front door). The walk then waits for them to step aside.
     /// </summary>
-    public List<Vector2>? FindPathThroughVillagers(GameLocation location, Vector2 start, Vector2 goal) =>
-        Riding ? FindMounted(location, start, new[] { new Point((int)goal.X, (int)goal.Y) }, true)
-            : FindPath(new LocationGrid(location, ignoreVillagers: true), start, goal);
+    public List<Vector2>? FindPathThroughVillagers(GameLocation location, Vector2 start, Vector2 goal, ISet<Point>? avoid = null)
+    {
+        if (Riding) return FindMounted(location, start, new[] { new Point((int)goal.X, (int)goal.Y) }, true, avoid);
+        IWalkableGrid grid = new LocationGrid(location, ignoreVillagers: true);
+        return FindPath(avoid == null ? grid : new AvoidingGrid(grid, avoid), start, goal);
+    }
 
     /// <summary>Route to the nearest of <paramref name="goals"/> by walking (see <see cref="FindPathToAny(IWalkableGrid, Vector2, IEnumerable{Point})"/>).</summary>
     public List<Vector2>? FindPathToAny(GameLocation location, Vector2 start, IEnumerable<Point> goals) =>
@@ -52,7 +55,9 @@ public partial class Pathfinder
 
     private static List<Vector2>? FindMounted(GameLocation location, Vector2 start, IEnumerable<Point> goals,
         bool ignoreVillagers, ISet<Point>? avoid = null) =>
-        MountedPathSearch.Find(new Point((int)start.X, (int)start.Y), MountedOffset(), goals,
+        MountedPathSearch.Find(new Point((int)start.X, (int)start.Y), MountedOffset(),
+            // A goal nobody can stand on would search the whole map before it fails.
+            goals.Where(g => g == start.ToPoint() || IsWalkable(location, g.X, g.Y, ignoreVillagers)),
             step => IsMountedWalkable(location, step, ignoreVillagers), avoid);
 
     private static bool IsMountedWalkable(GameLocation location, MountedPathSearch.Step step, bool ignoreVillagers)

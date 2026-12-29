@@ -1,6 +1,6 @@
 # What it can do
 
-[ภาษาไทย](features.th.md) · **English** · [← README](../README.en.md)
+**English** | [ภาษาไทย](features.th.md) | [← README](../README.md)
 
 Everything an AI farmer can do with this mod, area by area. The tool names link the features to the
 [tool reference](tools.md). The mod does the mechanics (pathing, aiming, button presses, the fishing bar); the AI
@@ -12,6 +12,7 @@ makes every choice.
 ## 🌱 Farming
 
 - Clear, till, plant and fertilize, tile by tile or a whole rectangle at once (`clear_area`, `till_area`, `plant`); restore empty tilled soil with a pickaxe (`use_tool`, `untill_only: true` skips occupied tiles)
+- Fell a tree and pick up the wood where the trunk landed (`use_tool`)
 - Water every dry crop on the map, refilling the can at the nearest water (`water_all`), or only your own crops
 - Harvest everything that is ripe, forage included (`harvest_all`)
 - A whole-farm report: what is dry, ready, dead or won't make it this season (`farm_summary`)
@@ -30,6 +31,7 @@ makes every choice.
 - Fight nearby monsters with the best weapon, eating when health drops; rock crab shells get the Pickaxe (`fight`)
 - Get out of the Mines from any floor, or warp out when it gets dangerous (`leave_mine`)
 - Take the elevator, crack geodes at Clint's (`menu`, `crack_geode`)
+- The map's Things in view list distinguishes ore, gem and geode nodes by name; all keep the stone glyph (`look`)
 - Long actions stop by themselves when a monster hurts you
 
 ## 🍳 Crafting, cooking and items

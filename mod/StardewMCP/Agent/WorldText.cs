@@ -202,7 +202,7 @@ public static partial class WorldText
         {
             if (obj.IsWeeds()) return ('W', "Weeds");
             if (obj.IsTwig()) return ('w', "Twig");
-            if (obj.IsBreakableStone()) return ('S', "Stone");
+            if (obj.IsBreakableStone()) return ('S', StoneName(obj.ItemId));
             if (IsLoose(obj)) return ('F', obj.DisplayName);
             if (obj is Chest chest)
             {
