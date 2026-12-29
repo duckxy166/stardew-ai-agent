@@ -87,7 +87,8 @@ A PR that changes behaviour updates its page in the same PR:
 | Something a player would notice | `docs/features.md` and `docs/features.th.md`, plus its row in `docs/coverage.md` |
 | A new term | `CONTEXT.md` |
 
-The READMEs (`README.md` in Thai, `README.en.md` in English) stay a short landing page without reference
+English leads: `README.md` is English and `README.th.md` its Thai twin, and release notes and announcements
+put English first and Thai after it. The READMEs stay a short landing page without reference
 tables. English and Thai pages are twins with the same sections; write the Thai as natural Thai, not word
 for word.
 

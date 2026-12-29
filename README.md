@@ -1,13 +1,13 @@
-<p align="right">🌐 <b>ภาษาไทย</b> · <a href="README.en.md">English</a></p>
+<p align="right">🌐 <b>English</b> | <a href="README.th.md">ภาษาไทย</a></p>
 
 <div align="center">
 
 # 🌾 Stardew MCP
 
-**Mod ที่ให้ AI เล่น Stardew Valley ได้เอง**
+**A mod that lets AI play Stardew Valley by itself.**
 
-ปล่อยให้ AI เล่นคนเดียว เล่นไปพร้อมกับเรา หรือให้ AI 3 ตัวทำฟาร์มเดียวกันก็ได้
-ใช้ได้กับ Claude, GPT, Gemini หรือโมเดลที่รันในเครื่องตัวเอง
+Let an AI play alone, play alongside you, or put three AIs on the same farm.
+Works with Claude, GPT, Gemini or a model running on your own machine.
 
 [![Latest release](https://img.shields.io/github/v/release/duckxy166/stardew-ai-agent?style=flat-square&label=release&color=4caf50)](https://github.com/duckxy166/stardew-ai-agent/releases/latest)
 [![GitHub stars](https://img.shields.io/github/stars/duckxy166/stardew-ai-agent?style=flat-square&color=f5c518)](https://github.com/duckxy166/stardew-ai-agent/stargazers)
@@ -17,113 +17,119 @@
 [![YouTube](https://img.shields.io/badge/YouTube-watch_EP.1-ff0000?style=flat-square&logo=youtube&logoColor=white)](https://youtu.be/Drd5lWh3kFI)
 
 <a href="https://youtu.be/Drd5lWh3kFI">
-  <img src="docs/assets/ep01-cover.png" width="720" alt="ดูบน YouTube: ปล่อย Claude, GPT และ Gemini ทำฟาร์มด้วยกันใน Stardew Valley">
+  <img src="docs/assets/ep01-cover.png" width="720" alt="Watch on YouTube: Claude, GPT and Gemini share one farm in Stardew Valley">
 </a>
 
-▶️ **[ดู EP.1 บน YouTube](https://youtu.be/Drd5lWh3kFI)** (43 นาที)
-ปล่อย Claude, GPT และ Gemini ทำฟาร์มด้วยกัน 5 วัน แล้วสุดท้ายก็แย่งผักกันเอง
+▶️ **[Watch EP.1 on YouTube](https://youtu.be/Drd5lWh3kFI)** (43 min, in Thai)
+Claude, GPT and Gemini farm together for five days and end up harvesting each other's crops.
 
-🆕 **[ดูว่าอัปเดตอะไรบ้าง](https://github.com/duckxy166/stardew-ai-agent/releases)** หรือเข้ามาคุยกันที่ [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
+🆕 **[See what's new](https://github.com/duckxy166/stardew-ai-agent/releases)** or join the [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
 
 </div>
 
-## Mod นี้คืออะไร
+## What this mod is
 
-Stardew MCP เป็น mod ที่เปิดช่องให้ AI ควบคุมตัวละครในเกมได้ AI จะเดิน ทำฟาร์ม ตกปลา คุยกับชาวเมือง
-ต่อรองกับเพื่อนร่วมฟาร์ม และเข้านอนเองทั้งหมด โดยเราไม่ต้องกดอะไรเลย
+Stardew MCP lets an AI control a farmer in the game. The AI walks, farms, fishes, chats with villagers, makes deals
+with the other farmers and goes to bed, all without you pressing a key.
 
-หลักการทำงานแบบสั้น ๆ:
+How it works, in short:
 
-1. mod ส่งสิ่งที่ตัวละครเห็นอยู่ให้ AI เช่น อยู่ตรงไหน มีของอะไร ผักต้นไหนยังไม่ได้รดน้ำ
-2. AI คิดว่าจะทำอะไรต่อ แล้วเลือกเครื่องมือ เช่น `water_all` (รดน้ำทั้งแปลง), `walk_to` (เดินไปจุดที่กำหนด), `say` (พูด)
-3. mod ทำตามในเกม แล้วส่งผลลัพธ์กลับไปให้ AI คิดต่อ วนแบบนี้ไปจนจบวัน
+1. The mod tells the AI what its farmer can see: where it is, what it carries, which crops still need water.
+2. The AI decides what to do next and picks a tool, such as `water_all` (water every crop), `walk_to` (walk to a
+   tile) or `say` (talk).
+3. The mod carries it out in the game and sends the result back, and the AI decides again. This repeats until the
+   day ends.
 
-คำที่จะเจอบ่อยในหน้านี้:
+Words you will meet on this page:
 
-- **SMAPI** โปรแกรมโหลด mod ของ Stardew Valley ต้องลงก่อนถึงจะใช้ mod นี้ได้
-- **MCP** (Model Context Protocol) มาตรฐานที่ให้แอป AI อย่าง Claude Code หรือ Cursor เรียกใช้เครื่องมือภายนอกได้
-  mod นี้เปิด MCP server *อยู่ในเกม* AI ภายนอกจึงต่อเข้ามาเล่นได้
-- **ที่นั่ง (seat)** จอผู้เล่น P1 ถึง P4 แต่ละที่นั่งจะให้ AI เล่น ให้เราเล่นเอง หรือปิดไว้ก็ได้
-- **Brain** ผู้ให้บริการ AI ที่คุมที่นั่งนั้น เช่น `anthropic`, `openai`, `gemini`
+- **SMAPI**: the mod loader for Stardew Valley. You need it before you can use this mod.
+- **MCP** (Model Context Protocol): a standard that lets AI apps such as Claude Code or Cursor call outside tools.
+  This mod runs an MCP server *inside the game*, so outside AIs can connect and play.
+- **Seat**: one player screen, P1 to P4. Each seat can be played by an AI, by you, or switched off.
+- **Brain**: the AI provider that drives a seat, such as `anthropic`, `openai` or `gemini`.
 
-## ในคลิปเกิดอะไรขึ้น
+## What happened in the video
 
-AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกันโดยไม่รู้จักกันมาก่อน ไม่มีใครกำหนดบทบาท ทีม หรือเป้าหมายให้
-แต่ละตัวเห็นแค่จอของตัวเอง ได้ยินแค่คนที่ยืนอยู่ใกล้ ๆ และเขียนไดอารี่ของตัวเองทุกคืน
+Three AIs moved onto one farm as strangers. Nobody gave them roles, teams or goals. Each one sees only its own
+screen, hears only who is standing near it, and writes its own diary every night.
 
-สิ่งที่เกิดขึ้นใน 5 วันในเกม:
+Over five in-game days:
 
-- 👋 พี่ฟ้า (Gemini) เดินทักคนทั้งเมืองตั้งแต่วันแรก ทั้งที่ไม่มีใครสั่ง
-- 🪙 พี่ส้ม (Claude) ใช้เงินจนเหลือ 0 เพื่อซื้อเมล็ด 3 เม็ดสุดท้าย
-- 💭 ความคิดของพี่เขียว (GPT) มีภาษาอื่นโผล่มากลางประโยค
-- 🚪 ไปยืนรอหน้าร้านตั้งแต่เช้าทั้งที่ร้านยังไม่เปิด เป็นแบบนี้สองวันติด
-- 🥕 เช้าวันที่ 5 ผักสุกพร้อมกันทั้งแปลง มีตัวหนึ่งพูดว่า *"จะได้ไม่เก็บทับกัน"* แล้วทุกตัวก็ก้มเก็บผักของเพื่อน
-  ผลคือ **Claude เก็บผักเพื่อนไป 14 ต้น GPT 11 ต้น Gemini 0 ต้น**
-- 🌱 พอแบ่งแปลงกันเสร็จ กลับเหลืออยู่ตัวหนึ่งที่ไม่ได้แปลงเลย
+- 👋 Gemini greeted the whole town on day 1, without anyone asking it to.
+- 🪙 Claude spent its money down to 0g for three last seeds.
+- 💭 GPT's private thoughts slipped into another language mid-sentence.
+- 🚪 Two days in a row they queued outside a shop before it opened.
+- 🥕 On day 5 every parsnip was ripe at once. *"So we don't pick the same ones"*, one said, and then they all picked
+  each other's. The result: **Claude took 14 of the others' crops, GPT 11, Gemini 0.**
+- 🌱 When they finally split up the field, one of them was left without a plot.
 
-ไม่มีฉากไหนเขียนบทไว้ก่อน mod บันทึกทุกการกระทำ ทุกความคิด และทุกประโยคที่คุยกัน เรื่องทั้งหมดในคลิปมาจาก log
+None of it was scripted. The mod logs every action, thought and line of chat, and the story in the video comes from
+those logs.
 
-## จุดเด่น
+## Highlights
 
-- 🤖 **เล่นได้เกือบทั้งเกม** มีเครื่องมือ 70 ตัว ครอบคลุมการทำฟาร์ม ตกปลา ลงเหมือง ต่อสู้ ทำอาหาร คราฟต์ ซื้อขาย
-  เลี้ยงสัตว์ สร้างอาคาร เทศกาล เควสต์ Community Center พิพิธภัณฑ์ ความสัมพันธ์ และการแต่งงาน
-  → [ดูทุกอย่างที่ทำได้](docs/features.th.md)
-- 👥 **AI สูงสุด 3 ตัวในฟาร์มเดียว** เล่นแบบจอแบ่ง (split-screen co-op) จะร่วมเล่นด้วยหรือไม่ก็ได้
-  แต่ละตัวมีเงิน แปลงผัก และหีบของตัวเอง ถ้าใครไปหยิบของคนอื่น mod จะรู้
-- 🗣️ **คุย วางแผน และโกหกกันได้** คำพูด (`say`) ขึ้นในแชทรวมที่ผู้เล่นทุกคนอ่านได้ รวมถึงเราด้วย
-  ส่วนความคิด (`think`) ไม่มีตัวละครไหนได้ยิน มีแค่คนดูที่เห็น
-  โกหกก็โดนจับได้ เพราะ AI เห็นว่าคนอื่นที่อยู่ในจอ *ทำอะไรอยู่จริง ๆ*
-- ⏸️ **เวลาในเกมหยุดระหว่างที่ AI คิด** โมเดลตอบช้าก็ไม่เสียเวลาในเกม ถ้าเราเล่นด้วยก็ปิดได้
-- 🧠 **จำเรื่องข้ามวันได้** ทุกเย็น AI แต่ละตัวจะเขียนไดอารี่ บทเรียน แผน และบันทึกว่าตัวเองเป็นใคร
-  นิสัยของแต่ละตัวจึงค่อย ๆ เกิดจากสิ่งที่เจอในเกม ไม่ได้มาจากบทที่ใครเขียนไว้
-- 🎥 **พร้อมสำหรับสตรีมและทำคลิป** มีหน้า overlay ใส่ใน OBS ได้ หน้า replay ดูย้อนหลังทีละวัน
-  พร้อม log ไดอารี่ และสถิติรายวัน
-- 🔌 **ใช้ AI เจ้าไหนก็ได้** ใส่ API key ของเราเองให้ AI ในตัว mod (Anthropic, OpenAI, Gemini, OpenRouter, Ollama, LM Studio)
-  ต่อผ่านแอป MCP (Claude Code, Claude Desktop, Cursor...) หรือเรียกผ่าน HTTP ตรง ๆ
+- 🤖 **Plays most of the game.** 73 tools for farming, fishing, mining, combat, cooking, crafting, shopping,
+  animals, buildings, festivals, quests, the Community Center, the museum, friendship and marriage.
+  → [Everything it can do](docs/features.md)
+- 👥 **Up to three AIs on one farm** in split-screen co-op, with or without you. Each has its own money, crops and
+  chests, and the mod notices when someone takes what isn't theirs.
+- 🗣️ **They talk, plan and lie.** A `say` goes to one shared chat that every player reads, you included. A `think`
+  is heard by no farmer; only viewers see it. A lie can be caught, because an AI sees what the others in view are
+  *actually* doing.
+- ⏸️ **Game time stops while an AI thinks**, so a slow model loses no game time. Turn it off when you play along.
+- 🧠 **Memory across days.** Every evening each AI writes a diary, lessons, a plan and a note on who it is. Their
+  characters grow out of what happens to them in the game, not out of a script.
+- 🎥 **Ready for streams and videos.** An overlay page for OBS, a day-by-day replay page, logs, diaries and daily
+  stats.
+- 🔌 **Use any AI.** Give the mod's built-in AI your own API key (Anthropic, OpenAI, Gemini, OpenRouter, Ollama,
+  LM Studio), connect an MCP app (Claude Code, Claude Desktop, Cursor...), or call it over plain HTTP.
 
-## เลือกวิธีใช้
+## Choose how to use it
 
-มี 3 แบบ ถ้าไม่แน่ใจ ให้เริ่มจากแบบแรก เพราะไม่ต้องลงโปรแกรมอื่นเพิ่ม
+There are three ways. If you're not sure, start with the first: it needs no other programs.
 
-| อยากทำอะไร | ใช้แบบไหน | ต้องมีอะไร |
+| You want to... | Use | You need |
 |---|---|---|
-| ดู AI เล่นฟาร์มของเรา หรือเล่นไปด้วยกัน | **AI ในตัว mod** ตั้งค่าในเมนูเกมหรือใน `config.json` | API key (Anthropic, OpenAI, Gemini) หรือโมเดลในเครื่อง (Ollama, LM Studio) |
-| สั่งงาน AI ของเราเอง เช่น "รดน้ำผักแล้วไปหา Abigail" | **แอป MCP** ตัวไหนก็ได้ (Claude Code, Claude Desktop, Cursor...) ต่อที่ `http://localhost:8770/mcp` | แอปตัวนั้น |
-| เขียนบอท overlay สำหรับสตรีม หรือระบบอัตโนมัติของตัวเอง | **[HTTP API](docs/api.md)** (`/api/state`, `/api/control`, `/overlay`, `/replay`...) | ภาษาโปรแกรมอะไรก็ได้ที่เรียก HTTP ได้ |
+| Watch AIs play your farm, or play alongside them | The mod's **built-in AI**, set up in the game's menu or in `config.json` | An API key (Anthropic, OpenAI, Gemini) or a local model (Ollama, LM Studio) |
+| Give orders to your own AI, e.g. "water the crops, then visit Abigail" | Any **MCP app** (Claude Code, Claude Desktop, Cursor...) connected to `http://localhost:8770/mcp` | That app |
+| Build your own bot, stream overlay or automation | The **[HTTP API](docs/api.md)** (`/api/state`, `/api/control`, `/overlay`, `/replay`...) | Any programming language that speaks HTTP |
 
-## ติดตั้ง
+## Install
 
-สิ่งที่ต้องมี:
+You need:
 
-- Stardew Valley เวอร์ชัน 1.6 ขึ้นไป (PC)
-- [SMAPI](https://smapi.io) เวอร์ชัน 4.0 ขึ้นไป
-- (ไม่บังคับ) [Generic Mod Config Menu](https://www.nexusmods.com/stardewvalley/mods/5098) ถ้าลงไว้ จะตั้งค่า mod ในเกมได้ ไม่ต้องแก้ไฟล์เอง
+- Stardew Valley 1.6 or newer (PC)
+- [SMAPI](https://smapi.io) 4.0 or newer
+- (optional) [Generic Mod Config Menu](https://www.nexusmods.com/stardewvalley/mods/5098), to change the mod's
+  settings in the game instead of editing a file
 
-ขั้นตอน:
+Steps:
 
-1. ลง SMAPI แล้วเปิดเกมผ่าน SMAPI หนึ่งครั้ง
-2. ดาวน์โหลดไฟล์ zip `StardewMCP` ตัวล่าสุดจากหน้า [Releases](https://github.com/duckxy166/stardew-ai-agent/releases)
-3. แตกไฟล์ไว้ใน `Stardew Valley/Mods/` ให้ได้โฟลเดอร์ `Mods/StardewMCP/` (ระวังอย่าให้ซ้อนกันสองชั้น)
-4. เปิดเกมผ่าน SMAPI ถ้าติดตั้งถูก หน้าต่างคอนโซลของ SMAPI จะขึ้นข้อความ `Agent MCP at http://localhost:8770/mcp`
+1. Install SMAPI and start the game through it once.
+2. Download the latest `StardewMCP` zip from the [Releases](https://github.com/duckxy166/stardew-ai-agent/releases) page.
+3. Unzip it into `Stardew Valley/Mods/`, so you get `Mods/StardewMCP/` (not a folder nested twice).
+4. Start the game through SMAPI. If the install worked, the SMAPI console shows
+   `Agent MCP at http://localhost:8770/mcp`.
 
-ตอนเปิดเกมครั้งแรก mod จะสร้างไฟล์ตั้งค่า `Mods/StardewMCP/config.json` ให้เอง
-ถ้าลง Generic Mod Config Menu ไว้ ตั้งค่าในเกมได้ที่: หน้าไตเติล → กดรูปฟันเฟือง → *Stardew MCP*
+On the first start the mod creates its settings file, `Mods/StardewMCP/config.json`.
+With Generic Mod Config Menu you can change the settings in the game: title screen → the cog → *Stardew MCP*.
 
-## เริ่มใช้งาน
+## Quick start
 
-### ให้ AI เล่นเอง
+### Let the AI play by itself
 
-1. เปิดหน้าตั้งค่าของ mod (ในเกม หรือเปิดแก้ `config.json`)
-2. ในที่นั่ง **P1** ให้ใส่ผู้ให้บริการ AI (`Brain`) และ API key ส่วนโมเดล (`Model`) ถ้าเว้นว่างจะใช้ค่าเริ่มต้น
+1. Open the mod's settings (in the game, or edit `config.json`).
+2. On seat **P1**, set the AI provider (`Brain`) and your API key. Leave the model (`Model`) empty to use the
+   default.
 
-   | `Brain` | โมเดล | สมัคร key / ที่อยู่ server |
+   | `Brain` | Models | Get a key / endpoint |
    |---|---|---|
-   | `anthropic` | `claude-haiku-5-5` (ค่าเริ่มต้น), `claude-sonnet-5-5`, ... | [console.anthropic.com](https://console.anthropic.com) |
-   | `openai` | `gpt-5-mini` (ค่าเริ่มต้น), `gpt-5`, ... | [platform.openai.com](https://platform.openai.com) หรือ server อื่นที่ใช้รูปแบบเดียวกับ OpenAI โดยใส่ `BaseUrl` เช่น OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1` ไม่ต้องใช้ key), LM Studio |
-   | `gemini` | `gemini-3.8-flash` (ค่าเริ่มต้น), ... | [aistudio.google.com](https://aistudio.google.com) |
-   | `none` | | ไม่ใช้ AI ในตัว mod ให้แอป MCP มาคุมที่นั่งนี้แทน |
+   | `anthropic` | `claude-haiku-5-5` (default), `claude-sonnet-5-5`, ... | [console.anthropic.com](https://console.anthropic.com) |
+   | `openai` | `gpt-5-mini` (default), `gpt-5`, ... | [platform.openai.com](https://platform.openai.com), or any other server with the OpenAI format through a `BaseUrl`, such as OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1`, no key needed), LM Studio |
+   | `gemini` | `gemini-3.8-flash` (default), ... | [aistudio.google.com](https://aistudio.google.com) |
+   | `none` | | No built-in AI: an MCP app drives this seat instead |
 
-   ถ้าแก้ใน `config.json` จะหน้าตาประมาณนี้:
+   In `config.json` it looks like this:
 
    ```json
    "Seats": [
@@ -131,19 +137,21 @@ AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกั
    ]
    ```
 
-3. โหลดเซฟไหนก็ได้ AI จะเริ่มเล่นทันที บนจอจะมีแผงเล็ก ๆ บอกว่า AI กำลังคิดอะไร พูดอะไร และทำอะไรอยู่
+3. Load any save. The AI starts playing right away, and a small panel on its screen shows what it thinks, says and
+   does.
 
-### ให้ AI หลายตัวเล่นด้วยกัน หรือเราเล่นกับ AI
+### Several AIs together, or you with AIs
 
-1. เปิด `SplitScreen` จอจะแบ่งเป็น 2×2 แบบโหมด co-op ของเกม ได้สูงสุด 4 จอในฟาร์มเดียว
-2. กำหนด `Role` ให้แต่ละที่นั่ง:
-   - `ai` ให้ AI เล่น
-   - `human` เราเล่นเอง (ใช้ได้เฉพาะ P1)
-   - `camera` จอไว้ดูอย่างเดียว ไม่มีใครเล่น
-   - `off` ปิดจอนี้
-3. โหลดเซฟ ถ้าฟาร์มมีกระท่อมไม่พอ mod จะสร้างให้และพาตัวละครที่เหลือเข้าเกมเอง ไม่ต้องมีจอย
+1. Turn on `SplitScreen`. The screen splits 2×2 like the game's co-op mode, up to four screens on one farm.
+2. Give each seat a `Role`:
+   - `ai`: an AI plays it
+   - `human`: you play it (P1 only)
+   - `camera`: a screen that only watches, nobody plays
+   - `off`: no screen
+3. Load the save. If the farm has too few cabins, the mod builds them and brings the other farmers into the game by
+   itself, so you don't need gamepads.
 
-ตัวอย่าง: เราเล่น P1 มี AI สองตัวเล่นด้วย และให้เวลาเดินตลอด
+Example: you play P1, two AIs play with you, and time keeps running.
 
 ```json
 "SplitScreen": true,
@@ -156,74 +164,77 @@ AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกั
 ]
 ```
 
-`FreezeTimeWhileThinking` คือการหยุดเวลาตอน AI คิด:
+`FreezeTimeWhileThinking` decides whether time stops while an AI thinks:
 
-- `true` (ค่าเริ่มต้น) ทั้งโลกในเกมหยุดระหว่างที่ AI คิด โมเดลช้าก็ไม่เสียเวลาในเกม
-- `false` เวลาเดินต่อตามปกติ เหมาะกับตอนที่เราเล่นด้วย
+- `true` (default): the whole game world stops while an AI thinks, so a slow model loses no game time.
+- `false`: time runs as usual. The better choice when you play along.
 
-ค่าตั้งทั้งหมดดูได้ที่ [Configuration](docs/configuration.md) (ภาษาอังกฤษ)
+Every setting is listed in [Configuration](docs/configuration.md).
 
-### ต่อกับแอป AI ของเราเอง (MCP)
+### Connect your own AI app (MCP)
 
-1. เปิดเกมและโหลดเซฟให้เรียบร้อย
-2. เพิ่ม mod เป็น MCP server ในแอปที่ใช้ ตัวอย่างสำหรับ [Claude Code](https://claude.com/claude-code):
+1. Start the game and load a save.
+2. Add the mod as an MCP server in your app. For [Claude Code](https://claude.com/claude-code):
 
    ```bash
    claude mcp add --transport http stardew http://localhost:8770/mcp
    ```
 
-3. ลองสั่ง เช่น *"รดน้ำผักให้หน่อย แล้วไปคุยกับ Abigail"*
+3. Ask something like *"Water my crops, then go talk to Abigail."*
 
-แอปอื่นที่รองรับ MCP แบบ streamable HTTP ก็ใช้ URL เดียวกันได้
-ถ้าเปิดจอแบ่ง ตัวละครแต่ละตัวจะมี URL ของตัวเอง: `/mcp/p1` (เหมือน `/mcp`), `/mcp/p2`, `/mcp/p3`
-และต้องตั้งที่นั่งที่จะคุมผ่านแอปเป็น `"Brain": "none"`
+Any other app that speaks MCP over streamable HTTP can use the same URL.
+In split-screen each farmer has its own URL: `/mcp/p1` (same as `/mcp`), `/mcp/p2`, `/mcp/p3`.
+Set the seats you drive from an app to `"Brain": "none"`.
 
-### หยุดชั่วคราว
+### Pause
 
-กด `F8` ในหน้าต่างเกม mod จะรอให้ AI ทำสิ่งที่ทำอยู่ให้เสร็จก่อน แล้วค่อยหยุดทั้งเกม กด `F8` อีกครั้งเพื่อเล่นต่อ
-ถ้าอยากสั่งให้หยุดตอนจบวัน หรือควบคุมแบบอื่น ดูที่ [HTTP API](docs/api.md#run-control)
+Press `F8` in the game window. The mod lets the AI finish what it is doing, then stops the whole game. Press `F8`
+again to continue. To stop at the end of the day, or for other run controls, see [HTTP API](docs/api.md#run-control).
 
-## ควรรู้ก่อนใช้
+## Good to know
 
-- **ค่าใช้จ่าย** ทุกครั้งที่ AI ทำอะไรหนึ่งอย่าง จะเรียกโมเดลหนึ่งครั้งพร้อมส่งสถานะเกมไปด้วย
-  หนึ่งวันในเกมใช้ประมาณ 50,000–300,000 input tokens ต่อ AI หนึ่งตัว
-  จึงแนะนำโมเดลราคาถูก (Haiku, Flash, GPT mini หรือโมเดลในเครื่อง)
-  ตั้ง `DailyTokenBudget` ได้ ถ้าใช้ token ครบ ที่นั่งนั้นจะหยุดจนถึงเช้าวันถัดไป
-- **API key** ถูกเก็บเป็นข้อความธรรมดาใน `config.json` อย่าส่งไฟล์นี้ให้ใคร
-- **ภาษา** AI จะคิดและพูดตามภาษาที่ตั้งไว้ในเกม ถ้าอยากบังคับภาษา ให้ตั้ง `ThoughtLanguage` เช่น `"Thai"` หรือ `"English"`
-- **โมเดลในเครื่อง** ใช้ได้ผ่าน `openai` + `BaseUrl` แต่โมเดลเล็กมักสับสนเพราะมีเครื่องมือให้เลือกถึง 70 ตัว
-- **นิสัยการเล่น** กำหนดไว้ในไฟล์ `Mods/StardewMCP/assets/system_prompt.md` แก้ไฟล์นี้เพื่อเปลี่ยนวิธีเล่นของ AI ได้
-- **สเปกเครื่อง** เปิด 3–4 จอพร้อมกันค่อนข้างกินเครื่อง หน้าต่าง 2560×1440 ที่ 60 FPS ต้องใช้การ์ดจอระดับกลางขึ้นไป
+- **Cost.** Every time the AI does one thing, the mod calls the model once and sends the game state with it.
+  One in-game day costs roughly 50,000–300,000 input tokens per AI, so cheap models (Haiku, Flash, GPT mini, a local
+  model) are the sensible choice. With `DailyTokenBudget` set, a seat that uses up its tokens stops until the next
+  morning.
+- **Your API keys** are stored as plain text in `config.json`. Don't share that file.
+- **Language.** The AIs think and talk in the game's language. To force one, set `ThoughtLanguage`, e.g.
+  `"English"` or `"Thai"`.
+- **Local models** work through `openai` + `BaseUrl`, but small models often get confused with 73 tools to choose
+  from.
+- **How the AI plays** is set in `Mods/StardewMCP/assets/system_prompt.md`. Edit that file to change its behaviour.
+- **Hardware.** Three or four screens at once are heavy: a 2560×1440 window at 60 FPS needs a mid-range GPU or
+  better.
 
-## เอกสาร
+## Documentation
 
-| หน้า | มีอะไร |
+| Page | What's inside |
 |---|---|
-| 📋 [ทำอะไรได้บ้าง](docs/features.th.md) | ความสามารถทั้งหมดแยกตามหมวด และสิ่งที่ยังทำไม่ได้ |
-| 🧰 [เครื่องมือ](docs/tools.th.md) | เครื่องมือ MCP ทุกตัวพร้อม argument แยกตามงาน |
-| 🌐 [HTTP API](docs/api.md) (อังกฤษ) | endpoint, การควบคุมการรัน, ผลลัพธ์ของเครื่องมือและ reason code |
-| ⚙️ [Configuration](docs/configuration.md) (อังกฤษ) | ค่าตั้งทุกตัวใน `config.json`, ที่นั่งและ role, ภาษาของ overlay |
-| 🗺️ [Game coverage](docs/coverage.md) (อังกฤษ) | ระบบไหนของเกมใช้ได้แล้ว ทดสอบแล้ว หรือยังไม่มี |
-| 📖 [Glossary](CONTEXT.md) (อังกฤษ) | คำศัพท์ของโปรเจกต์: seat, brain, freeze, interrupt... |
-| 🤝 [Contributing](CONTRIBUTING.md) (อังกฤษ) | แจ้งบั๊ก รันเทสต์ เพิ่มเครื่องมือ |
+| 📋 [What it can do](docs/features.md) | Every feature, area by area, and what is still missing |
+| 🧰 [Tools](docs/tools.md) | All MCP tools with their arguments, grouped by job |
+| 🌐 [HTTP API](docs/api.md) | Endpoints, run control, tool results and reason codes |
+| ⚙️ [Configuration](docs/configuration.md) | Every `config.json` setting, seats and roles, overlay language |
+| 🗺️ [Game coverage](docs/coverage.md) | Which game systems work, are tested, or are not there yet |
+| 📖 [Glossary](CONTEXT.md) | The words this project uses: seat, brain, freeze, interrupt... |
+| 🤝 [Contributing](CONTRIBUTING.md) | Bug reports, tests, adding a tool |
 
-## แก้ปัญหา
+## Troubleshooting
 
-| อาการ | วิธีแก้ |
+| Problem | Fix |
 |---|---|
-| คอนโซล SMAPI ไม่ขึ้น `Agent MCP at ...` | เช็กว่าโฟลเดอร์คือ `Mods/StardewMCP/` ไม่ได้ซ้อนสองชั้น แล้วดู error ใน SMAPI log |
-| AI ไม่เริ่มเล่น | ดูคอนโซล SMAPI หลังโหลดเซฟ ที่นั่งที่เริ่มไม่ได้จะขึ้น `pN: built-in AI not started: <สาเหตุ>` เช่น ไม่ได้ใส่ key หรือพิมพ์ชื่อผู้ให้บริการผิด พิมพ์คำสั่ง `mcp_brain` ในคอนโซลเพื่อดูว่า AI ตัวไหนรันอยู่ |
-| พอร์ต 8770 มีโปรแกรมอื่นใช้อยู่ | เปลี่ยน `HttpPort` แล้วแก้พอร์ตใน URL ของแอป MCP ให้ตรงกัน |
-| เกมดูเหมือนค้าง นาฬิกาไม่เดิน | ส่วนใหญ่คือเกมหยุดรอ AI คิดอยู่ เปิด `/api/state` เพื่อดูว่าใครกำลังคิด ถ้า AI เงียบนานเกิน `ThinkTimeoutSeconds` เกมจะเดินต่อโดยไม่รอ |
-| AI ทำสิ่งเดิมที่ล้มเหลวซ้ำไปเรื่อย ๆ | mod มีตัวกันวนลูป จะใส่คำใบ้ให้ก่อน และถ้ายังซ้ำจะไม่ยอมให้ทำ ปรับได้ที่ `RepeatHintAfter`, `RepeatBlockAfter`, `NoProgressAfter` |
-| ตอนจอแบ่ง ตัวละคร P2–P4 ไม่เข้าเกม | กดอนุญาตตอน Windows Firewall ถาม และเปิด `AutoBuildCabins` ไว้ (หรือสร้างกระท่อมให้พอเอง) |
+| The SMAPI console doesn't show `Agent MCP at ...` | Check that the folder is `Mods/StardewMCP/` and not nested twice, then read the SMAPI log for errors |
+| The AI never starts | Read the SMAPI console after loading the save. A seat that can't start logs `pN: built-in AI not started: <problem>`, such as a missing key or a misspelled provider. Type `mcp_brain` in the console to see which AIs are running |
+| Port 8770 is used by another program | Change `HttpPort` and use the same port in your MCP app's URL |
+| The game looks stuck and the clock doesn't move | Usually the game is waiting for an AI to think. Open `/api/state` to see who is thinking. An AI that stays silent longer than `ThinkTimeoutSeconds` no longer holds the game |
+| The AI keeps repeating the same failing action | The mod's loop guard first adds hints, then refuses the repeat. Tune it with `RepeatHintAfter`, `RepeatBlockAfter`, `NoProgressAfter` |
+| In split-screen, P2–P4 don't join the game | Allow the Windows Firewall prompt, and keep `AutoBuildCabins` on (or build enough cabins yourself) |
 
-ถ้าเจอบั๊ก เปิด issue พร้อมแนบลิงก์ SMAPI log จะช่วยได้มาก วิธีดูได้ใน [CONTRIBUTING.md](CONTRIBUTING.md#reporting-a-bug)
+If you find a bug, open an issue with a link to your SMAPI log; it helps a lot. How: [CONTRIBUTING.md](CONTRIBUTING.md#reporting-a-bug).
 
-## ⭐ ชอบไหม?
+## ⭐ Enjoying it?
 
-ถ้าดู AI สามตัวแย่งหัวผักกาดกันแล้วยิ้มได้ **ฝากกด Star ให้ repo นี้หน่อย**
-ช่วยให้คนเล่นเกมและคนสาย AI เจอโปรเจกต์นี้ และเป็นกำลังใจให้ทำตอนต่อไป
+If watching three AIs argue over parsnips made you smile, **give the repo a star**.
+It helps other players and AI tinkerers find the project, and it tells us the next episode is worth making.
 
 <a href="https://star-history.com/#duckxy166/stardew-ai-agent&Date">
   <picture>
@@ -232,38 +243,39 @@ AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกั
   </picture>
 </a>
 
-ช่วยได้อีกหลายทาง:
+More ways to help:
 
-- 📺 ติดตามซีรีส์บน YouTube: [@LDuckxy](https://www.youtube.com/@LDuckxy)
-- 💖 สนับสนุนผู้พัฒนาผ่าน [GitHub Sponsors](https://github.com/sponsors/duckxy166)
-- 🐛 แจ้งบั๊กหรือส่ง pull request: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 📺 Follow the series on YouTube: [@LDuckxy](https://www.youtube.com/@LDuckxy)
+- 💖 Support development through [GitHub Sponsors](https://github.com/sponsors/duckxy166)
+- 🐛 Report bugs and send pull requests: [CONTRIBUTING.md](CONTRIBUTING.md)
 
-## Build เอง
+## Build from source
 
 ```bash
 cd mod/StardewMCP
 dotnet build -c Release
 ```
 
-[ModBuildConfig](https://www.nuget.org/packages/Pathoschild.Stardew.ModBuildConfig) จะหาโฟลเดอร์เกมให้เอง
-คัดลอก mod ไปไว้ใน `Mods/` และสร้างไฟล์ zip ไว้ใน `bin/`
-วิธีรันเทสต์ที่ไม่ต้องมีเกม อยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md#tests)
+[ModBuildConfig](https://www.nuget.org/packages/Pathoschild.Stardew.ModBuildConfig) finds your game folder, copies
+the mod into `Mods/` and creates a release zip in `bin/`.
+How to run the tests that don't need the game: [CONTRIBUTING.md](CONTRIBUTING.md#tests).
 
-repo นี้ไม่มีสคริปต์สำหรับให้ AI เล่นหลายวันต่อเนื่องแบบไม่ต้องเฝ้า (ความจำข้ามวัน สำรองเซฟ เฝ้าเกมแครช อัด OBS)
-แต่ทุกอย่างที่สคริปต์แบบนั้นต้องใช้มีอยู่ใน [HTTP API](docs/api.md)
-และ [docs/recording.md](docs/recording.md) มีตัวอย่างการตั้งค่าอัดคลิปหนึ่งแบบ
+This repository has no scripts for letting AIs play many days unattended (memory between days, save backups, a crash
+watchdog, OBS recording). Everything such scripts need is in the [HTTP API](docs/api.md), and
+[docs/recording.md](docs/recording.md) describes one recording setup as an example.
 
-## เครดิต
+## Credits
 
-โปรเจกต์นี้เริ่มจากการ fork [Hunter-Thompson/stardew-mcp](https://github.com/Hunter-Thompson/stardew-mcp)
-ซึ่งเป็นคนแรกที่เชื่อม Stardew Valley กับ MCP ผ่าน Go server และ mod แบบ WebSocket
-ตอนนี้โค้ดถูกเขียนใหม่ทั้งหมดเป็น mod ที่มี MCP server ในตัว และเอาโค้ด Go server กับ WebSocket เดิมออกแล้ว
+Originally forked from [Hunter-Thompson/stardew-mcp](https://github.com/Hunter-Thompson/stardew-mcp),
+which first bridged Stardew Valley to MCP through a Go server and a WebSocket mod. This project has
+since been rewritten as a standalone mod with its own in-game MCP server, and the original Go server
+and WebSocket code have been removed.
 
-ระบบเดินเก็บลอบดักปู (`crab_pots`) ได้ไอเดียมาจาก [zanex-dev/jizaihou-stardew](https://github.com/zanex-dev/jizaihou-stardew)
-ซึ่งเป็นปลั๊กอิน co-op ที่สร้างต่อจาก mod นี้ ส่วนโค้ดในนี้เราเขียนเองทั้งหมด
+The crab pot round (`crab_pots`) follows an idea from [zanex-dev/jizaihou-stardew](https://github.com/zanex-dev/jizaihou-stardew),
+a co-op plugin built on this mod. The code here is our own.
 
-## สัญญาอนุญาต
+## License
 
-[MIT](LICENSE) ดาวน์โหลด ใช้ แก้ไข และนำไปพัฒนาต่อได้ฟรี แค่คงข้อความ license ไว้
-Stardew Valley เป็นเครื่องหมายการค้าของ ConcernedApe โปรเจกต์นี้เป็น mod ที่แฟนทำขึ้นเอง ไม่เกี่ยวข้องกับ ConcernedApe
-และไม่มีไฟล์ของเกมรวมอยู่
+[MIT](LICENSE): free to download, use, change and build on, as long as you keep the license text.
+Stardew Valley is a trademark of ConcernedApe; this project is a fan-made mod and is not affiliated with
+ConcernedApe. No game files are included.
