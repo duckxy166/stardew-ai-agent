@@ -22,22 +22,54 @@ public partial class Pathfinder
     /// the goal can't be stood on or can't be reached.
     /// </summary>
     public List<Vector2>? FindPath(GameLocation location, Vector2 start, Vector2 goal) =>
-        FindPath(new LocationGrid(location), start, goal);
+        Riding ? FindMounted(location, start, new[] { new Point((int)goal.X, (int)goal.Y) }, false)
+            : FindPath(new LocationGrid(location), start, goal);
 
     /// <summary>As <see cref="FindPath(GameLocation, Vector2, Vector2)"/>, never stepping on <paramref name="avoid"/> (where villagers stand).</summary>
     public List<Vector2>? FindPath(GameLocation location, Vector2 start, Vector2 goal, ISet<Point> avoid) =>
-        FindPath(new AvoidingGrid(new LocationGrid(location), avoid), start, goal);
+        Riding ? FindMounted(location, start, new[] { new Point((int)goal.X, (int)goal.Y) }, false, avoid)
+            : FindPath(new AvoidingGrid(new LocationGrid(location), avoid), start, goal);
 
     /// <summary>
     /// As <see cref="FindPath(GameLocation, Vector2, Vector2)"/>, stepping through villagers as if they weren't there: for a
     /// walk whose only way is where a villager stands (Sam in his front door). The walk then waits for them to step aside.
     /// </summary>
     public List<Vector2>? FindPathThroughVillagers(GameLocation location, Vector2 start, Vector2 goal) =>
-        FindPath(new LocationGrid(location, ignoreVillagers: true), start, goal);
+        Riding ? FindMounted(location, start, new[] { new Point((int)goal.X, (int)goal.Y) }, true)
+            : FindPath(new LocationGrid(location, ignoreVillagers: true), start, goal);
 
     /// <summary>Route to the nearest of <paramref name="goals"/> by walking (see <see cref="FindPathToAny(IWalkableGrid, Vector2, IEnumerable{Point})"/>).</summary>
     public List<Vector2>? FindPathToAny(GameLocation location, Vector2 start, IEnumerable<Point> goals) =>
-        FindPathToAny(new LocationGrid(location), start, goals);
+        Riding ? FindMounted(location, start, goals, false) : FindPathToAny(new LocationGrid(location), start, goals);
+
+    private static bool Riding => Game1.player?.mount is { } horse && !horse.dismounting.Value;
+
+    private static int MountedOffset()
+    {
+        int x = Game1.player.GetBoundingBox().Center.X;
+        return (x % Game1.tileSize + Game1.tileSize) % Game1.tileSize;
+    }
+
+    private static List<Vector2>? FindMounted(GameLocation location, Vector2 start, IEnumerable<Point> goals,
+        bool ignoreVillagers, ISet<Point>? avoid = null) =>
+        MountedPathSearch.Find(new Point((int)start.X, (int)start.Y), MountedOffset(), goals,
+            step => IsMountedWalkable(location, step, ignoreVillagers), avoid);
+
+    private static bool IsMountedWalkable(GameLocation location, MountedPathSearch.Step step, bool ignoreVillagers)
+    {
+        var horse = Game1.player.mount!;
+        // Normally 96x32 in 1.6.15. Read the horse's positioning sprite width, not a temporary gate-squeezed box.
+        var feet = MountedPathSearch.At(step, horse.GetSpriteWidthForPositioning() * 3, horse.GetBoundingBox().Height);
+        foreach (var tile in feet.Tiles())
+        {
+            if (!location.isTileOnMap(tile.X, tile.Y)) return false;
+            if (DoorLocks(location.doesTileHaveProperty(tile.X, tile.Y, "TouchAction", "Back"),
+                    n => MayEnterRoom(Game1.player, n))) return false;
+            // The collision call can skip walls the current player's box overlaps. Check all touched tiles explicitly.
+            if (!OnSuspensionBridge(location, tile.X, tile.Y) && WallOn(location, tile.X, tile.Y)) return false;
+        }
+        return CollisionFree(location, new Rectangle(feet.Left, feet.Top, feet.Width, feet.Height), ignoreVillagers);
+    }
 
     /// <summary>
     /// Whether the farmer could stand on this tile right now: inside the map and not colliding
@@ -53,6 +85,14 @@ public partial class Pathfinder
     {
         if (!location.isTileOnMap(x, y))
             return false;
+        if (Riding)
+        {
+            var tile = new Point(x, y);
+            // This query has no arrival direction. Report standability in either lane or at the current offset;
+            // the mounted route search itself preserves the lane from one step to the next.
+            return new[] { MountedPathSearch.EastArrival, MountedPathSearch.WestArrival, MountedOffset() }
+                .Any(offset => IsMountedWalkable(location, new MountedPathSearch.Step(tile, offset), ignoreVillagers));
+        }
 
         // A bedroom door stays locked while it stands open: the game keeps "Door Name" as a TouchAction on the Back layer and
         // pushes a farmer without 2 hearts back off the tile, from either side. Season 1 day 1: talk_to walked ฟ้า through
@@ -80,12 +120,15 @@ public partial class Pathfinder
         // left out when asked, and no collision effects (a plan must not shake grass, slow the farmer or push pets, animals
         // and villagers it only asks about).
         var feet = new Rectangle(x * Game1.tileSize + 8, y * Game1.tileSize + 16, 48, 32);
-        bool colliding;
+        return CollisionFree(location, feet, ignoreVillagers) || CanPassDoor(location, x, y, Game1.player);
+    }
+
+    private static bool CollisionFree(GameLocation location, Rectangle feet, bool ignoreVillagers)
+    {
         Planning = true;
         PlanningIgnoresVillagers = ignoreVillagers;
-        try { colliding = location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player); }
+        try { return !location.isCollidingPosition(feet, Game1.viewport, true, 0, false, Game1.player); }
         finally { Planning = false; }
-        return !colliding || CanPassDoor(location, x, y, Game1.player);
     }
 
     /// <summary>True while <see cref="IsWalkable(GameLocation, int, int, bool)"/> asks the game's collision check (game thread only).</summary>

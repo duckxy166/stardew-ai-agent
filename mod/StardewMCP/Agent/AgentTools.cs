@@ -1201,8 +1201,20 @@ public static partial class AgentTools
                 var sub = new CallContext();
                 if (exit.IsDoor)
                 {
-                    // Stand below the door and open it; the game checks opening hours/locks.
+                    // Park short of an action-button door; checkAction otherwise dismounts instead of opening
+                    // the door and the horse can intercept the next click from its doorway approach.
                     var d = exit.Tile;
+                    if (P.mount != null)
+                    {
+                        var parking = new CallContext();
+                        yield return ParkHorseForDoor(loc, d, parking);
+                        if (!parking.Ok)
+                        {
+                            if (walkFail == null) { walkFail = parking.Result; walkReason = parking.Reason; }
+                            continue;
+                        }
+                    }
+                    // Stand below the door and open it on foot; the game checks opening hours/locks.
                     var stand = new Point(d.X, d.Y + 1);
                     if (Pathfinder.IsWalkable(loc, stand.X, stand.Y)) yield return WalkTo(stand, sub);
                     else yield return WalkAdjacent(d, sub);
@@ -1303,12 +1315,42 @@ public static partial class AgentTools
     private static bool IsBackwoodsTunnel(string from, string to) =>
         (from == "Tunnel" && to == "Backwoods") || (from == "Backwoods" && to == "Tunnel");
 
+    /// <summary>Ride to a reachable parking tile outside the door's interaction range, then use the game's dismount.</summary>
+    private static IEnumerator ParkHorseForDoor(GameLocation loc, Point door, CallContext c)
+    {
+        var from = P.TilePoint;
+        var route = new Pathfinder().FindPathToAny(loc, from.ToVector2(),
+            MountedPathSearch.ParkingTiles(door).Where(p => !FarmerOn(loc, p)));
+        if (route is { Count: > 0 })
+        {
+            var end = route[^1];
+            var walk = new CallContext();
+            yield return WalkTo(new Point((int)end.X, (int)end.Y), walk);
+        }
+        if (Loc != loc || Game1.isWarping)
+        {
+            c.Fail(Reasons.NoPath, "The horse left this map while approaching the door.");
+            yield break;
+        }
+        if (!MountedPathSearch.ClearOfDoor(P.TilePoint, door))
+        {
+            c.Fail(Reasons.NoPath, $"No safe horse parking near the door at ({door.X},{door.Y}); ride away from the doorway before dismounting.");
+            yield break;
+        }
+        // No reachable parking tile? If we're already clear of the door, just leave the horse here
+        // and walk the remaining distance. Don't run through a narrow path while mounted.
+        yield return Dismount(default, c);
+    }
+
     /// <summary>A walking route exists from <paramref name="from"/> to where this exit is used.</summary>
     private static bool ExitReachable(GameLocation loc, Point from, Exit e)
     {
         Point? goal;
         if (e.IsDoor)
         {
+            if (P.mount != null)
+                return new Pathfinder().FindPathToAny(loc, from.ToVector2(),
+                    MountedPathSearch.ParkingTiles(e.Tile).Where(p => !FarmerOn(loc, p))) != null;
             var below = new Point(e.Tile.X, e.Tile.Y + 1);
             goal = Pathfinder.IsWalkable(loc, below.X, below.Y) ? below
                 : Dirs.Select(d => new Point(e.Tile.X + d.X, e.Tile.Y + d.Y)).Where(n => Pathfinder.IsWalkable(loc, n.X, n.Y)).Cast<Point?>().FirstOrDefault();
