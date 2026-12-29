@@ -15,7 +15,7 @@ Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, 
 | Tool | Arguments | What it does |
 |---|---|---|
 | `status` ⚡ | | Day, time, weather (and tomorrow's), luck, place, energy, money, held item, what is worn, pending choices and any open dialogue or menu |
-| `look` ⚡ | *`radius`*, *`kinds`*, *`diff`* | The surroundings as a tile map (17×17 by default, radius 8) with a legend and a list of things in view, other players included. `kinds` (e.g. `["crops","debris"]`) limits the list; `diff=true` lists only the tiles that changed since the last look |
+| `look` ⚡ | *`radius`*, *`kinds`*, *`diff`* | The surroundings as a tile map (17×17 by default, radius 8) with a legend and a list of things in view, other players included. `kinds` (e.g. `["crops","debris"]`) limits the list; `diff=true` lists only the tiles that changed since the last look; ore, gem and geode nodes retain the stone glyph but have distinct names in the list |
 | `inventory` ⚡ | | Items in the pack, what is worn and what is on the fishing rod |
 | `farm_summary` ⚡ | | Whole-map farm report: empty tilled soil, crops by type with days to harvest, unwatered, ready and dead crops, crops that won't mature this season, forage, debris, watering can and nearest water |
 | `think` ⚡ | `text` | A private thought, shown on the overlay. Nobody in the game sees it |

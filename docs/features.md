@@ -30,6 +30,7 @@ makes every choice.
 - Fight nearby monsters with the best weapon, eating when health drops; rock crab shells get the Pickaxe (`fight`)
 - Get out of the Mines from any floor, or warp out when it gets dangerous (`leave_mine`)
 - Take the elevator, crack geodes at Clint's (`menu`, `crack_geode`)
+- The map's Things in view list distinguishes ore, gem and geode nodes by name; all keep the stone glyph (`look`)
 - Long actions stop by themselves when a monster hurts you
 
 ## 🍳 Crafting, cooking and items

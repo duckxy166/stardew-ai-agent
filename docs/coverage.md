@@ -173,7 +173,7 @@ text size comes from.
 | System | How it works | Covered by | Status | Issue |
 |---|---|---|---|---|
 | Map size | `WorldText.Describe` scan of a square window | `look` default radius 8 (17x17), legend limited to the symbols in view | 🟡 untested in game | #30 |
-| Object list filter | the "Things in view" list of the same scan | `look(kinds=[...])` | 🟡 untested in game | #30 |
+| Object list filter | the "Things in view" list of the same scan | `look(kinds=[...])`; distinct labels for ore, gem and geode nodes with the same `S` glyph | 🟡 filter untested; copper, iron, gold and amethyst labels checked in Skull Cavern | #30 |
 | What changed | per-seat snapshot of the last scan on that map | `look(diff=true)`; falls back to the full view when most of the window is new | 🟡 untested in game | #30 |
 | Result footer | `AgentTools.Footer()` (time, place, energy, money, menu, professions) | joined into one line in `AgentRuntime.Finish` | 🟡 untested in game | #30 |
 | Session break | none (the game has no such thing); `SessionBreaks.cs` adds a `Session break:` line at set times or after N calls / M characters, then refuses actions | opt-in with `/mcp?breaks=1`; `think`, observations and `go_to_bed` still work; `run_days.py` starts the next part with a handoff | 🟡 untested in game | #30 |
