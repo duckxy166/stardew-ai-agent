@@ -107,6 +107,7 @@ public partial class Pathfinder
     /// </summary>
     public List<Vector2>? FindPathToAny(IWalkableGrid grid, Vector2 start, IEnumerable<Point> goals)
     {
+        _walkable.Clear(); // collision answers are valid only for this search
         var from = new Point((int)start.X, (int)start.Y);
         var targets = new HashSet<Point>(goals);
         if (targets.Contains(from))
@@ -135,8 +136,9 @@ public partial class Pathfinder
         var steps = new Dictionary<Point, int> { [from] = 0 };
         var parent = new Dictionary<Point, Point>();
         var done = new HashSet<Point>();
-        var frontier = new PriorityQueue<Point, int>();
-        frontier.Enqueue(from, Nearest(from, targets));
+        var frontier = new PriorityQueue<Point, (int Total, int Remaining)>();
+        int initial = Nearest(from, targets);
+        frontier.Enqueue(from, (initial, initial));
 
         while (frontier.TryDequeue(out var tile, out _))
         {
@@ -157,7 +159,9 @@ public partial class Pathfinder
                     continue;
                 steps[next] = cost;
                 parent[next] = tile;
-                frontier.Enqueue(next, cost + Nearest(next, targets));
+                int remaining = Nearest(next, targets);
+                // Keep A* optimal; among equal estimated total lengths, explore nearer the goal first.
+                frontier.Enqueue(next, (cost + remaining, remaining));
             }
         }
         reached = done;

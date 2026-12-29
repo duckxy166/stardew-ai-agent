@@ -25,6 +25,7 @@ namespace StardewMCP.Agent;
 public sealed class WalkController : PathFindController
 {
     private readonly Character _walker;
+    internal Point? NextStep => pathToEndPoint.Count == 0 ? null : pathToEndPoint.Peek();
 
     /// <param name="path">The tiles to step on, the first one on top.</param>
     public WalkController(Stack<Point> path, Character walker, GameLocation location) : base(path, walker, location)

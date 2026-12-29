@@ -66,6 +66,11 @@ public class WorldTextFormatTests
     [InlineData("819", "Omni Geode Node")]
     [InlineData("843", "Cinder Shard Node")]
     [InlineData("844", "Cinder Shard Node")]
+    [InlineData("25", "Mussel Node")]
+    [InlineData("816", "Fossil Node")]
+    [InlineData("818", "Clay Node")]
+    [InlineData("VolcanoCoalNode1", "Coal Node")]
+    [InlineData("CalicoEggStone_2", "Calico Egg Node")]
     [InlineData("32", "Stone")]
     [InlineData("unknown", "Stone")]
     public void StoneName_identifies_ore_and_gem_nodes_and_keeps_ordinary_rocks(string itemId, string expected)

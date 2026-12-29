@@ -29,7 +29,9 @@ public static partial class WorldText
         "75" => "Geode Node", "76" => "Frozen Geode Node", "77" => "Magma Geode Node",
         "751" or "849" => "Copper Node", "290" or "850" => "Iron Node",
         "764" or "VolcanoGoldNode" => "Gold Node", "765" => "Iridium Node",
-        "95" => "Radioactive Node", "819" => "Omni Geode Node",
-        "843" or "844" => "Cinder Shard Node", _ => "Stone"
+        "95" => "Radioactive Node", "819" => "Omni Geode Node", "25" => "Mussel Node",
+        "843" or "844" => "Cinder Shard Node", "816" or "817" => "Fossil Node", "818" => "Clay Node",
+        "BasicCoalNode0" or "BasicCoalNode1" or "VolcanoCoalNode0" or "VolcanoCoalNode1" => "Coal Node",
+        "CalicoEggStone_0" or "CalicoEggStone_1" or "CalicoEggStone_2" => "Calico Egg Node", _ => "Stone"
     };
 }

@@ -123,7 +123,7 @@ public static partial class AgentTools
             {
                 Name = "use_tool",
                 Description = "Use a tool on one or more tiles, in order. You automatically walk next to each tile, face it and swing. " +
-                              "Axe/pickaxe/scythe keep swinging until the target (tree, stone, weeds, stump...) is gone or max_hits is reached. " +
+                              "Axe/pickaxe/scythe keep swinging until the target (tree, stone, weeds, stump...) is gone or max_hits is reached. After felling a tree you walk to the wood that fell and pick it up. " +
                               "Hoe tills each tile once. Pickaxe can un-till empty soil; set untill_only=true to skip every non-empty-soil tile safely. Watering can waters each tile once; use it on a water tile (~) to refill. Stops early if energy runs out.",
                 Schema = Obj(new
                 {
@@ -414,6 +414,8 @@ public static partial class AgentTools
         // Ticks count only while the world runs: a farmer held still while another AI thinks is neither slow nor stuck.
         int limit = 60 * 5 + path.Count * 40;
         int stuck = 0, replans = 0;
+        var failedSteps = new HashSet<Point>();
+        Point? lastFailedStep = null;
         var last = P.Position;
         var menuAtStart = Game1.activeClickableMenu;
         for (int t = 0; t < limit;)
@@ -448,24 +450,38 @@ public static partial class AgentTools
             t++;
             if (Vector2.DistanceSquared(P.Position, last) < 0.01f) stuck++; else stuck = 0;
             last = P.Position;
-            if (stuck > 90)
+            if (stuck > 90) // more than the 60 ticks of pushing after which the game lets a farmer through a farm animal
             {
                 // Something moved into the way (villager, animal), or the farmer is wedged against a wall: re-plan from where
                 // it stands around where villagers stand, up to MaxReplans times. Ported from
                 // Pichaya31847/stardew-ai-agent (MIT, commit 7d4f2fe; their days 10 and 28: every walk out of Robin's house
                 // stopped under Maru's locked door without moving, 21 times).
                 if (++replans > MaxReplans) break;
+                var failed = (P.controller as WalkController)?.NextStep;
                 P.controller = null;
                 P.Halt();
                 if (Game1.activeClickableMenu is DialogueBox { isQuestion: false } msg) { msg.closeDialogue(); Game1.dialogueUp = false; }
                 var here = P.TilePoint;
+                if (failed is not Point step) break;
+                lastFailedStep = step;
+                // The same step failing twice is a wall, unless a villager stands on it: they step aside in a while.
+                bool villager = VillagerOn(loc, step) != null;
+                if (!failedSteps.Add(step) && !villager) break;
+
                 var avoid = new HashSet<Point>(loc.characters.Select(n => n.TilePoint).Where(p => p != target && p != here));
-                var re = new Pathfinder().FindPath(loc, here.ToVector2(), target.ToVector2(), avoid)
-                         ?? new Pathfinder().FindPath(loc, here.ToVector2(), target.ToVector2())
-                         ?? new Pathfinder().FindPathThroughVillagers(loc, here.ToVector2(), target.ToVector2());
-                if (re == null) break;
+                avoid.UnionWith(failedSteps);
+                var re = new Pathfinder().FindPath(loc, here.ToVector2(), target.ToVector2(), avoid);
+                stuck = 0;
+                if (re == null && villager)
+                {
+                    // The only way is through them: walk up and wait, with the other failed steps still blocked.
+                    var others = new HashSet<Point>(failedSteps);
+                    others.Remove(step);
+                    re = new Pathfinder().FindPathThroughVillagers(loc, here.ToVector2(), target.ToVector2(), others);
+                    stuck = -200;
+                }
+                if (re == null || re.Count == 0) break;
                 StartWalk(loc, re);
-                stuck = -200;
             }
             yield return null;
         }
@@ -473,15 +489,21 @@ public static partial class AgentTools
         P.Halt();
         if (P.TilePoint != target && Game1.currentLocation == loc)
         {
-            var blocker = BlockingVillager(loc, P.TilePoint);
+            var blocker = lastFailedStep is Point at ? VillagerOn(loc, at) : BlockingVillager(loc, P.TilePoint);
             c.Fail(Reasons.NoPath, $"Could not reach ({target.X},{target.Y}); stopped at ({P.TilePoint.X},{P.TilePoint.Y})." +
-                                   (blocker != null ? $" {blocker.displayName} is standing in the way at ({blocker.TilePoint.X},{blocker.TilePoint.Y}): wait a little, then try again." : ""));
+                                   (blocker != null ? $" {blocker.displayName} is standing in the way at ({blocker.TilePoint.X},{blocker.TilePoint.Y}): wait a little, then try again."
+                                    : lastFailedStep is Point wall ? $" The step onto ({wall.X},{wall.Y}) is blocked: clear what stands there or go another way." : ""));
         }
     }
 
     /// <summary>A villager on a tile next to <paramref name="here"/>: who a walk that stopped there is most likely blocked by.</summary>
     private static NPC? BlockingVillager(GameLocation loc, Point here) =>
         loc.characters.FirstOrDefault(n => !n.IsMonster && !n.IsInvisible && WalkMath.Steps(here, n.TilePoint) == 1);
+
+    /// <summary>A villager whose body is on this tile, also one halfway between two tiles.</summary>
+    private static NPC? VillagerOn(GameLocation loc, Point tile) =>
+        loc.characters.FirstOrDefault(n => !n.IsMonster && !n.IsInvisible &&
+            n.GetBoundingBox().Intersects(new Rectangle(tile.X * 64, tile.Y * 64, 64, 64)));
 
     /// <summary>How a walk that ran into a locked door fails.</summary>
     internal const string LockedDoorNote = "A locked door is in the way";
@@ -555,22 +577,16 @@ public static partial class AgentTools
         int dist = Math.Abs(me.X - target.X) + Math.Abs(me.Y - target.Y);
         if (dist != 1)
         {
-            Point? best = null;
-            int bestLen = int.MaxValue;
-            foreach (var d in Dirs)
-            {
-                var n = new Point(target.X + d.X, target.Y + d.Y);
-                if (!Pathfinder.IsWalkable(loc, n.X, n.Y) || FarmerOn(loc, n)) continue;
-                if (n == me) { best = n; bestLen = 0; break; }
-                var path = new Pathfinder().FindPath(loc, me.ToVector2(), n.ToVector2());
-                if (path != null && path.Count < bestLen) { best = n; bestLen = path.Count; }
-            }
-            if (best == null)
+            var stands = Dirs.Select(d => new Point(target.X + d.X, target.Y + d.Y))
+                .Where(n => !FarmerOn(loc, n));
+            var route = new Pathfinder().FindPathToAny(loc, me.ToVector2(), stands);
+            if (route == null || route.Count == 0)
             {
                 c.Fail(Reasons.NoPath, $"No reachable tile next to ({target.X},{target.Y}).");
                 yield break;
             }
-            yield return WalkTo(best.Value, c);
+            var end = route[route.Count - 1];
+            yield return WalkTo(new Point((int)end.X, (int)end.Y), c);
             if (!c.Ok) yield break;
         }
         Face(target);
@@ -689,6 +705,7 @@ public static partial class AgentTools
         var lines = new List<string>();
         var loc = Loc;
         var batch = new BatchTally();
+        var felled = new HashSet<Debris>(); // what the trees felled by this call dropped
         bool CanUntillAt(Point tile) => TargetAt(loc, tile) == Target.Dirt
             && loc.terrainFeatures.TryGetValue(tile.ToVector2(), out var groundFeature) && groundFeature is HoeDirt bare
             && ToolTargetRules.CanUntill(tool is Pickaxe, bare.crop != null, loc.Objects.ContainsKey(tile.ToVector2()));
@@ -770,8 +787,12 @@ public static partial class AgentTools
             }
 
             int hits = 0;
+            loc.terrainFeatures.TryGetValue(t.ToVector2(), out var tree);
+            bool upright = Upright(tree);
+            var lyingBefore = new HashSet<Debris>(loc.debris);
             while (hits < maxHits && TargetAt(loc, t) != Target.None && P.Stamina > 2 && Game1.activeClickableMenu == null)
             {
+                if (upright && Falling(tree) && StumpGone(tree)) { yield return null; continue; } // the stump is gone, the trunk still falls: a swing hits nothing
                 yield return Swing(t);
                 hits++;
             }
@@ -781,11 +802,12 @@ public static partial class AgentTools
             lines.Add(after == Target.None
                 ? $"({t.X},{t.Y}) {label} cleared in {hits} hits"
                 : $"({t.X},{t.Y}) {label} NOT cleared after {hits} hits (still: {WorldText.Describe(loc, t.X, t.Y).label}){(kind == Target.Clump ? " — may need an upgraded tool" : "")}");
+            if (upright && !Upright(tree)) yield return CollectFelled(loc, t, tree!, lyingBefore, felled);
         }
 
         if (!untillOnly) yield return Ticks(45); // let dropped items fly into the inventory
         var diff = Diff(before);
-        var ground = LeftOnGround(loc, tiles);
+        var ground = LeftOnGround(loc, tiles, felled);
         c.Result = string.Join("\n", lines) + (diff.Length > 0 ? "\n" + diff : "") + (ground.Length > 0 ? "\n" + ground : "");
         batch.Apply(c, tiles.Count);
     }
@@ -796,24 +818,84 @@ public static partial class AgentTools
     /// Asked with the game's own room check, not by watching them: 45 ticks after the hit most drops are still bouncing, and
     /// a settled one gets chunksMoveTowardPlayer whether or not anyone has room (Debris.updateChunks).
     /// </summary>
-    private static string LeftOnGround(GameLocation loc, List<Point> tiles)
+    private static string LeftOnGround(GameLocation loc, List<Point> tiles, HashSet<Debris> felled)
     {
         var left = new Dictionary<string, (int count, Point at)>();
+        var missed = new Dictionary<string, (int count, Point at)>(); // from a felled tree, where the farmer could not get to
         foreach (var deb in loc.debris)
         {
-            if (deb.player.Value != null || WorldText.DroppedItem(deb) is not { } name || CanTake(Game1.player, deb))
+            if (deb.player.Value != null || WorldText.DroppedItem(deb) is not { } name)
                 continue;
-            var p = deb.Chunks[0].position.Value;
-            var at = new Point((int)(p.X / 64), (int)(p.Y / 64));
-            if (!tiles.Any(t => Math.Max(Math.Abs(t.X - at.X), Math.Abs(t.Y - at.Y)) <= 3))
+            bool room = CanTake(Game1.player, deb), fromTree = felled.Contains(deb);
+            var at = TileOf(deb);
+            if (room ? !fromTree : !fromTree && !tiles.Any(t => Math.Max(Math.Abs(t.X - at.X), Math.Abs(t.Y - at.Y)) <= 3))
                 continue;
             int n = deb.item?.Stack ?? deb.Chunks.Count; // an Item drop is one chunk carrying the whole stack
-            left[name] = left.TryGetValue(name, out var seen) ? (seen.count + n, seen.at) : (n, at);
+            var list = room ? missed : left;
+            list[name] = list.TryGetValue(name, out var seen) ? (seen.count + n, seen.at) : (n, at);
         }
-        if (left.Count == 0)
-            return "";
-        var items = string.Join(", ", left.Select(kv => $"{kv.Key} ×{kv.Value.count} at ({kv.Value.at.X},{kv.Value.at.Y})"));
-        return $"Left on the ground, no room in your inventory: {items}. Free a slot (ship, eat, store in a chest, or trash), then walk onto them.";
+        static string Items(Dictionary<string, (int count, Point at)> drops) =>
+            string.Join(", ", drops.Select(kv => $"{kv.Key} ×{kv.Value.count} at ({kv.Value.at.X},{kv.Value.at.Y})"));
+        var lines = new List<string>();
+        if (left.Count > 0)
+            lines.Add($"Left on the ground, no room in your inventory: {Items(left)}. Free a slot (ship, eat, store in a chest, or trash), then walk onto them.");
+        if (missed.Count > 0)
+            lines.Add($"Still on the ground from the felled trees, out of your reach: {Items(missed)}.");
+        return string.Join("\n", lines);
+    }
+
+    private static Point TileOf(Debris deb)
+    {
+        var p = deb.Chunks[0].position.Value;
+        return new Point((int)((p.X + 32) / 64), (int)((p.Y + 32) / 64)); // the middle of the sprite, which the game measures its pickup range from
+    }
+
+    // ------------------------------------------------------------------ felled trees
+
+    private static bool Upright(TerrainFeature? tf) => tf switch
+    {
+        Tree t => t.growthStage.Value >= Tree.treeStage && !t.stump.Value,
+        FruitTree f => f.growthStage.Value >= FruitTree.treeStage && !f.stump.Value,
+        _ => false,
+    };
+
+    private static bool Falling(TerrainFeature? tf) => tf is Tree { falling.Value: true } or FruitTree { falling.Value: true };
+
+    private static bool StumpGone(TerrainFeature? tf) => tf is Tree { health.Value: <= -99f } or FruitTree { health.Value: <= -99f };
+
+    /// <summary>Walks one tree's drops are worth: they lie in one heap by the stump and one by the trunk.</summary>
+    private const int MaxSweepWalks = 6;
+
+    /// <summary>
+    /// Wait until a felled trunk has hit the ground (it breaks into its wood four tiles to the side) and walk up to the drops
+    /// that don't reach the farmer by themselves. Only what fell since <paramref name="lyingBefore"/>, only what the bag has room
+    /// for, and never onto a warp. <paramref name="felled"/> gets every one of them, so the result can name what is left.
+    /// </summary>
+    private static IEnumerator CollectFelled(GameLocation loc, Point stump, TerrainFeature tree, HashSet<Debris> lyingBefore, HashSet<Debris> felled)
+    {
+        for (int i = 0; i < 300 && Falling(tree) && Loc == loc; i += WorldClock.Frozen ? 0 : 1) yield return null;
+        for (int i = 0; i < 50; i += WorldClock.Frozen ? 0 : 1) yield return null; // the drops bounce before they lie still or fly to the farmer
+
+        var stoodBy = new HashSet<Debris>();
+        for (int walks = 0; ; walks++)
+        {
+            if (Loc != loc || Game1.isWarping || Game1.activeClickableMenu != null) yield break;
+            foreach (var deb in loc.debris)
+                if (!lyingBefore.Contains(deb) && WorldText.DroppedItem(deb) != null && WalkMath.Steps(TileOf(deb), stump) <= 10) felled.Add(deb);
+            var lying = loc.debris.Where(d => felled.Contains(d) && !lyingBefore.Contains(d) && !stoodBy.Contains(d)
+                                              && d.player.Value == null && CanTake(P, d)).ToList();
+            var me = P.TilePoint;
+            stoodBy.UnionWith(lying.Where(d => DropSweep.InReach(me, TileOf(d)))); // they fly in by themselves
+            var stands = DropSweep.Stands(lying.Where(d => !stoodBy.Contains(d)).Select(TileOf));
+            stands.RemoveWhere(p => WarpOn(loc, p) || FarmerOn(loc, p));
+            if (stands.Count == 0 || walks >= MaxSweepWalks) yield break;
+            var route = new Pathfinder().FindPathToAny(loc, me.ToVector2(), stands);
+            if (route is not { Count: > 0 }) yield break;
+            var walk = new CallContext();
+            yield return WalkTo(route[^1].ToPoint(), walk);
+            if (!walk.Ok) yield break;
+            yield return Ticks(20);
+        }
     }
 
     /// <summary>The room check Debris.updateChunks makes before a drop flies to a farmer.</summary>
