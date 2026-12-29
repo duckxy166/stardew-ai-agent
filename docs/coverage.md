@@ -62,7 +62,7 @@ Rules:
 
 | System | How a human does it | Covered by | Status | Issue |
 |---|---|---|---|---|
-| Clear, till, water, chop, mine | tool on a tile | `use_tool`; `clear_area`, `till_area` for rectangles | ✅ single tiles; 🟡 `clear_area`/`till_area` untested (smoke `farm_batch`) | #15 |
+| Clear, till, un-till, water, chop, mine | tool on a tile | `use_tool`; `clear_area`, `till_area` for rectangles | ✅ single tiles; guarded un-till verified in game; 🟡 `clear_area`/`till_area` untested (smoke `farm_batch`) | #15 |
 | Plant seeds, fertilizer | item on soil | `plant` (tiles, or `area`/whole map) | ✅ tiles; 🟡 area mode untested (smoke `farm_batch`) | #15 |
 | Harvest crops, forage | action on a tile | `harvest`; `harvest_all` for the whole map; `walk_to`, `travel_to` and `talk_to` list the forage, artifact and seed spots, berry bushes and dropped items passed within 6 tiles of the route (`Sightings`) | ✅ tiles; ✅ `harvest_all` and the on-the-way list (dropped items, #77); loose quartz in the mines is picked up with `harvest` | #15 |
 | Whole-farm routine | look at every plot, water, collect | `farm_summary`, `water_all` (`whose: mine` keeps to your own crops; the result says whose were watered), `harvest_all` | 🟡 untested (smoke `farm_batch` covers summary and water; refill and rain need manual play) | #15 |

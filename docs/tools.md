@@ -32,7 +32,7 @@ Every tool the AI can call, grouped by job. Each farmer's MCP endpoint (`/mcp`, 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `use_tool` | `tool`, `tiles`, *`max_hits`* | Use a tool on one or more tiles (hoe, watering can, axe, pickaxe, scythe...) |
+| `use_tool` | `tool`, `tiles`, *`max_hits`*, *`untill_only`* | Use a tool on one or more tiles (hoe, watering can, axe, pickaxe, scythe...). Pickaxe with `untill_only: true` restores only empty, unoccupied tilled soil, skipping crops and objects. |
 | `plant` | `item`, *`tiles`* or *`area`* | Plant seeds or fertilizer on tilled soil: listed tiles, an `[x, y, w, h]` area, or no tiles at all = every empty tilled tile on the map |
 | `harvest` | `tiles` | Harvest crops or forage on the given tiles |
 | `water_all` | *`whose`* | Water every dry crop on the map (`whose: "mine"` = only your own); refills the can at the nearest water it can reach and says whose crops it watered |

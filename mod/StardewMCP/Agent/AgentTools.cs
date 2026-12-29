@@ -124,12 +124,13 @@ public static partial class AgentTools
                 Name = "use_tool",
                 Description = "Use a tool on one or more tiles, in order. You automatically walk next to each tile, face it and swing. " +
                               "Axe/pickaxe/scythe keep swinging until the target (tree, stone, weeds, stump...) is gone or max_hits is reached. " +
-                              "Hoe tills each tile once. Watering can waters each tile once; use it on a water tile (~) to refill. Stops early if energy runs out.",
+                              "Hoe tills each tile once. Pickaxe can un-till empty soil; set untill_only=true to skip every non-empty-soil tile safely. Watering can waters each tile once; use it on a water tile (~) to refill. Stops early if energy runs out.",
                 Schema = Obj(new
                 {
                     tool = Str("Tool name: Axe, Pickaxe, Hoe, Watering Can, Scythe"),
                     tiles = Tiles("List of [x,y] tiles, max 40"),
                     max_hits = Int("Max swings per tile for axe/pickaxe (default 20)"),
+                    untill_only = new { type = "boolean", description = "Pickaxe only: swing once at empty unoccupied HoeDirt, never on crops, machines, or other objects. Default false." },
                     reason = Str(ReasonDesc)
                 }, "tool", "tiles", "reason"),
                 Run = UseTool
@@ -648,9 +649,10 @@ public static partial class AgentTools
         return Target.None;
     }
 
-    private static IEnumerator Swing(Point target)
+    private static IEnumerator Swing(Point target, Func<bool>? beforeSwing = null)
     {
         yield return WaitIdle();
+        if (beforeSwing != null && !beforeSwing()) yield break;
         Face(target);
         P.lastClick = new Vector2(target.X * 64 + 32, target.Y * 64 + 32);
         P.BeginUsingTool();
@@ -672,17 +674,24 @@ public static partial class AgentTools
         var toolName = S(a, "tool");
         var tiles = TileList(a, "tiles").Take(40).ToList();
         int maxHits = Math.Clamp(I(a, "max_hits", 20), 1, 60);
+        if (!ToolTargetRules.TryUntillOnly(a, out bool untillOnly))
+        { c.Fail(Reasons.InvalidArgs, "untill_only must be a boolean."); yield break; }
         if (tiles.Count == 0) { c.Fail(Reasons.InvalidArgs, "No tiles given."); yield break; }
 
         int slot = FindItem(toolName, it => it is Tool);
         if (slot < 0) { c.Fail(Reasons.NoItem, $"You don't have a tool called \"{toolName}\". Check inventory."); yield break; }
         P.CurrentToolIndex = slot;
         var tool = (Tool)P.Items[slot];
+        if (untillOnly && tool is not Pickaxe)
+        { c.Fail(Reasons.InvalidArgs, "untill_only requires a pickaxe."); yield break; }
         bool repeatTool = tool is Axe || tool is Pickaxe;
         var before = Snapshot();
         var lines = new List<string>();
         var loc = Loc;
         var batch = new BatchTally();
+        bool CanUntillAt(Point tile) => TargetAt(loc, tile) == Target.Dirt
+            && loc.terrainFeatures.TryGetValue(tile.ToVector2(), out var groundFeature) && groundFeature is HoeDirt bare
+            && ToolTargetRules.CanUntill(tool is Pickaxe, bare.crop != null, loc.Objects.ContainsKey(tile.ToVector2()));
 
         foreach (var t in FarmRoute(tiles, tool))
         {
@@ -694,6 +703,8 @@ public static partial class AgentTools
             }
             if (Game1.activeClickableMenu != null) { lines.Add("Stopped: a menu/dialogue opened."); batch.Stop = Reasons.MenuOpen; break; }
 
+            if (untillOnly && !CanUntillAt(t))
+            { lines.Add($"({t.X},{t.Y}) skipped: not empty unoccupied tilled soil"); batch.Skip(Reasons.NotHere); continue; }
             var sub = new CallContext();
             yield return WalkAdjacent(t, sub);
             if (!sub.Ok) { lines.Add($"({t.X},{t.Y}) skipped: {sub.Result}"); batch.Skip(sub.Reason); continue; }
@@ -701,6 +712,20 @@ public static partial class AgentTools
 
             var (sym, label) = WorldText.Describe(loc, t.X, t.Y);
             var kind = TargetAt(loc, t);
+
+            // The vanilla pickaxe un-tills bare HoeDirt in one swing. Check again after walking and after
+            // waiting for the farmer to be idle, immediately before the swing.
+            if (kind == Target.Dirt && CanUntillAt(t))
+            {
+                yield return Swing(t, () => Loc == loc && !Game1.isWarping && Game1.activeClickableMenu == null
+                    && WalkMath.Steps(P.TilePoint, t) == 1 && P.CurrentTool is Pickaxe && CanUntillAt(t));
+                bool cleared = Loc == loc && TargetAt(loc, t) == Target.None;
+                lines.Add(cleared ? $"({t.X},{t.Y}) un-tilled empty soil" : $"({t.X},{t.Y}) could not un-till empty soil");
+                if (cleared) batch.Done++; else batch.Skip();
+                continue;
+            }
+            if (untillOnly)
+            { lines.Add($"({t.X},{t.Y}) skipped: no longer empty unoccupied tilled soil"); batch.Skip(Reasons.NotHere); continue; }
 
             if (tool is WateringCan can)
             {
@@ -758,7 +783,7 @@ public static partial class AgentTools
                 : $"({t.X},{t.Y}) {label} NOT cleared after {hits} hits (still: {WorldText.Describe(loc, t.X, t.Y).label}){(kind == Target.Clump ? " — may need an upgraded tool" : "")}");
         }
 
-        yield return Ticks(45); // let dropped items fly into the inventory
+        if (!untillOnly) yield return Ticks(45); // let dropped items fly into the inventory
         var diff = Diff(before);
         var ground = LeftOnGround(loc, tiles);
         c.Result = string.Join("\n", lines) + (diff.Length > 0 ? "\n" + diff : "") + (ground.Length > 0 ? "\n" + ground : "");
