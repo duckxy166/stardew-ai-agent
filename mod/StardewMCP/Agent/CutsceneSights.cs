@@ -144,7 +144,7 @@ public sealed class CutsceneSights
             case "warp":
                 if (OffMap(Arg(2), Arg(3))) return _away.Add(Arg(1).TrimEnd('?')) ? Did(Arg(1), "leaves", "leave") : null;
                 return _away.Remove(Arg(1).TrimEnd('?')) ? Did(Arg(1), "comes in", "come in") : null;
-            case "showframe" when a[^1] == Embrace && (a.Count == 2 || Arg(1) == "farmer"):
+            case "showframe" when (Arg(1) == "farmer" ? Arg(2) : Arg(1)) == Embrace: // "showFrame 101 [flip]" or "showFrame farmer 101 [flip]"
             case "animate" when Arg(1) == "farmer" && a.Skip(5).Contains(Embrace):
                 return "(You hold each other close)";
             case "addtemporaryactor":

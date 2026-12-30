@@ -193,10 +193,10 @@ public class ModConfig
     public int DefaultProfession { get; set; } = 0;
 
     /// <summary>
-    /// Let villager heart events play out (their dialogue goes to the log and questions are left to the AI's respond)
-    /// instead of skipping every cutscene. Off by default until it is tested in split-screen. See NpcStory.cs.
+    /// Let story scenes (the game's cutscenes) play out in front of the AI: it watches with respond and answers what the scene
+    /// asks, so the choice is its own. Off: every scene is skipped and told to it afterwards, its questions unanswered. See NpcStory.cs.
     /// </summary>
-    public bool PlayHeartEvents { get; set; } = false;
+    public bool PlayScenes { get; set; } = true;
 
     /// <summary>
     /// villagers(name) shows what a villager thinks of every item you carry, straight from the game data. Off by default:

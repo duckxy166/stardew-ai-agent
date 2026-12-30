@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using StardewModdingAPI;
@@ -128,6 +129,22 @@ public class AgentRuntime
 
     /// <summary>True while an action that lets game time pass is running (or an event plays by itself or fades out, see <see cref="StoryWatcher"/>).</summary>
     public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing || Story.Closing;
+
+    private volatile bool _inDanger, _waitsForScene;
+    /// <summary>This seat's next action waits until another AI's story scene is over (<see cref="SceneTurn"/>). Set on the seat's own tick.</summary>
+    public bool WaitsForScene => _waitsForScene;
+
+    /// <summary>The seats as <see cref="SceneTurn"/> sees them.</summary>
+    internal static SceneSeat[] SceneSeats() => Players.Slots.Select(s =>
+        new SceneSeat(s.Role == SeatRole.Ai, s.Role == SeatRole.Human, s.Runtime.Story.Holds, s.Runtime._inDanger)).ToArray();
+
+    private void SeeScenes()
+    {
+        _inDanger = Context.IsWorldReady && Game1.currentLocation?.characters.Any(n => n is StardewValley.Monsters.Monster { Health: > 0 }) == true;
+        _waitsForScene = Context.IsWorldReady &&
+                         SceneTurn.Waits(new SceneSeat(Players.Current.Role == SeatRole.Ai, false, Story.Holds, _inDanger), SceneSeats());
+    }
+
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
     /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
     public RunningTool Running { get; } = new();
@@ -254,6 +271,7 @@ public class AgentRuntime
         NightEvents.Tick(this);
         Sightings.Tick(this);
         SleeperDecides();
+        SeeScenes();
         _actionLane.Tick(_actions);
         _observeLane.Tick(_observations);
     }
@@ -316,7 +334,7 @@ public class AgentRuntime
             _eventTicks++;
             if (Story.OnEvent(this))
             {
-                // An event the StoryWatcher plays (a hatched egg; heart events with PlayHeartEvents): not skipped, not auto-answered.
+                // An event the StoryWatcher plays (a hatched egg; story scenes unless PlayScenes is off): not skipped, not auto-answered.
             }
             else if (_eventTicks == 90)
             {
@@ -359,7 +377,9 @@ public class AgentRuntime
 
         public void Tick(ConcurrentQueue<PendingCall> queue)
         {
-            if (Current == null && !RunControl.ShouldHold(queue))
+            // an agent's next action waits for another farmer's scene; observations and debug ops don't
+            bool wait = _pausable && _rt.WaitsForScene && queue.TryPeek(out var head) && head is { FromAgent: true, Instant: false, Answered: false };
+            if (Current == null && !wait && !RunControl.ShouldHold(queue))
                 while (queue.TryDequeue(out var next))
                 {
                     if (next.Answered) // answered while it waited (AnswerQueued, run control): dropped

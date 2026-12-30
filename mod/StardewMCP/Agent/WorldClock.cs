@@ -56,15 +56,17 @@ public static class WorldClock
         if (RunControl.Holding)
             freeze = Context.IsWorldReady && !Game1.newDay && !NightMenuOpen() && !RunControl.AnyActionRunningAwake;
 
+        // A story scene costs no game time when only AIs play: watching one for a minute would else eat an hour of the day.
+        bool scene = Context.IsWorldReady && !Game1.newDay && SceneTurn.ClockStands(AgentRuntime.SceneSeats());
         if (split)
         {
-            ReleaseClock();
+            if (scene) HoldClock(); else ReleaseClock();
             SetPause(freeze);
         }
         else
         {
             SetPause(false);
-            if (freeze) HoldClock(); else ReleaseClock();
+            if (freeze || scene) HoldClock(); else ReleaseClock();
         }
         Frozen = freeze;
     }
@@ -75,7 +77,7 @@ public static class WorldClock
         // Only a seat an AI has talked to (an MCP call, or its built-in brain) holds the world: a fresh install with
         // nothing connected must not stop the clock on every save.
         // A seat whose client is gone (session ended, answer undeliverable: SeatContact) no longer holds it either.
-        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && slot.Connected && slot.Contact.Attached &&
+        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && !slot.Runtime.WaitsForScene && slot.Connected && slot.Contact.Attached &&
                          (split ? slot.Active : slot.Screen == 0);
         if (!candidate || slot.TimedOut || slot.Released)
         {

@@ -22,10 +22,31 @@ public class EventRulesTests
     [Fact]
     public void A_scene_the_player_plays_a_part_of_is_not_left_to_run()
     {
-        Assert.True(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/playerControl haleyBeach/end".Split('/')));
-        Assert.True(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/cutscene AbigailGame/end".Split('/')));
+        Assert.True(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/playerControl someModsMaze/end".Split('/')));
+        Assert.True(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/playerControl/end".Split('/')));
+        Assert.False(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/playerControl haleyBeach/end".Split('/'))); // the mod plays that part
+        Assert.False(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/cutscene AbigailGame/end".Split('/')));
         Assert.False(EventRules.NeedsPlayer("none/0 0/farmer 2 9 0/speak Haley \"playerControl\"/cutscene plane/end".Split('/')));
         Assert.False(EventRules.NeedsPlayer(null));
+    }
+
+    [Fact]
+    public void The_arcade_game_is_found_where_it_starts()
+    {
+        Assert.Equal(3, EventRules.ArcadeGame("none/0 0/farmer 2 9 0/cutscene AbigailGame/end".Split('/')));
+        Assert.Equal(-1, EventRules.ArcadeGame("none/0 0/farmer 2 9 0/cutscene plane/end".Split('/')));
+        Assert.Equal(-1, EventRules.ArcadeGame(null));
+    }
+
+    [Fact]
+    public void A_maps_own_scene_has_conditions_and_a_heart_event_names_its_villager()
+    {
+        var keys = new[] { "beatGame", "1/f Abigail 500/p Abigail", "65/m 25000/t 600 1200/H", "PlayerKilled" };
+        Assert.Equal((true, "Abigail", 500), EventRules.Scene(keys, "1"));
+        Assert.Equal((true, null, 0), EventRules.Scene(keys, "65"));
+        Assert.Equal((false, null, 0), EventRules.Scene(keys, "beatGame"));
+        Assert.Equal((false, null, 0), EventRules.Scene(keys, "PlayerKilled"));
+        Assert.Equal((false, null, 0), EventRules.Scene(keys, "99"));
     }
 
     [Fact]

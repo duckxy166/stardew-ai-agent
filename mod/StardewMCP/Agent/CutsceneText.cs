@@ -100,13 +100,14 @@ public static class CutsceneText
     }
 
     /// <summary>The scene as the AI's next result tells it; "" when it showed neither words nor people.</summary>
-    public static string Told(string place, IReadOnlyCollection<string> people, IReadOnlyCollection<string> lines)
+    /// <param name="goesOn">It is still playing: this is what happened in it so far.</param>
+    public static string Told(string place, IReadOnlyCollection<string> people, IReadOnlyCollection<string> lines, bool goesOn = false)
     {
         if (people.Count == 0 && lines.Count == 0) return "";
-        var sb = new StringBuilder($"A scene took place in front of you at {place}");
+        var sb = new StringBuilder($"A scene {(goesOn ? "takes" : "took")} place in front of you at {place}");
         if (people.Count > 0) sb.Append(", with ").Append(string.Join(", ", people));
         if (lines.Count == 0) return sb.Append(". Nobody said a word.").ToString();
-        sb.Append(". You lived through it and remember it (in brackets: what you saw):");
+        sb.Append(goesOn ? ". You are in it (in brackets: what you see):" : ". You lived through it and remember it (in brackets: what you saw):");
         return sb.Append(Listed(lines)).ToString();
     }
 

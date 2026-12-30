@@ -1106,6 +1106,8 @@ public static partial class AgentTools
             yield return Ticks(10);
             if (Game1.activeClickableMenu != box || box.getCurrentString() != startText || (question && box.transitioning)) break;
         }
+        // an answered box still shows its options while it folds up: wait for that, or the answer looks as if it did not count
+        for (int i = 0; i < 120 && question && Game1.activeClickableMenu == box && box.transitioning; i++) yield return null;
         yield return Ticks(30);
         c.Result = Game1.activeClickableMenu == null ? "Dialogue closed." : "Dialogue continued.";
     }
@@ -1751,6 +1753,8 @@ public static partial class AgentTools
             // out of bed for good once its session had ended (day 9). An hour of running time is only a safety net.
             for (int t = 0; t < 60 * 60 * 60; t++)
             {
+                // Woken up into a story scene: the night is over, and the next session's AI watches it and answers what it asks.
+                if (Rt.Story.Holds && Game1.Date.TotalDays > dayBefore) break;
                 menuWatch.Tick(Rt);
                 switch (Game1.activeClickableMenu)
                 {

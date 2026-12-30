@@ -726,8 +726,8 @@ public static class DebugApi
         yield break;
     }
 
-    /// <summary>Start a cutscene by its event id, seen before or not, whatever its conditions: {"id": "16", "play": true}. play: a
-    /// heart event is played to its end as with PlayHeartEvents; without it the config decides (skipped and told by default).</summary>
+    /// <summary>Start a cutscene by its event id, seen before or not, whatever its conditions: {"id": "16", "play": true}. play:
+    /// true plays it to its end, false skips and tells it; without it the config's PlayScenes decides.</summary>
     private static IEnumerator PlayEvent(JsonElement a, CallContext c)
     {
         var id = S(a, "id").Trim();
@@ -735,10 +735,10 @@ public static class DebugApi
         if (Game1.eventUp) { c.Fail("An event is up already"); yield break; }
         if (Game1.activeClickableMenu != null) Game1.exitActiveMenu();
         Game1.player.eventsSeen.Remove(id);
-        AgentTools.Rt.Story.PlayNext = B(a, "play") == true;
+        AgentTools.Rt.Story.PlayNext = B(a, "play");
         if (!Game1.PlayEvent(id, checkPreconditions: false, checkSeen: false))
         {
-            AgentTools.Rt.Story.PlayNext = false;
+            AgentTools.Rt.Story.PlayNext = null;
             c.Fail($"No event {id}");
             yield break;
         }

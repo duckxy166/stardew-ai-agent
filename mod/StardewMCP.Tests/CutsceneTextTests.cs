@@ -96,7 +96,8 @@ public class CutsceneTextTests
         Assert.Equal(new[] { "(You hold each other close)" }, Lines("showFrame 101"));
         Assert.Equal(new[] { "(You hold each other close)" }, Lines("showFrame farmer 101"));
         Assert.Equal(new[] { "(You hold each other close)" }, Lines("animate farmer true true 100 101"));
-        Assert.Empty(Lines("showFrame 98", "showFrame Robin 101", "animate farmer false true 101 98 99", "animate Robin false true 100 101"));
+        Assert.Equal(new[] { "(You hold each other close)" }, Lines("showFrame farmer 101 true"));
+        Assert.Empty(Lines("showFrame 98", "showFrame Robin 101", "showFrame Robin 101 true", "animate farmer false true 101 98 99", "animate Robin false true 100 101"));
     }
 
     [Fact]
@@ -136,6 +137,7 @@ public class CutsceneTextTests
         var told = CutsceneText.Told("Farm", people, new[] { "โรบิน: Hi" });
         Assert.StartsWith("A scene took place in front of you at Farm, with โรบิน, Lewis.", told);
         Assert.EndsWith("\n      โรบิน: Hi", told);
+        Assert.StartsWith("A scene takes place in front of you at Farm, with โรบิน, Lewis. You are in it", CutsceneText.Told("Farm", people, new[] { "โรบิน: Hi" }, goesOn: true));
         Assert.Contains("Nobody said a word", CutsceneText.Told("Farm", people, Array.Empty<string>()));
         Assert.Equal("", CutsceneText.Told("Farm", Array.Empty<string>(), Array.Empty<string>()));
         Assert.Empty(CutsceneText.People(new[] { "none" }, Voice()));

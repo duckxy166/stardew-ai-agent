@@ -12,13 +12,13 @@ using StardewValley.TokenizableStrings;
 namespace StardewMCP.Agent;
 
 /// <summary>
-/// Story moments of one seat (#9): villager heart events that play out instead of being skipped, and the
+/// Story moments of one seat (#9): the game's scenes, played out in front of the AI, and the
 /// friendship milestones the director and story log care about. One per <see cref="AgentRuntime"/>.
 ///
-/// Heart events are opt-in (config PlayHeartEvents, default off). When on, an event counts as a heart event if its
-/// key in Data/Events/&lt;map&gt; has a friendship precondition ("f Abigail 750"). Such an event runs with its seat
-/// counted as acting (so the world keeps moving), its dialogue lines go to the log, lines are advanced after a short
-/// pause, and the event stops at every question so the AI answers with respond().
+/// Scenes play unless config PlayScenes is off: those of Data/Events/&lt;map&gt; that have conditions (<see cref="EventRules.Scene"/>);
+/// one with a friendship condition is a heart event. A scene runs with its seat counted as acting (so the world keeps moving)
+/// while the game clock stands (<see cref="WorldClock"/>), its dialogue lines go to the log, lines are advanced after a short
+/// pause, and it stops at every question so the AI answers with respond(). An action it breaks into ends there.
 ///
 /// The scene of a hatched egg (<see cref="EventRules.IsHatching"/>) always plays, on any seat and without the option: the game
 /// adds the animal in its naming box, which the AI answers with name(text) (<see cref="Naming"/> has the fallbacks). Every other
@@ -30,11 +30,11 @@ namespace StardewMCP.Agent;
 public class StoryWatcher
 {
     private const int LineTicks = 150;               // a line stays up this long (2.5 s) before it is advanced
-    private const int MaxPlayTicks = 60 * 60 * 5;    // a heart event that runs longer than 5 minutes is skipped
+    private const int MaxPlayTicks = 60 * 60 * 10;   // a scene that runs longer than 10 minutes is skipped (the longest takes about 5)
     private static readonly int[] Milestones = { 2, 4, 6, 8, 10 };
 
     private object? _event;
-    private string _eventId = "", _npc = "";
+    private string _eventId = "", _npc = "", _with = ""; // _npc: whose heart event it is, "" for another scene; _with: who is in it, for the AI
     private int _hearts, _playTicks, _lineTicks, _questionTicks;
     private DialogueBox? _box;
     private string _lastLine = "";
@@ -47,19 +47,20 @@ public class StoryWatcher
     private CutsceneSights? _sights;
     private string[]? _commands;                       // the playing script, and how far into it was looked at
     private int _lookedTo;
+    private int _arcadeAt = -1, _searchTicks;
 
     private readonly Dictionary<string, (int Points, string Status)> _seen = new();
     private string _seenKey = "";
     private int _scanTicks;
 
-    /// <summary>A heart event or a hatching is up and this watcher is handling it.</summary>
+    /// <summary>A scene or a hatching is up and this watcher is handling it.</summary>
     public volatile bool Active;
 
     /// <summary>A story scene holds the farmer: no action but respond makes sense. A hatching doesn't (bedtime names the animal).</summary>
     public bool Holds => Active && !_hatching;
 
-    /// <summary>Play the next heart event whatever PlayHeartEvents says (debug op play_event, for the smoke test).</summary>
-    public bool PlayNext { get; set; }
+    /// <summary>Play (true) or skip (false) the next scene whatever PlayScenes says (debug op play_event, for the smoke test).</summary>
+    public bool? PlayNext { get; set; }
 
     /// <summary>The event is running by itself: the seat counts as acting. False while a question or a naming box waits for the AI.</summary>
     public volatile bool Playing;
@@ -123,26 +124,40 @@ public class StoryWatcher
         }
 
         var seat = Players.Current;
-        bool play = rt.Config.PlayHeartEvents || PlayNext;
-        PlayNext = false;
+        bool play = PlayNext ?? rt.Config.PlayScenes;
+        PlayNext = null;
         if (ev == null || !play || seat.Role != SeatRole.Ai || !seat.Connected)
             return;
         _eventId = $"{ev.id}";
-        var (npc, hearts) = NpcStory.HeartEvent(rt.Helper, Game1.currentLocation, _eventId);
-        if (npc == null || EventRules.NeedsPlayer(_script)) return;
+        var (known, npc, hearts) = NpcStory.Scene(rt.Helper, Game1.currentLocation, _eventId);
+        if (!known || _eventId == EventRules.Arrival || EventRules.NeedsPlayer(_script)) return;
 
-        _npc = npc;
+        var voice = NpcStory.Voice(ev);
+        _npc = npc ?? "";
+        _with = string.Join(", ", CutsceneText.People(_script, voice));
+        _arcadeAt = EventRules.ArcadeGame(_script);
+        if (_arcadeAt >= 0) ev.eventCommands[_arcadeAt] = "globalFadeToClear";
+        _searchTicks = 0;
         _commands = ev.eventCommands;
         _lookedTo = 0;
-        _sights = new CutsceneSights(NpcStory.Voice(ev));
+        _sights = new CutsceneSights(voice);
         if (_script.Length > 2) _sights.Setup(_script[2]);
         _hearts = hearts;
         Active = true;
         Playing = true;
-        rt.Log.Add("system", text: $"Playing heart event {_eventId} ({_npc}, {_hearts} hearts) instead of skipping it");
-        NpcStory.Emit(rt.Log, "heart_event_start", $"{Game1.player.Name} is watching a {_npc} heart event",
-            new { eventId = _eventId, villager = _npc, hearts = _hearts });
+        rt.Log.Add("system", text: _npc.Length > 0 ? $"Playing heart event {_eventId} ({_npc}, {_hearts} hearts)" : $"Playing scene {_eventId}{With}");
+        if (_npc.Length > 0)
+            NpcStory.Emit(rt.Log, "heart_event_start", $"{Game1.player.Name} is watching a {_npc} heart event",
+                new { eventId = _eventId, villager = _npc, hearts = _hearts });
+        else
+            NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} is in a scene{With}", new { eventId = _eventId, villagers = CutsceneText.People(_script, voice), skipped = false });
+        // The farmer can't go on with what it was doing. Its sleep is not broken off: go_to_bed ends by itself in the morning.
+        if (rt.CurrentCall is { FromAgent: true, Tool.Name: not ("go_to_bed" or "respond") })
+            rt.Interrupt($"You stopped: a story scene (cutscene){With} begins in front of you at {_place}. respond watches it with you and answers what it asks; go on with your plan after it.");
     }
+
+    /// <summary>" with Sam, Vincent" for the scene that is up, or "".</summary>
+    public string With => _with.Length > 0 ? $" with {_with}" : "";
 
     private void End(AgentRuntime rt, string how)
     {
@@ -152,7 +167,8 @@ public class StoryWatcher
         if (_hatching) return;
         if (CutsceneGists.Of(_eventId) is { } gist) _heard.Add(gist);
         TellHeard(rt);
-        NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
+        if (_npc.Length == 0) rt.Log.Add("system", text: $"Scene {_eventId} {how}");
+        else NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
             new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
     }
 
@@ -192,8 +208,7 @@ public class StoryWatcher
     private void TellHeard(AgentRuntime rt)
     {
         if (_heard.Count == 0) return;
-        var who = NPC.GetDisplayName(_npc);
-        Tell(rt, who, _toldSome ? CutsceneText.ToldMore(_heard) : CutsceneText.Told(_place, new[] { who }, _heard));
+        Tell(rt, _with.Length > 0 ? _with : null, _toldSome ? CutsceneText.ToldMore(_heard) : CutsceneText.Told(_place, _with.Length > 0 ? new[] { _with } : Array.Empty<string>(), _heard, goesOn: Active));
         _toldSome = true;
         _heard.Clear();
     }
@@ -209,13 +224,13 @@ public class StoryWatcher
             _commands = ev.eventCommands;
         }
         for (; _lookedTo < ev.CurrentCommand && _lookedTo < _commands!.Length; _lookedTo++)
-            if (_sights.See(_commands[_lookedTo]) is { } seen) CutsceneText.AddSight(_heard, seen);
+            if (_sights.See(_lookedTo == _arcadeAt && _arcadeAt < _script.Length ? _script[_arcadeAt] : _commands[_lookedTo]) is { } seen) CutsceneText.AddSight(_heard, seen);
     }
 
     /// <summary>What the AI reads while a scene is up (footer, status), so it knows that this is one and what to do.</summary>
     public string Notice() =>
         _hatching && Active ? "An egg is hatching in front of you: respond watches on until the animal needs its name."
-        : Active ? $"A story scene (cutscene) with {NPC.GetDisplayName(_npc)} is playing in front of you. You are in it and can't walk away: respond watches on until it asks you something or ends."
+        : Active ? $"A story scene (cutscene){With} is playing in front of you. You are in it and can't walk away: respond watches on until it asks you something or ends."
         : Closing ? "The story scene (cutscene) in front of you is over and fades out: you can go on."
         : "A story scene (cutscene) is taking place in front of you. What was said and shown in it comes with your next result.";
 
@@ -223,6 +238,18 @@ public class StoryWatcher
     {
         if (Players.ById(rt.Log.Player) is { } seat)
             Perception.Notify(seat, "story", who == null ? "a scene took place in front of you" : $"a scene with {who} took place in front of you", told);
+    }
+
+    /// <summary>
+    /// Haley's bracelet: the scene hands the farmer the controls to look for it behind the bush by Elliott's cabin and to bring
+    /// it back. That is legwork, not a choice, so the mod does it: the same two presses the game waits for.
+    /// </summary>
+    private void Search(Event ev)
+    {
+        if (!ev.playerControlSequence || ev.playerControlSequenceID?.StartsWith(EventRules.BraceletSearch) != true || WorldClock.WorldPaused) return;
+        if (++_searchTicks % 180 != 0) return;
+        if (ev.playerControlSequenceID == EventRules.BraceletSearch) _heard.Add("(You search the beach and find the bracelet behind a bush near Elliott's cabin)");
+        ev.receiveActionPress(ev.playerControlTargetTile.X, ev.playerControlTargetTile.Y);
     }
 
     private void Step(AgentRuntime rt)
@@ -234,11 +261,15 @@ public class StoryWatcher
             return;
         }
 
-        if (Game1.CurrentEvent is { } now) Look(now);
+        if (Game1.CurrentEvent is { } now)
+        {
+            Look(now);
+            Search(now);
+        }
         bool frozen = WorldClock.WorldPaused;
         if (!frozen && ++_playTicks > MaxPlayTicks)
         {
-            rt.Log.Add("system", text: $"{(_hatching ? "Hatching scene" : "Heart event")} {_eventId} ran for more than 5 minutes: skipping it");
+            rt.Log.Add("system", text: $"{(_hatching ? "Hatching scene" : "Scene")} {_eventId} ran for more than 10 minutes: skipping it");
             if (!_hatching && Game1.CurrentEvent is { } late)
             {
                 // the rest of the story, from where it stuck
@@ -376,32 +407,21 @@ public class StoryWatcher
 public static class NpcStory
 {
     /// <summary>
-    /// If event <paramref name="id"/> in the map's Data/Events asset has a friendship precondition ("f NPC points"),
-    /// the villager and the hearts it needs; otherwise (null, 0). Best effort: any failure means "not a heart event".
+    /// What the map's Data/Events asset says of event <paramref name="id"/> (<see cref="EventRules.Scene"/>): one of its scenes or
+    /// not, and for a heart event the villager and the hearts it needs. Best effort: any failure means "not one of its scenes".
     /// </summary>
-    internal static (string? Npc, int Hearts) HeartEvent(IModHelper helper, GameLocation? loc, string id)
+    internal static (bool Known, string? Npc, int Hearts) Scene(IModHelper helper, GameLocation? loc, string id)
     {
-        if (loc == null || id.Length == 0) return (null, 0);
+        if (loc == null || id.Length == 0) return (false, null, 0);
         try
         {
-            var events = helper.GameContent.Load<Dictionary<string, string>>($"Data/Events/{loc.Name}");
-            foreach (var key in events.Keys)
-            {
-                var parts = key.Split('/');
-                if (parts[0].Trim() != id) continue;
-                foreach (var pre in parts.Skip(1))
-                {
-                    var t = pre.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (t.Length >= 3 && t[0] == "f" && int.TryParse(t[2], out var points))
-                        return (t[1], points / NpcInfo.PointsPerHeart);
-                }
-            }
+            var (known, npc, points) = EventRules.Scene(helper.GameContent.Load<Dictionary<string, string>>($"Data/Events/{loc.Name}").Keys, id);
+            return (known, npc, points / NpcInfo.PointsPerHeart);
         }
         catch (Exception)
         {
-            // No events asset for this map, or an unexpected format: treat as an ordinary cutscene.
+            return (false, null, 0); // no events asset for this map
         }
-        return (null, 0);
     }
 
     /// <summary>What <see cref="CutsceneText"/> asks of the game while it reads the script of <paramref name="ev"/>. This seat's screen only.</summary>

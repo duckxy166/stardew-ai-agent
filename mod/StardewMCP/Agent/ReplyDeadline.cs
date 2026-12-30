@@ -29,6 +29,7 @@ public static class ReplyDeadline
                 rt.Log.Add("system", text: "Refused a call sent after go_to_bed was answered: asleep");
         }
         else if (rt.AnswerQueued(RunControl.Holding ? "The game is paused, so this call never started. Call it again."
+                                     : rt.WaitsForScene ? "Another farmer is in a story scene and the valley waits for it, so this call never started. Call it again."
                                      : $"This call never started: your {rt.CurrentTool ?? "earlier action"} was still running. Call it again.",
                                  limit) > 0)
             rt.Log.Add("system", text: $"Answered calls that waited {limit}s without starting");

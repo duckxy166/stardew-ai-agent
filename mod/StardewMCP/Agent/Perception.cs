@@ -143,6 +143,7 @@ public static class Perception
     private static string DoingText(PlayerSlot s)
     {
         if (!s.Connected) return "idle (no AI is attached to this player)";
+        if (s.Runtime.Story.Holds) return $"caught up in something{s.Runtime.Story.With}, not free for you now"; // a story scene: only their own screen shows it
         if (Acts[s.Screen] is not { } act) return "between actions (thinking; no action running)";
         int minutes = Stamp() - act.Start;
         var span = minutes < 10 ? "just started" : minutes > 1200 ? "since an earlier day" : $"for {minutes} game min";
