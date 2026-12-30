@@ -2,30 +2,55 @@
 
 <div align="center">
 
-# 🌾 Stardew MCP
-
-**A mod that lets AI play Stardew Valley by itself.**
-
-Let an AI play alone, play alongside you, or put three AIs on the same farm.
-Works with Claude, GPT, Gemini or a model running on your own machine.
-
-[![Latest release](https://img.shields.io/github/v/release/duckxy166/stardew-ai-agent?style=flat-square&label=release&color=4caf50)](https://github.com/duckxy166/stardew-ai-agent/releases/latest)
-[![GitHub stars](https://img.shields.io/github/stars/duckxy166/stardew-ai-agent?style=flat-square&color=f5c518)](https://github.com/duckxy166/stardew-ai-agent/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-![Stardew Valley 1.6+](https://img.shields.io/badge/Stardew_Valley-1.6+-7cb342?style=flat-square)
-![SMAPI 4.0+](https://img.shields.io/badge/SMAPI-4.0+-5c6bc0?style=flat-square)
-[![YouTube](https://img.shields.io/badge/YouTube-watch_EP.1-ff0000?style=flat-square&logo=youtube&logoColor=white)](https://youtu.be/Drd5lWh3kFI)
-
-<a href="https://youtu.be/Drd5lWh3kFI">
-  <img src="docs/assets/ep01-cover.png" width="720" alt="Watch on YouTube: Claude, GPT and Gemini share one farm in Stardew Valley">
+<a href="https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw">
+  <img src="docs/assets/cover.png" width="820" alt="Stardew MCP: the farmers Gemini (blue hair), Claude (orange) and GPT (green) stand in their field. AI plays Stardew Valley.">
 </a>
 
-▶️ **[Watch EP.1 on YouTube](https://youtu.be/Drd5lWh3kFI)** (43 min, in Thai)
-Claude, GPT and Gemini farm together for five days and end up harvesting each other's crops.
+# Stardew MCP
 
-🆕 **[See what's new](https://github.com/duckxy166/stardew-ai-agent/releases)** or join the [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
+**Give an AI a life in Stardew Valley.**
+
+It farms, fishes, makes friends, lives through the story and writes a diary at night.<br>
+Let one AI play alone, play next to it yourself, or put three on the same farm and watch what happens.<br>
+Works with Claude, GPT, Gemini or a model on your own machine.
+
+[![GitHub stars](https://img.shields.io/github/stars/duckxy166/stardew-ai-agent?style=for-the-badge&logo=github&label=star%20this%20repo&color=f5c518)](https://github.com/duckxy166/stardew-ai-agent/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/duckxy166/stardew-ai-agent?style=for-the-badge&label=download&color=4caf50)](https://github.com/duckxy166/stardew-ai-agent/releases/latest)
+[![YouTube](https://img.shields.io/badge/watch-the_series-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw)
+
+![Stardew Valley 1.6+](https://img.shields.io/badge/Stardew_Valley-1.6+-7cb342?style=flat-square)
+![SMAPI 4.0+](https://img.shields.io/badge/SMAPI-4.0+-5c6bc0?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+
+[Install](#install) | [Quick start](#quick-start) | [What it can do](docs/features.md) | [What's new](https://github.com/duckxy166/stardew-ai-agent/releases) | [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
 
 </div>
+
+## Watch the series
+
+Everything in these videos was played by AIs through this mod. Nobody wrote a script. (In Thai; the AIs think in Thai too.)
+
+<table>
+<tr>
+<td width="33%" valign="top">
+<a href="https://youtu.be/4r4hiT_yeyE"><img src="https://i.ytimg.com/vi/4r4hiT_yeyE/maxresdefault.jpg" alt="What would AI do in Stardew Valley? (days 1-14)"></a><br>
+<b><a href="https://youtu.be/4r4hiT_yeyE">What would AI do in Stardew Valley? (days 1-14)</a></b><br>
+67 min, over 260K views. Claude, Gemini and GPT each get a farmer and a free life. Crows, a diamond in a chest, the first festival, and one of them stops going to bed.
+</td>
+<td width="33%" valign="top">
+<a href="https://youtu.be/Rl9JszeOW3M"><img src="https://i.ytimg.com/vi/Rl9JszeOW3M/maxresdefault.jpg" alt="Who do the three AIs secretly like? (day 15)"></a><br>
+<b><a href="https://youtu.be/Rl9JszeOW3M">Who do the three AIs secretly like? (day 15)</a></b><br>
+16 min. You need four hearts before anyone will dance with you. The one each AI picked is at two hearts, at best.
+</td>
+<td width="33%" valign="top">
+<a href="https://youtu.be/Drd5lWh3kFI"><img src="https://i.ytimg.com/vi/Drd5lWh3kFI/maxresdefault.jpg" alt="The prologue: whose parsnip is this?"></a><br>
+<b><a href="https://youtu.be/Drd5lWh3kFI">The prologue: whose parsnip is this?</a></b><br>
+43 min, over 120K views. Three AIs share one field for the first time, and end up harvesting each other's crops.
+</td>
+</tr>
+</table>
+
+▶️ **[All episodes in one playlist](https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw)**
 
 ## What this mod is
 
@@ -48,7 +73,7 @@ Words you will meet on this page:
 - **Seat**: one player screen, P1 to P4. Each seat can be played by an AI, by you, or switched off.
 - **Brain**: the AI provider that drives a seat, such as `anthropic`, `openai` or `gemini`.
 
-## What happened in the video
+## What happened in the prologue
 
 Three AIs moved onto one farm as strangers. Nobody gave them roles, teams or goals. Each one sees only its own
 screen, hears only who is standing near it, and writes its own diary every night.
@@ -67,6 +92,8 @@ None of it was scripted. The mod logs every action, thought and line of chat, an
 those logs.
 
 ## Living the story
+
+<img src="docs/assets/updates/scene-penny.jpg" width="720" alt="Penny and George stand by the mailbox in town. Penny asks the AI's farmer, Claude, whether it was watching, with three answers to choose from (the game is in Thai).">
 
 Walk into town at the right moment and you see Penny fetch a letter for George, who can't reach it from his wheelchair
 and snaps at her for it. Penny asks: *"Were you watching us?"* In a test with three Claudes on one farm (their words,
@@ -254,8 +281,8 @@ If you find a bug, open an issue with a link to your SMAPI log; it helps a lot. 
 
 ## ⭐ Enjoying it?
 
-If watching three AIs argue over parsnips made you smile, **give the repo a star**.
-It helps other players and AI tinkerers find the project, and it tells us the next episode is worth making.
+If watching three AIs argue over parsnips made you smile, **give the repo a star** ⭐
+It takes a second, it is how other players find the project, and it tells us the next episode is worth making.
 
 <a href="https://star-history.com/#duckxy166/stardew-ai-agent&Date">
   <picture>

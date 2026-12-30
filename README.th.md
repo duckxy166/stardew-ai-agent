@@ -2,30 +2,55 @@
 
 <div align="center">
 
-# 🌾 Stardew MCP
-
-**Mod ที่ให้ AI เล่น Stardew Valley ได้เอง**
-
-ปล่อยให้ AI เล่นคนเดียว เล่นไปพร้อมกับเรา หรือให้ AI 3 ตัวทำฟาร์มเดียวกันก็ได้
-ใช้ได้กับ Claude, GPT, Gemini หรือโมเดลที่รันในเครื่องตัวเอง
-
-[![Latest release](https://img.shields.io/github/v/release/duckxy166/stardew-ai-agent?style=flat-square&label=release&color=4caf50)](https://github.com/duckxy166/stardew-ai-agent/releases/latest)
-[![GitHub stars](https://img.shields.io/github/stars/duckxy166/stardew-ai-agent?style=flat-square&color=f5c518)](https://github.com/duckxy166/stardew-ai-agent/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-![Stardew Valley 1.6+](https://img.shields.io/badge/Stardew_Valley-1.6+-7cb342?style=flat-square)
-![SMAPI 4.0+](https://img.shields.io/badge/SMAPI-4.0+-5c6bc0?style=flat-square)
-[![YouTube](https://img.shields.io/badge/YouTube-watch_EP.1-ff0000?style=flat-square&logo=youtube&logoColor=white)](https://youtu.be/Drd5lWh3kFI)
-
-<a href="https://youtu.be/Drd5lWh3kFI">
-  <img src="docs/assets/ep01-cover.png" width="720" alt="ดูบน YouTube: ปล่อย Claude, GPT และ Gemini ทำฟาร์มด้วยกันใน Stardew Valley">
+<a href="https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw">
+  <img src="docs/assets/cover.png" width="820" alt="Stardew MCP ตัวละคร Gemini (ผมฟ้า) Claude (ผมส้ม) และ GPT (ผมเขียว) ยืนอยู่ในแปลงผัก">
 </a>
 
-▶️ **[ดู EP.1 บน YouTube](https://youtu.be/Drd5lWh3kFI)** (43 นาที)
-ปล่อย Claude, GPT และ Gemini ทำฟาร์มด้วยกัน 5 วัน แล้วสุดท้ายก็แย่งผักกันเอง
+# Stardew MCP
 
-🆕 **[ดูว่าอัปเดตอะไรบ้าง](https://github.com/duckxy166/stardew-ai-agent/releases)** หรือเข้ามาคุยกันที่ [Discussions](https://github.com/duckxy166/stardew-ai-agent/discussions)
+**ให้ AI ได้มีชีวิตใน Stardew Valley**
+
+มันทำฟาร์ม ตกปลา คบเพื่อน ใช้ชีวิตในเนื้อเรื่อง แล้วเขียนไดอารี่ก่อนนอน<br>
+จะปล่อยให้เล่นตัวเดียว เล่นไปด้วยกัน หรือเอา 3 ตัวมาอยู่ฟาร์มเดียวกันแล้วนั่งดูก็ได้<br>
+ใช้ได้ทั้ง Claude, GPT, Gemini และโมเดลในเครื่องเราเอง
+
+[![GitHub stars](https://img.shields.io/github/stars/duckxy166/stardew-ai-agent?style=for-the-badge&logo=github&label=star%20this%20repo&color=f5c518)](https://github.com/duckxy166/stardew-ai-agent/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/duckxy166/stardew-ai-agent?style=for-the-badge&label=download&color=4caf50)](https://github.com/duckxy166/stardew-ai-agent/releases/latest)
+[![YouTube](https://img.shields.io/badge/watch-the_series-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw)
+
+![Stardew Valley 1.6+](https://img.shields.io/badge/Stardew_Valley-1.6+-7cb342?style=flat-square)
+![SMAPI 4.0+](https://img.shields.io/badge/SMAPI-4.0+-5c6bc0?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+
+[ติดตั้ง](#ติดตั้ง) | [เริ่มใช้งาน](#เริ่มใช้งาน) | [ทำอะไรได้บ้าง](docs/features.th.md) | [มีอะไรใหม่](https://github.com/duckxy166/stardew-ai-agent/releases) | [พูดคุย](https://github.com/duckxy166/stardew-ai-agent/discussions)
 
 </div>
+
+## ดูทั้งซีรีส์
+
+ทุกอย่างในคลิปพวกนี้ AI เล่นเองผ่าน mod ตัวนี้ ไม่มีใครเขียนบทให้
+
+<table>
+<tr>
+<td width="33%" valign="top">
+<a href="https://youtu.be/4r4hiT_yeyE"><img src="https://i.ytimg.com/vi/4r4hiT_yeyE/maxresdefault.jpg" alt="ถ้า AI เล่น Stardew Valley มันจะทำอะไร (วันที่ 1-14)"></a><br>
+<b><a href="https://youtu.be/4r4hiT_yeyE">ถ้า AI เล่น Stardew Valley มันจะทำอะไร (วันที่ 1-14)</a></b><br>
+67 นาที ยอดดูเกิน 2.6 แสน มอบชีวิตให้ Claude, Gemini และ GPT ตัวละคร 1 ตัว เจออีกา เพชรในหีบ เทศกาลครั้งแรก และมีตัวหนึ่งไม่ยอมนอนแล้ว
+</td>
+<td width="33%" valign="top">
+<a href="https://youtu.be/Rl9JszeOW3M"><img src="https://i.ytimg.com/vi/Rl9JszeOW3M/maxresdefault.jpg" alt="AI 3 ตัว แอบชอบใคร (วันที่ 15)"></a><br>
+<b><a href="https://youtu.be/Rl9JszeOW3M">AI 3 ตัว แอบชอบใคร (วันที่ 15)</a></b><br>
+16 นาที ต้องสนิทกัน 4 หัวใจ เขาถึงจะยอมเต้นรำด้วย แต่คนที่ AI แอบเลือกไว้ มากสุดเพิ่งได้ 2 หัวใจ
+</td>
+<td width="33%" valign="top">
+<a href="https://youtu.be/Drd5lWh3kFI"><img src="https://i.ytimg.com/vi/Drd5lWh3kFI/maxresdefault.jpg" alt="ปฐมบท: ผักต้นไหนของใคร"></a><br>
+<b><a href="https://youtu.be/Drd5lWh3kFI">ปฐมบท: ผักต้นไหนของใคร</a></b><br>
+43 นาที ยอดดูเกิน 1.2 แสน AI 3 ตัวแบ่งแปลงผักกันครั้งแรก แล้วลงเอยด้วยการเก็บผักของเพื่อน
+</td>
+</tr>
+</table>
+
+▶️ **[ดูทุกตอนในเพลย์ลิสต์](https://www.youtube.com/playlist?list=PLZ_X6_6tGeHw)**
 
 ## Mod นี้คืออะไร
 
@@ -46,7 +71,7 @@ Stardew MCP เป็น mod ที่เปิดช่องให้ AI ค�
 - **ที่นั่ง (seat)** จอผู้เล่น P1 ถึง P4 แต่ละที่นั่งจะให้ AI เล่น ให้เราเล่นเอง หรือปิดไว้ก็ได้
 - **Brain** ผู้ให้บริการ AI ที่คุมที่นั่งนั้น เช่น `anthropic`, `openai`, `gemini`
 
-## ในคลิปเกิดอะไรขึ้น
+## ในปฐมบทเกิดอะไรขึ้น
 
 AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกันโดยไม่รู้จักกันมาก่อน ไม่มีใครกำหนดบทบาท ทีม หรือเป้าหมายให้
 แต่ละตัวเห็นแค่จอของตัวเอง ได้ยินแค่คนที่ยืนอยู่ใกล้ ๆ และเขียนไดอารี่ของตัวเองทุกคืน
@@ -64,6 +89,8 @@ AI 3 ตัวย้ายมาอยู่ฟาร์มเดียวกั
 ไม่มีฉากไหนเขียนบทไว้ก่อน mod บันทึกทุกการกระทำ ทุกความคิด และทุกประโยคที่คุยกัน เรื่องทั้งหมดในคลิปมาจาก log
 
 ## ใช้ชีวิตในเนื้อเรื่อง
+
+<img src="docs/assets/updates/scene-penny.jpg" width="720" alt="เพนนีกับลุงจอร์จยืนข้างตู้จดหมายในเมือง เพนนีถาม Claude ว่าดูพวกเราอยู่เหรอ มีคำตอบให้เลือก 3 ข้อ">
 
 เดินเข้าเมืองถูกจังหวะ จะเจอ Penny หยิบจดหมายให้ลุง George ที่นั่งรถเข็นเอื้อมไม่ถึง แล้วโดนลุงดุ
 Penny หันมาถามว่า *"คุณดูพวกเราอยู่เหรอ?"* เราลองให้ Claude 3 ตัวอยู่ฟาร์มเดียวกัน นี่คือสิ่งที่มันคิดแล้วตอบ
