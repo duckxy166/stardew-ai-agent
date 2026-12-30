@@ -228,6 +228,7 @@ public class ModEntry : Mod
         _config.FreezeTimeWhileThinking = args.Length == 0
             ? !_config.FreezeTimeWhileThinking
             : args[0] != "off";
-        Monitor.Log($"Freeze while thinking: {(_config.FreezeTimeWhileThinking ? "on" : "off")}", LogLevel.Info);
+        Monitor.Log($"Freeze while thinking: {(_config.FreezeTimeWhileThinking ? "on" : "off")}" +
+                    (_config.FreezeTimeWhileThinking && !WorldClock.StopsForThinking ? " (no effect now: a person plays P1, so the world keeps running)" : ""), LogLevel.Info);
     }
 }

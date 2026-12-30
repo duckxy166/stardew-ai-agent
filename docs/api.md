@@ -111,6 +111,11 @@ the other seats add `_p2`, `_p3`:
 way a client has to know about. Adding a tool or a field does not raise it. A client checks it once at startup instead of
 guessing from missing fields. The MCP `initialize` reply reports the mod's version (`manifest.json`) as `serverInfo.version`.
 
+- **4**: story scenes play (`PlayScenes`, on). While one is up its farmer's actions other than `respond` are refused with
+  `not_ready`, a running action ends with `You stopped: a story scene ...`, and the scene waits at a question for
+  `respond(option)`. While only AIs play, the clock stands for it and the other seats' next actions start when it is over.
+  With a `human` seat the world never freezes. New log events (`kind` `event`): `cutscene` (`eventId`, `villagers`, `skipped`)
+  and `scene_memory` (`eventId`; the text is the scene's line in `/api/day_record`).
 - **3**: `/api/day_record` added. `/api/state` seats have `attached`: false once the MCP client ended its session
   (`DELETE`, or when its call in flight ends) or could not take an answer because it is gone, and such a seat no longer holds
   the world while it "thinks"; any request attaches it again (`connected` keeps its meaning). A client killed while it

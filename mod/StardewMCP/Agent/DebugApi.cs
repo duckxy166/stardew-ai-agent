@@ -94,6 +94,7 @@ public static class DebugApi
             Op("set_display", SetDisplay),
             Op("place_npc", PlaceNpc),
             Op("play_event", PlayEvent),
+            Op("play_scenes", PlayScenes),
         }.ToDictionary(t => t.Name);
     }
 
@@ -745,6 +746,15 @@ public static class DebugApi
         for (int i = 0; i < 600 && Game1.CurrentEvent?.id != id; i++) yield return null;
         if (Game1.CurrentEvent?.id != id) { c.Fail($"Event {id} did not start"); yield break; }
         c.Result = $"Event {id} started on {Game1.currentLocation?.Name}";
+    }
+
+    /// <summary>Turn PlayScenes on or off for this run, without touching config.json: {"on": false}. A tool's smoke case must not run into a scene.</summary>
+    private static IEnumerator PlayScenes(JsonElement a, CallContext c)
+    {
+        bool on = B(a, "on") ?? true;
+        AgentTools.Rt.Config.PlayScenes = on; // every seat has the same config
+        c.Result = $"Scenes {(on ? "play" : "are skipped and told")}";
+        yield break;
     }
 
     private static IEnumerator SetMineLevel(JsonElement a, CallContext c)

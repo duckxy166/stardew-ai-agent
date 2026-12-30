@@ -134,9 +134,20 @@ public class StoryWatcher
         var (known, npc, hearts) = NpcStory.Scene(Game1.currentLocation, _eventId);
         if (!known || _eventId == EventRules.Arrival || EventRules.NeedsPlayer(_script)) return;
 
-        var voice = NpcStory.Voice(ev);
+        CutsceneVoice voice;
+        List<string> people;
+        try
+        {
+            voice = NpcStory.Voice(ev);
+            people = CutsceneText.People(_script, voice);
+        }
+        catch (Exception ex)
+        {
+            rt.Log.Add("system", text: $"Couldn't read cutscene {_eventId}, so it is skipped: {ex.Message}");
+            return;
+        }
         _npc = npc ?? "";
-        _with = string.Join(", ", CutsceneText.People(_script, voice));
+        _with = string.Join(", ", people);
         _arcadeAt = EventRules.ArcadeGame(_script);
         if (_arcadeAt >= 0) ev.eventCommands[_arcadeAt] = "globalFadeToClear";
         _searchTicks = 0;
@@ -152,7 +163,7 @@ public class StoryWatcher
             NpcStory.Emit(rt.Log, "heart_event_start", $"{Game1.player.Name} is watching a {_npc} heart event",
                 new { eventId = _eventId, villager = _npc, hearts = _hearts });
         else
-            NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} is in a scene{With}", new { eventId = _eventId, villagers = CutsceneText.People(_script, voice), skipped = false });
+            NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} is in a scene{With}", new { eventId = _eventId, villagers = people, skipped = false });
         // The farmer can't go on with what it was doing. Its sleep is not broken off: go_to_bed ends by itself in the morning.
         if (rt.CurrentCall is { FromAgent: true, Tool.Name: not ("go_to_bed" or "respond") })
             rt.Interrupt($"You stopped: a story scene (cutscene){With} begins in front of you at {_place}. respond watches it with you and answers what it asks; go on with your plan after it.");
@@ -346,6 +357,7 @@ public class StoryWatcher
                 rt.Log.Add("system", text: _goneTicks > MaxGoneTicks ? $"Nobody is there to answer the story question ({MaxGoneTicks / 60}s): choosing option 0"
                                                                     : $"No answer to the story question in {limit}s: choosing option 0");
                 _goneTicks = 0;
+                Answered(rt, box.responses[0].responseText); // the farmer did say it: its later sessions should know
                 _questionTicks = 0;
                 box.selectedResponse = 0;
                 box.receiveLeftClick(0, 0);

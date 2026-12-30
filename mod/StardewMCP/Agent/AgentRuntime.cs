@@ -306,6 +306,8 @@ public class AgentRuntime
 
     private void AutoHandleOverlays()
     {
+        // A person at the keyboard watches their own cutscenes, names their own animals and closes their own menus.
+        if (Players.Current.Role == SeatRole.Human) return;
         if (!Context.IsWorldReady && Game1.activeClickableMenu is not StardewValley.Menus.ShippingMenu && Game1.activeClickableMenu is not StardewValley.Menus.LevelUpMenu)
             return;
 

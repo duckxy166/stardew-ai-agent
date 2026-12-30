@@ -19,7 +19,7 @@ public static class ApiContract
     ///    only then does the seat hold the world), wokenInBed and wake; go_to_bed needs a journal written after the last action and
     ///    a sleeper is reached only by an @mention, staying in bed (2026-12-16).
     /// </summary>
-    public const int ApiVersion = 3;
+    public const int ApiVersion = 4;
 
     /// <summary>Real seconds a non-instant action may run before it fails with <c>timeout</c> (go_to_bed has its own limit).</summary>
     public const int ActionTimeoutSeconds = 6 * 60;
