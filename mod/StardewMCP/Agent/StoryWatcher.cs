@@ -348,9 +348,10 @@ public class StoryWatcher
                 var options = string.Join(" | ", box.responses.Select((r, i) => $"{i}) {r.responseText}"));
                 rt.Log.Add("story", text: $"Question: {options}", args: new { eventId = _eventId, villager = _npc });
             }
+            if (RunControl.Holding) return; // paused: the AI's answer is held too, so its time does not run
             int limit = rt.Config.ThinkTimeoutSeconds;
             // An AI that is gone (its session or its token budget ended) gets less time: the other AIs wait for this scene.
-            _goneTicks = Players.ById(rt.Log.Player) is { Contact.Attached: true } ? 0 : _goneTicks + 1;
+            _goneTicks = Players.ById(rt.Log.Player) is { Contact.Attached: true, Released: false } ? 0 : _goneTicks + 1;
             if ((limit > 0 && ++_questionTicks > limit * 60 + 300) || _goneTicks > MaxGoneTicks)
             {
                 // The AI never answered (stuck, crashed or gone): take the first option so the event can end.
