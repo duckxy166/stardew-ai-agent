@@ -66,6 +66,20 @@ public class DayRecordTests
     }
 
     [Fact]
+    public void A_scene_is_remembered_with_what_it_was_about_once()
+    {
+        var day = new[]
+        {
+            E(new { gameTime = "09:10", location = "Town", kind = "event", tool = "heart_event_start", text = "...", args = new { eventId = "34", villager = "Penny" } }),
+            E(new { gameTime = "09:10", location = "Town", kind = "event", tool = "scene_memory", text = "with Penny (you answered \"You were kind.\")", args = new { eventId = "34" } }),
+            E(new { gameTime = "09:20", location = "Farm", kind = "event", tool = "cutscene", text = "...", args = new { eventId = "65", villagers = new[] { "Demetrius" } } }),
+            E(new { gameTime = "10:00", location = "Town", kind = "event", tool = "scene_memory", text = "with Kent", args = new { eventId = "63" }, player = "p2" }),
+        };
+        Assert.Equal("- 09:10 Town: was in a story scene: with Penny (you answered \"You were kind.\")\n- 09:20 Farm: was in a story scene: with Demetrius",
+                     DayRecord.Record(day, "p1", NameOf));
+    }
+
+    [Fact]
     public void Failures_other_farmers_thoughts_and_coordinates_stay_out()
     {
         var text = DayRecord.Record(Day, "p1", NameOf);

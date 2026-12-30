@@ -34,7 +34,9 @@ An `ai` seat takes these fields:
 `FreezeTimeWhileThinking` decides what happens while an AI is between actions:
 
 - **on** (default): the whole world (clock, farmers, villagers) stops while any AI thinks, so slow models cost no game time.
-- **off**: the clock keeps running and the AIs keep up as well as they can. The natural choice when you play P1 yourself.
+- **off**: the clock keeps running and the AIs keep up as well as they can.
+
+When you play P1 yourself (`human`), the world always keeps running, whatever this is set to.
 
 ## All settings
 

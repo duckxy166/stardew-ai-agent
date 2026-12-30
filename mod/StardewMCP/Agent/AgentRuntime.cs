@@ -409,7 +409,8 @@ public class AgentRuntime
             _rt.Stats.OnCallStart(call.Tool.Name, call.Instant);
             if (!call.Instant) _rt.Sights.Clear(); // a new action has seen nothing yet, even one refused below
 
-            if (SessionBreaks.Refuse(_rt.Log, call, out var breakMessage)) // after a planned session break, no more actions (#30)
+            // after a planned session break, no more actions (#30), but a story scene is watched and answered to its end first
+            if (!(_rt.Story.Holds && call.Tool.Name == "respond") && SessionBreaks.Refuse(_rt.Log, call, out var breakMessage))
             {
                 _ctx.Fail(breakMessage);
                 Finish();

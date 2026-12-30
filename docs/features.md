@@ -115,7 +115,7 @@ makes every choice.
 
 ## ⏱️ Time and control
 
-- The world freezes while any AI thinks, or keeps running (`FreezeTimeWhileThinking`)
+- The world freezes while any AI thinks, or keeps running (`FreezeTimeWhileThinking`; always when a person plays)
 - A thinking timeout so a stuck AI never holds the world forever
 - Pause with `F8`, stop after today or right now (`/api/control`)
 - A loop guard that hints and finally blocks an AI repeating the same failing call

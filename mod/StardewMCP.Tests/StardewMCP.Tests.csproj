@@ -36,6 +36,7 @@
     <Compile Include="..\StardewMCP\Agent\CutsceneSights.cs" Link="Mod\CutsceneSights.cs" />
     <Compile Include="..\StardewMCP\Agent\CutsceneGists.cs" Link="Mod\CutsceneGists.cs" />
     <Compile Include="..\StardewMCP\Agent\SceneTurn.cs" Link="Mod\SceneTurn.cs" />
+    <Compile Include="..\StardewMCP\Agent\SceneMemory.cs" Link="Mod\SceneMemory.cs" />
     <Compile Include="..\StardewMCP\Agent\TalkBook.cs" Link="Mod\TalkBook.cs" />
     <Compile Include="..\StardewMCP\Agent\ToolDef.cs" Link="Mod\ToolDef.cs" />
     <Compile Include="..\StardewMCP\Agent\ToolArgs.cs" Link="Mod\ToolArgs.cs" />

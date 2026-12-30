@@ -198,6 +198,8 @@ public static class DayRecord
         string Name(string seat) => seat.Length == 0 ? "someone" : nameOf(seat) ?? seat;
         var outList = new List<(Entry, List<Fact>)>();
         var actionItem = ""; // the item the farmer's last action named
+        // a scene's own line tells what it was about: the one of its start is left out then
+        var remembered = entries.Where(x => x.Player == player && x.Tool == "scene_memory").Select(x => ArgStr(x.Args, "eventId")).ToHashSet();
         var taken = new Dictionary<string, Tally>(); // crops of others taken since the action started: item -> owner -> n
         foreach (var e in entries)
         {
@@ -210,6 +212,7 @@ public static class DayRecord
                     outList.Add((e, atMine));
                 continue;
             }
+            if (e.Kind == "event" && e.Tool is "cutscene" or "heart_event_start" && remembered.Contains(ArgStr(e.Args, "eventId"))) continue;
             if (e.Kind == "action")
             {
                 taken.Clear();
@@ -263,6 +266,8 @@ public static class DayRecord
         string text = e.Text, tool = e.Tool ?? "";
         if (Kinds.TryGetValue(e.Kind, out var kindWords))
             return new List<Fact> { Fact.Of(kindWords, text) };
+        if (e.Kind == "event" && tool == "scene_memory")
+            return new List<Fact> { Fact.Of("was in a story scene", text) };
         if (e.Kind == "event" && tool == "cutscene")
             return new List<Fact> { Fact.Of("was in a story scene", ArgList(e.Args, "villagers") is { Length: > 0 } with ? $"with {with}" : "alone") };
         if (e.Kind == "event" && tool == "heart_event_start")

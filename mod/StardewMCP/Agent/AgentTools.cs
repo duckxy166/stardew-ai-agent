@@ -1095,6 +1095,7 @@ public static partial class AgentTools
             c.Fail($"This is a question; pass option 0-{(box.responses?.Length ?? 1) - 1}.");
             yield break;
         }
+        if (question) Rt.Story.Answered(Rt, box.responses![option].responseText);
         for (int i = 0; i < 40; i++)
         {
             if (Game1.activeClickableMenu != box) break;

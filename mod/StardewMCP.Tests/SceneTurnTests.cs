@@ -63,5 +63,13 @@ public class SceneTurnTests
     }
 
     [Fact]
+    public void Thinking_stops_the_world_only_when_AIs_play_among_themselves()
+    {
+        Assert.True(SceneTurn.ThinkingStopsTheWorld(true, new[] { Idle, Idle, Camera }));
+        Assert.False(SceneTurn.ThinkingStopsTheWorld(false, new[] { Idle, Idle, Camera }));
+        Assert.False(SceneTurn.ThinkingStopsTheWorld(true, new[] { Person, Idle, Camera }));
+    }
+
+    [Fact]
     public void One_AI_alone_stops_the_clock_too() => Assert.True(SceneTurn.ClockStands(new[] { Watching }));
 }

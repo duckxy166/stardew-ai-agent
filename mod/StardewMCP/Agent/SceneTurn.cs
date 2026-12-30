@@ -17,6 +17,9 @@ public static class SceneTurn
     /// <summary>The game clock stands: an AI is in a scene and no person plays.</summary>
     public static bool ClockStands(IReadOnlyCollection<SceneSeat> seats) => seats.Any(s => s.Ai && s.InScene) && !seats.Any(s => s.Human);
 
+    /// <summary>An AI's thinking stops the world (<paramref name="option"/>: FreezeTimeWhileThinking), but never for a person at the keyboard.</summary>
+    public static bool ThinkingStopsTheWorld(bool option, IReadOnlyCollection<SceneSeat> seats) => option && !seats.Any(s => s.Human);
+
     /// <summary>
     /// This seat's next action waits for another's scene, and its thinking does not stop the world meanwhile. Not among monsters:
     /// those keep moving while the scene plays, so there it goes on as always, and the world stands still while it thinks.

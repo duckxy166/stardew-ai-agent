@@ -44,6 +44,8 @@ public class StoryWatcher
     private string _place = "";
     private readonly List<string> _heard = new();      // what a playing event said and showed that the AI has not been told yet
     private bool _toldSome;
+    private readonly List<string> _said = new();       // every spoken line of the playing scene, for the day record
+    private readonly List<(string Asked, string Answered)> _answers = new();
     private CutsceneSights? _sights;
     private string[]? _commands;                       // the playing script, and how far into it was looked at
     private int _lookedTo;
@@ -111,6 +113,8 @@ public class StoryWatcher
         _script = ev?.eventCommands?.ToArray() ?? Array.Empty<string>();
         _place = Game1.currentLocation?.Name ?? "";
         _heard.Clear();
+        _said.Clear();
+        _answers.Clear();
         _toldSome = false;
         _sights = null;
         _hatching = EventRules.IsHatching(ev?.eventCommands);
@@ -167,6 +171,7 @@ public class StoryWatcher
         if (_hatching) return;
         if (CutsceneGists.Of(_eventId) is { } gist) _heard.Add(gist);
         TellHeard(rt);
+        Remember(rt.Log, _eventId, _with, _said, _answers);
         if (_npc.Length == 0) rt.Log.Add("system", text: $"Scene {_eventId} {how}");
         else NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
             new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
@@ -180,12 +185,14 @@ public class StoryWatcher
     {
         var ev = Game1.CurrentEvent;
         var told = "";
+        var said = new List<string>();
         var people = new List<string>();
         try
         {
             var voice = NpcStory.Voice(ev);
             people = CutsceneText.People(_script, voice);
             var lines = CutsceneText.Lines(_script, _place, voice);
+            said = SceneMemory.Spoken(lines);
             if (CutsceneGists.Of($"{ev.id}") is { } gist) lines.Add(gist);
             told = CutsceneText.Told(_place, people, lines);
         }
@@ -201,7 +208,20 @@ public class StoryWatcher
         rt.Log.Add("story", text: told, args: new { eventId = $"{ev.id}", skipped = true });
         NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} lived through a scene{(people.Count > 0 ? " with " + string.Join(", ", people) : "")}",
             new { eventId = $"{ev.id}", villagers = people, skipped = true });
+        Remember(rt.Log, $"{ev.id}", string.Join(", ", people), said, Array.Empty<(string, string)>());
         Tell(rt, people.Count > 0 ? string.Join(", ", people) : null, told);
+    }
+
+    /// <summary>The scene's line in the day record, which every later session of the day is given.</summary>
+    private static void Remember(PlayerLog log, string id, string with, IReadOnlyList<string> said, IReadOnlyList<(string, string)> answers) =>
+        NpcStory.Emit(log, "scene_memory", SceneMemory.Of(with, CutsceneGists.Of(id), said, answers), new { eventId = id });
+
+    /// <summary>The AI chose this answer to what the scene asks (respond).</summary>
+    public void Answered(AgentRuntime rt, string answer)
+    {
+        if (!Holds) return;
+        rt.Log.Add("story", text: $"Answer: {answer}", args: new { eventId = _eventId, villager = _npc });
+        _answers.Add((_said.Count > 0 ? _said[^1] : "", answer));
     }
 
     /// <summary>Hand the AI the lines of the playing event it has not been told yet.</summary>
@@ -302,6 +322,7 @@ public class StoryWatcher
             var speaker = box.characterDialogue?.speaker?.displayName;
             var spoken = speaker == null ? line : $"{speaker}: {line}";
             if (line.Length > 0) rt.Log.Add("story", text: spoken, args: new { eventId = _eventId, villager = _npc }); // a box that closes is empty
+            if (line.Length > 0) _said.Add(spoken);
             if (line.Length > 0 && !_hatching)
                 _heard.Add(CutsceneSights.Face(box.characterDialogue?.CurrentEmotion) is { } face ? $"{spoken} ({face})" : spoken);
         }

@@ -221,7 +221,7 @@ public sealed class SeatBrain
             PlayerName: State?.Name ?? Id,
             Seat: Id,
             Language: _cfg.LanguageName(),
-            FreezeWhileThinking: _cfg.FreezeTimeWhileThinking,
+            FreezeWhileThinking: WorldClock.StopsForThinking,
             Others: Brains.OtherPlayers(_slot),
             Self: Log.ReadSelf(),
             People: Log.ReadPeople(),
