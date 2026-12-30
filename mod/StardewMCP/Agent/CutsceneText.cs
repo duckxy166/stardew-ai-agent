@@ -12,12 +12,14 @@ namespace StardewMCP.Agent;
 /// <param name="Fill">One spoken piece with the farmer's name, farm and gender filled in.</param>
 /// <param name="Script">Another script the scene goes on with: (map, key) to its commands, null when there is none.</param>
 /// <param name="Chosen">Whether the farmer has the answer or letter a fork asks for.</param>
+/// <param name="ItemName">An item's id ("(O)184") to its name; "" when there is no such item.</param>
 public sealed record CutsceneVoice(Func<string, string> NameOf, Func<string, string> Translate, Func<string, string> Fill,
-                                   Func<string, string, IReadOnlyList<string>?> Script, Func<string, bool> Chosen);
+                                   Func<string, string, IReadOnlyList<string>?> Script, Func<string, bool> Chosen,
+                                   Func<string, string> ItemName);
 
 /// <summary>
-/// The story of a cutscene as text, read from its script: who says what, what is shown, who feels what, what the farmer is
-/// asked. A scene the mod skips is told to the AI this way, so its farmer remembers what happened in front of it. No game
+/// The story of a cutscene as text, read from its script: who says what and with which face, what is shown
+/// (<see cref="CutsceneSights"/>), what the farmer is asked. A scene the mod skips is told to the AI this way, so its farmer remembers what happened in front of it. No game
 /// types, so it is tested without the game.
 /// </summary>
 public static class CutsceneText
@@ -25,13 +27,6 @@ public static class CutsceneText
     /// <summary>The longest scene of the game has about 100 lines; this only stops a script that never ends.</summary>
     public const int MaxLines = 160;
     private const int MaxScripts = 6;
-
-    // Character.*Emote in the game: the bubble over a head
-    private static readonly Dictionary<string, string> Emotes = new()
-    {
-        ["8"] = "puzzled", ["12"] = "angry", ["16"] = "surprised", ["20"] = "full of love", ["24"] = "sleepy", ["28"] = "sad",
-        ["32"] = "happy", ["36"] = "against it", ["40"] = "lost for words", ["56"] = "humming a tune", ["60"] = "blushing"
-    };
 
     private static readonly Regex Hidden = new(@"%(?:fork|noturn|revealtaste\S*)|\[[\d ]+\]", RegexOptions.IgnoreCase);
     private static readonly Regex Portrait = new(@"\$(?:neutral|\d+|[a-zA-Z])(?!\w)");
@@ -42,12 +37,15 @@ public static class CutsceneText
     public static List<string> Lines(IReadOnlyList<string> commands, string map, CutsceneVoice voice)
     {
         var lines = new List<string>();
+        var sights = new CutsceneSights(voice);
+        if (commands.Count > 2) sights.Setup(commands[2]);
         int scripts = 0;
         for (int i = 0; i < commands.Count && lines.Count < MaxLines; i++)
         {
             var a = Args(commands[i]);
             if (a.Count == 0) continue;
             string Arg(int n) => n < a.Count ? a[n] : "";
+            if (sights.See(commands[i]) is { } seen) AddSight(lines, seen);
             switch (a[0].ToLowerInvariant())
             {
                 case "speak":
@@ -61,10 +59,6 @@ public static class CutsceneText
                     break;
                 case "spritetext":
                     Add(lines, "", Clean(voice.Translate(Arg(2)), voice));
-                    break;
-                case "emote" when Emotes.TryGetValue(Arg(2), out var mood):
-                    var felt = $"({Who(Arg(1), voice)}: {mood})";
-                    if (lines.Count == 0 || lines[^1] != felt) lines.Add(felt);
                     break;
                 case "question":
                     Ask(lines, voice.Translate(Arg(2)).Split('#'), voice);
@@ -112,9 +106,19 @@ public static class CutsceneText
         var sb = new StringBuilder($"A scene took place in front of you at {place}");
         if (people.Count > 0) sb.Append(", with ").Append(string.Join(", ", people));
         if (lines.Count == 0) return sb.Append(". Nobody said a word.").ToString();
-        sb.Append(". You lived through it and remember it:");
-        foreach (var l in lines) sb.Append("\n      ").Append(l);
-        return sb.ToString();
+        sb.Append(". You lived through it and remember it (in brackets: what you saw):");
+        return sb.Append(Listed(lines)).ToString();
+    }
+
+    /// <summary>The next part of a scene the AI was already told the beginning of.</summary>
+    public static string ToldMore(IReadOnlyCollection<string> lines) => "The scene in front of you went on:" + Listed(lines);
+
+    private static string Listed(IEnumerable<string> lines) => string.Concat(lines.Select(l => "\n      " + l));
+
+    /// <summary>Add what was seen, unless the same was just told (a tremble repeated for each blow).</summary>
+    public static void AddSight(List<string> lines, string seen)
+    {
+        if (!lines.TakeLast(3).Contains(seen)) lines.Add(seen);
     }
 
     // ------------------------------------------------------------------ one line of dialogue
@@ -126,7 +130,14 @@ public static class CutsceneText
     private static void Speech(string who, string raw, CutsceneVoice voice, List<string> lines)
     {
         raw = voice.Translate(raw).Split("||")[0];
-        if (raw.StartsWith("$p ")) raw = raw[(raw.LastIndexOf('|') + 1)..]; // depends on an answer: the last is said without one
+        // "$p 72#said after answer 72|$p 73#after 73|said without either"
+        while (raw.StartsWith("$p "))
+        {
+            int text = raw.IndexOf('#'), other = raw.IndexOf('|');
+            if (text < 0 || other < text) break;
+            bool given = raw[3..text].Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(voice.Chosen);
+            raw = given ? raw[(text + 1)..other] : raw[(other + 1)..];
+        }
         var said = new List<string>();
         var answers = new List<string>();
         var pieces = raw.Split('#');
@@ -172,13 +183,13 @@ public static class CutsceneText
     private static string Clean(string text, CutsceneVoice voice)
     {
         text = voice.Fill(Hidden.Replace(text, "")); // hidden tokens first: the game acts on %fork while it fills in names
-        text = Portrait.Replace(text, "").Replace('^', ' ');
+        text = Portrait.Replace(text, m => CutsceneSights.Face(m.Value) is { } face ? $" ({face}) " : "").Replace('^', ' ');
         return Spaces.Replace(text, " ").Trim();
     }
 
     private static bool IsFarmer(string actor) => actor.StartsWith("farmer", StringComparison.OrdinalIgnoreCase);
 
-    private static string Who(string actor, CutsceneVoice voice)
+    internal static string Who(string actor, CutsceneVoice voice)
     {
         actor = actor.TrimEnd('?');
         if (!IsFarmer(actor)) return voice.NameOf(actor);

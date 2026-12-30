@@ -396,6 +396,14 @@ public class AgentRuntime
                 return;
             }
 
+            // A farmer in a story scene can't act (the game moves it): only watching on or answering makes sense.
+            if (!call.Instant && call.FromAgent && _rt.Story.Holds && call.Tool.Name != "respond")
+            {
+                _ctx.Fail(Reasons.NotReady, _rt.Story.Notice());
+                Finish(held: true);
+                return;
+            }
+
             // A new task needs its decision and reason said first (ThinkGate): refused before it is logged as an action.
             if (!call.Instant && call.FromAgent && _rt.Think.Refuse(call.Tool.Name, AgentLog.FarmDay, out var thinkFirst))
             {

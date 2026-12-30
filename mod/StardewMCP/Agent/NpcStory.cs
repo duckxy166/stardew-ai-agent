@@ -42,7 +42,11 @@ public class StoryWatcher
     private bool _hatching;
     private string[] _script = Array.Empty<string>(); // as the event began: the game rewrites the commands while it plays
     private string _place = "";
-    private readonly List<string> _heard = new();      // lines of a playing event the AI has not been told yet
+    private readonly List<string> _heard = new();      // what a playing event said and showed that the AI has not been told yet
+    private bool _toldSome;
+    private CutsceneSights? _sights;
+    private string[]? _commands;                       // the playing script, and how far into it was looked at
+    private int _lookedTo;
 
     private readonly Dictionary<string, (int Points, string Status)> _seen = new();
     private string _seenKey = "";
@@ -50,6 +54,12 @@ public class StoryWatcher
 
     /// <summary>A heart event or a hatching is up and this watcher is handling it.</summary>
     public volatile bool Active;
+
+    /// <summary>A story scene holds the farmer: no action but respond makes sense. A hatching doesn't (bedtime names the animal).</summary>
+    public bool Holds => Active && !_hatching;
+
+    /// <summary>Play the next heart event whatever PlayHeartEvents says (debug op play_event, for the smoke test).</summary>
+    public bool PlayNext { get; set; }
 
     /// <summary>The event is running by itself: the seat counts as acting. False while a question or a naming box waits for the AI.</summary>
     public volatile bool Playing;
@@ -91,6 +101,8 @@ public class StoryWatcher
         _script = ev?.eventCommands?.ToArray() ?? Array.Empty<string>();
         _place = Game1.currentLocation?.Name ?? "";
         _heard.Clear();
+        _toldSome = false;
+        _sights = null;
         _hatching = EventRules.IsHatching(ev?.eventCommands);
         if (_hatching)
         {
@@ -102,13 +114,19 @@ public class StoryWatcher
         }
 
         var seat = Players.Current;
-        if (ev == null || !rt.Config.PlayHeartEvents || seat.Role != SeatRole.Ai || !seat.Connected)
+        bool play = rt.Config.PlayHeartEvents || PlayNext;
+        PlayNext = false;
+        if (ev == null || !play || seat.Role != SeatRole.Ai || !seat.Connected)
             return;
         _eventId = $"{ev.id}";
         var (npc, hearts) = NpcStory.HeartEvent(rt.Helper, Game1.currentLocation, _eventId);
-        if (npc == null) return;
+        if (npc == null || EventRules.NeedsPlayer(_script)) return;
 
         _npc = npc;
+        _commands = ev.eventCommands;
+        _lookedTo = 0;
+        _sights = new CutsceneSights(NpcStory.Voice(ev));
+        if (_script.Length > 2) _sights.Setup(_script[2]);
         _hearts = hearts;
         Active = true;
         Playing = true;
@@ -161,9 +179,30 @@ public class StoryWatcher
     {
         if (_heard.Count == 0) return;
         var who = NPC.GetDisplayName(_npc);
-        Tell(rt, who, CutsceneText.Told(_place, new[] { who }, _heard));
+        Tell(rt, who, _toldSome ? CutsceneText.ToldMore(_heard) : CutsceneText.Told(_place, new[] { who }, _heard));
+        _toldSome = true;
         _heard.Clear();
     }
+
+    /// <summary>Note what the commands the game got past since the last tick showed (the words come from the boxes).</summary>
+    private void Look(Event ev)
+    {
+        if (_sights == null || ev.eventCommands == null) return;
+        if (!ReferenceEquals(ev.eventCommands, _commands))
+        {
+            // a fork starts another script from the top; an inserted command only makes a longer copy of this one
+            if (ev.CurrentCommand < _lookedTo) _lookedTo = 0;
+            _commands = ev.eventCommands;
+        }
+        for (; _lookedTo < ev.CurrentCommand && _lookedTo < _commands!.Length; _lookedTo++)
+            if (_sights.See(_commands[_lookedTo]) is { } seen) CutsceneText.AddSight(_heard, seen);
+    }
+
+    /// <summary>What the AI reads while a scene is up (footer, status), so it knows that this is one and what to do.</summary>
+    public string Notice() =>
+        _hatching && Active ? "An egg is hatching in front of you: respond watches on until the animal needs its name."
+        : Active ? $"A story scene (cutscene) with {NPC.GetDisplayName(_npc)} is playing in front of you. You are in it and can't walk away: respond watches on until it asks you something or ends."
+        : "A story scene (cutscene) is taking place in front of you. What was said and shown in it comes with your next result.";
 
     private static void Tell(AgentRuntime rt, string? who, string told)
     {
@@ -180,10 +219,17 @@ public class StoryWatcher
             return;
         }
 
+        if (Game1.CurrentEvent is { } now) Look(now);
         bool frozen = WorldClock.WorldPaused;
         if (!frozen && ++_playTicks > MaxPlayTicks)
         {
             rt.Log.Add("system", text: $"{(_hatching ? "Hatching scene" : "Heart event")} {_eventId} ran for more than 5 minutes: skipping it");
+            if (!_hatching && Game1.CurrentEvent is { } late)
+            {
+                // the rest of the story, from where it stuck
+                try { _heard.AddRange(CutsceneText.Lines(late.eventCommands.Skip(late.CurrentCommand).ToArray(), _place, NpcStory.Voice(late))); }
+                catch (Exception ex) { rt.Log.Add("system", text: $"Couldn't read the rest of cutscene {_eventId}: {ex.Message}"); }
+            }
             Game1.CurrentEvent?.skipEvent();
             End(rt, "was skipped (too long)");
             return;
@@ -210,7 +256,8 @@ public class StoryWatcher
             var speaker = box.characterDialogue?.speaker?.displayName;
             var spoken = speaker == null ? line : $"{speaker}: {line}";
             rt.Log.Add("story", text: spoken, args: new { eventId = _eventId, villager = _npc });
-            if (line.Length > 0 && !_hatching) _heard.Add(spoken);
+            if (line.Length > 0 && !_hatching)
+                _heard.Add(CutsceneSights.Face(box.characterDialogue?.CurrentEmotion) is { } face ? $"{spoken} ({face})" : spoken);
         }
 
         if (box.isQuestion && box.responses?.Length > 0)
@@ -359,7 +406,8 @@ public static class NpcStory
                        Game1.content.Load<Dictionary<string, string>>(asset).TryGetValue(key, out var script)
                     ? Event.ParseCommands(script, me) : null;
             },
-            Chosen: id => me.mailReceived.Contains(id) || me.dialogueQuestionsAnswered.Contains(id));
+            Chosen: id => me.mailReceived.Contains(id) || me.dialogueQuestionsAnswered.Contains(id),
+            ItemName: id => ItemRegistry.GetData(id)?.DisplayName ?? "");
     }
 
     /// <summary>

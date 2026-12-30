@@ -544,7 +544,7 @@ public static partial class AgentTools
         var pile = npc.CurrentDialogue;
         bool here = pile.Count > 0 && pile.Peek().removeOnNextMove; // a line for this very place: it comes again until they move on
         if (here && Rt.Talks.Hear(AgentLog.FarmDay, npc.Name, Loc.Name, line)) return " They said the same before: that is all from them here today.";
-        if (pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";
+        if (!here && pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";
         return (here ? " They may say something else later, at another place." : " They have more to say today: talk to them again after this.") +
                (firstTalk ? " Talking again today gives no more points." : "");
     }
@@ -757,7 +757,7 @@ public static partial class AgentTools
         if (Game1.activeClickableMenu is DialogueBox box)
         {
             var line = (box.getCurrentString() ?? "").Replace("\n", " ").Replace("^", " ").Trim();
-            if (line.Length > 0) sb.Append($" {npc.displayName} says: \"{line}\"");
+            if (line.Length > 0) sb.Append($" {npc.displayName} says{(CutsceneSights.Face(box.characterDialogue?.CurrentEmotion) is { } face ? $" ({face})" : "")}: \"{line}\"");
             if (giftItem == null && box.characterDialogue?.speaker == npc && !Game1.eventUp)
                 sb.Append(TalkOn(npc, line, !before.Talked && after.Talked));
         }

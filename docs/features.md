@@ -63,7 +63,7 @@ makes every choice.
   villagers on maps nobody stands on too
 - Date with a bouquet, propose with the Mermaid Pendant, marry (`bouquet`, `mermaid_pendant`)
 - Know when a villager has more to say today and when that was all: only the first talk of a day gives friendship
-- Live through the story: the AI is told who was in a cutscene and what they said, even when the scene is skipped
+- Live through the story: the AI is told who was in a cutscene, what they said, how they looked and what was shown, even when the scene is skipped
 - Heart events with their questions answered by the AI (opt-in: `PlayHeartEvents`)
 - Festival calendar, shop hours, joining and leaving festivals (`calendar`, `festival`)
 - The Egg Festival's egg hunt: the farmers see the eggs and race each other for them (`festival(eggs)`)

@@ -13,4 +13,12 @@ public static class EventRules
     /// </summary>
     public static bool IsHatching(IEnumerable<string>? commands) =>
         commands?.Any(c => c.Trim().Split(' ')[0].Equals("animalNaming", StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>
+    /// A scene the player has to play a part of with the controls (walk to a spot on the beach, Abigail's arcade game): nobody
+    /// would, so it would hang until its time limit. Skipped and told instead, even when heart events play.
+    /// </summary>
+    public static bool NeedsPlayer(IEnumerable<string>? commands) =>
+        commands?.Any(c => c.Trim() is var t && (t.StartsWith("playerControl", StringComparison.OrdinalIgnoreCase) ||
+                                                 t.StartsWith("cutscene AbigailGame", StringComparison.OrdinalIgnoreCase))) == true;
 }
