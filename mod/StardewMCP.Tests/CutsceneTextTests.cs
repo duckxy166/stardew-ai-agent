@@ -91,6 +91,37 @@ public class CutsceneTextTests
     }
 
     [Fact]
+    public void An_embrace_is_told_and_other_frames_are_not()
+    {
+        Assert.Equal(new[] { "(You hold each other close)" }, Lines("showFrame 101"));
+        Assert.Equal(new[] { "(You hold each other close)" }, Lines("showFrame farmer 101"));
+        Assert.Equal(new[] { "(You hold each other close)" }, Lines("animate farmer true true 100 101"));
+        Assert.Empty(Lines("showFrame 98", "showFrame Robin 101", "animate farmer false true 101 98 99", "animate Robin false true 100 101"));
+    }
+
+    [Fact]
+    public void An_actor_without_a_name_is_told_in_words()
+    {
+        Assert.Equal(new[] { "The boy: Hey.", "(The sea creature: full of love)", "(โรบิน jumps)" },
+            Lines("speak ParrotBoy \"Hey.\"", "emote SeaMonsterKrobus 20", "jump Robin"));
+        Assert.Equal(new[] { "the boy" }, CutsceneText.People(new[] { "none", "1 1", "farmer 1 1 1 ParrotBoy 2 2 2" }, Voice()));
+    }
+
+    [Fact]
+    public void A_scene_played_out_in_gestures_has_a_closing_line()
+    {
+        Assert.StartsWith("(Looking back: Krobus sat", CutsceneGists.Of("7771191"));
+        Assert.Null(CutsceneGists.Of("60367"));
+        Assert.Null(CutsceneGists.Of(null));
+        Assert.All(CutsceneGists.All, g =>
+        {
+            Assert.Matches("^[0-9]+$", g.Key);
+            Assert.InRange(g.Value.Length, 20, 400);
+            Assert.False(g.Value.EndsWith('.'), g.Key); // Of adds it
+        });
+    }
+
+    [Fact]
     public void A_script_that_switches_to_itself_ends()
     {
         var voice = Voice() with { Script = (_, _) => new[] { "speak Robin \"Again\"", "switchEvent loop" } };

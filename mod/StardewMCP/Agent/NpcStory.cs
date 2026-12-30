@@ -141,6 +141,7 @@ public class StoryWatcher
         Active = false;
         Playing = false;
         if (_hatching) return;
+        if (CutsceneGists.Of(_eventId) is { } gist) _heard.Add(gist);
         TellHeard(rt);
         NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
             new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
@@ -159,7 +160,9 @@ public class StoryWatcher
         {
             var voice = NpcStory.Voice(ev);
             people = CutsceneText.People(_script, voice);
-            told = CutsceneText.Told(_place, people, CutsceneText.Lines(_script, _place, voice));
+            var lines = CutsceneText.Lines(_script, _place, voice);
+            if (CutsceneGists.Of($"{ev.id}") is { } gist) lines.Add(gist);
+            told = CutsceneText.Told(_place, people, lines);
         }
         catch (Exception ex)
         {

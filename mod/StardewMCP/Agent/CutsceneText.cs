@@ -94,7 +94,7 @@ public static class CutsceneText
         var a = commands.Count > 2 ? Args(commands[2]) : new List<string>();
         var people = new List<string>();
         for (int i = 0; i + 3 < a.Count; i += 4)
-            if (!IsFarmer(a[i]) && voice.NameOf(a[i].TrimEnd('?')) is { Length: > 0 } name && !people.Contains(name))
+            if (!IsFarmer(a[i]) && Named(a[i].TrimEnd('?'), voice) is { Length: > 0 } name && !people.Contains(name))
                 people.Add(name);
         return people;
     }
@@ -189,10 +189,12 @@ public static class CutsceneText
 
     private static bool IsFarmer(string actor) => actor.StartsWith("farmer", StringComparison.OrdinalIgnoreCase);
 
+    private static string Named(string actor, CutsceneVoice voice) => CutsceneSights.NameFor(actor) ?? voice.NameOf(actor);
+
     internal static string Who(string actor, CutsceneVoice voice)
     {
         actor = actor.TrimEnd('?');
-        if (!IsFarmer(actor)) return voice.NameOf(actor);
+        if (!IsFarmer(actor)) return Named(actor, voice) is { Length: > 0 } name ? char.ToUpper(name[0]) + name[1..] : actor;
         return actor.Length == "farmer".Length ? "You" : "Another farmer"; // farmer2...: the others in a shared scene
     }
 

@@ -10,7 +10,7 @@ namespace StardewMCP.Agent;
 /// moves to, what the farmer is given. One per scene, fed its commands in order; both a skipped scene (all of them at once,
 /// <see cref="CutsceneText"/>) and a playing one (each as the game gets past it, <see cref="StoryWatcher"/>) are seen through it.
 /// The AI can't see the screen, so a picture is told in words. Only what the script surely shows is told: plain steps,
-/// turns and numbered sprite frames are left out. No game types, so it is tested without the game.
+/// turns and numbered sprite frames are left out (<see cref="CutsceneGists"/> tells the few whose story hangs on them). No game types, so it is tested without the game.
 /// </summary>
 public sealed class CutsceneSights
 {
@@ -99,6 +99,15 @@ public sealed class CutsceneSights
         ["rod"] = "(T)BambooPole", ["sword"] = "(W)0", ["pot"] = "(BC)62", ["jukebox"] = "(BC)209", ["marniePainting"] = "(F)1802"
     };
 
+    /// <summary>Actors that have no name of their own in the game, only the one in the script.</summary>
+    private static readonly Dictionary<string, string> Unnamed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ParrotBoy"] = "the boy", ["SeaMonsterKrobus"] = "the sea creature", ["ClothesTherapyCharacters"] = "the one in new clothes",
+        ["LeahEx"] = "Kel", ["robot"] = "the robot", ["golem"] = "the monster", ["PetActor"] = "the animal", ["chicken1"] = "the hen"
+    };
+
+    private const string Embrace = "101"; // the farmer's sprite frame for a kiss or a hug; the game's scenes use it for nothing else
+
     private static readonly Regex PlainName = new(@"^[A-Z][a-z]+( [A-Z][a-z]+)?$");
 
     /// <summary>What a portrait token says about the face ("$h"): only those that mean the same for every villager.</summary>
@@ -106,6 +115,9 @@ public sealed class CutsceneSights
     {
         "$h" or "$1" => "smiling", "$s" or "$2" => "sad", "$a" => "angry", "$l" => "warmly", _ => null
     };
+
+    /// <summary>Words for an actor whose script name means nothing to a player ("the boy"); null for everyone with a name.</summary>
+    public static string? NameFor(string actor) => Unnamed.GetValueOrDefault(actor);
 
     /// <summary>The scene's third field: who stands where. Off the map means they come in later.</summary>
     public void Setup(string positions)
@@ -132,6 +144,9 @@ public sealed class CutsceneSights
             case "warp":
                 if (OffMap(Arg(2), Arg(3))) return _away.Add(Arg(1).TrimEnd('?')) ? Did(Arg(1), "leaves", "leave") : null;
                 return _away.Remove(Arg(1).TrimEnd('?')) ? Did(Arg(1), "comes in", "come in") : null;
+            case "showframe" when a[^1] == Embrace && (a.Count == 2 || Arg(1) == "farmer"):
+            case "animate" when Arg(1) == "farmer" && a.Skip(5).Contains(Embrace):
+                return "(You hold each other close)";
             case "addtemporaryactor":
                 return PlainName.IsMatch(Arg(1)) ? $"({_voice.NameOf(Arg(1))} appears)" : null;
             case "specifictemporarysprite":
