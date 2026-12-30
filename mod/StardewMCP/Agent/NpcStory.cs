@@ -64,6 +64,12 @@ public class StoryWatcher
     /// <summary>The event is running by itself: the seat counts as acting. False while a question or a naming box waits for the AI.</summary>
     public volatile bool Playing;
 
+    /// <summary>A skipped event fades out: the seat counts as acting, or the world would freeze on the AI's next thought with
+    /// the event still up, and it would read that it is in the scene it was just told.</summary>
+    public volatile bool Closing;
+    private const int MaxCloseTicks = 60 * 10; // an event that never ends must not keep time running
+    private int _closeTicks;
+
     // ------------------------------------------------------------------ events
 
     /// <summary>
@@ -78,6 +84,7 @@ public class StoryWatcher
             End(rt, "ended");
             Begin(rt, ev);
         }
+        if (Closing && ++_closeTicks > MaxCloseTicks) Closing = false;
         if (!Active) return false;
         Step(rt);
         return true;
@@ -88,11 +95,13 @@ public class StoryWatcher
     {
         End(rt, "ended");
         _event = null;
+        Closing = false;
     }
 
     private void Begin(AgentRuntime rt, Event? ev)
     {
         _event = ev;
+        Closing = false;
         _box = null;
         _lastLine = "";
         _playTicks = _lineTicks = _questionTicks = 0;
@@ -170,6 +179,8 @@ public class StoryWatcher
         }
         rt.Log.Add("system", text: $"Skipping cutscene ({ev.id})");
         ev.skipEvent();
+        Closing = true;
+        _closeTicks = 0;
         if (told.Length == 0 || Players.Current.Role != SeatRole.Ai) return; // the camera seat has nobody to tell
         rt.Log.Add("story", text: told, args: new { eventId = $"{ev.id}", skipped = true });
         NpcStory.Emit(rt.Log, "cutscene", $"{Game1.player.Name} lived through a scene{(people.Count > 0 ? " with " + string.Join(", ", people) : "")}",
@@ -205,6 +216,7 @@ public class StoryWatcher
     public string Notice() =>
         _hatching && Active ? "An egg is hatching in front of you: respond watches on until the animal needs its name."
         : Active ? $"A story scene (cutscene) with {NPC.GetDisplayName(_npc)} is playing in front of you. You are in it and can't walk away: respond watches on until it asks you something or ends."
+        : Closing ? "The story scene (cutscene) in front of you is over and fades out: you can go on."
         : "A story scene (cutscene) is taking place in front of you. What was said and shown in it comes with your next result.";
 
     private static void Tell(AgentRuntime rt, string? who, string told)
@@ -258,7 +270,7 @@ public class StoryWatcher
             _questionLogged = false;
             var speaker = box.characterDialogue?.speaker?.displayName;
             var spoken = speaker == null ? line : $"{speaker}: {line}";
-            rt.Log.Add("story", text: spoken, args: new { eventId = _eventId, villager = _npc });
+            if (line.Length > 0) rt.Log.Add("story", text: spoken, args: new { eventId = _eventId, villager = _npc }); // a box that closes is empty
             if (line.Length > 0 && !_hatching)
                 _heard.Add(CutsceneSights.Face(box.characterDialogue?.CurrentEmotion) is { } face ? $"{spoken} ({face})" : spoken);
         }

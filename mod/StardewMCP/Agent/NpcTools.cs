@@ -539,12 +539,14 @@ public static partial class AgentTools
         $"You already talked to {name} today and they have nothing more to say. Give a gift (gift_item) or come back tomorrow.";
 
     /// <summary>What talk_to says about talking on with a villager whose box is open now: its line is still on their pile until it is read to the end.</summary>
-    private static string TalkOn(NPC npc, string line, bool firstTalk)
+    private static string TalkOn(NPC npc, Dialogue said, string line, bool firstTalk)
     {
         var pile = npc.CurrentDialogue;
         bool here = pile.Count > 0 && pile.Peek().removeOnNextMove; // a line for this very place: it comes again until they move on
         if (here && Rt.Talks.Hear(AgentLog.FarmDay, npc.Name, Loc.Name, line)) return " They said the same before: that is all from them here today.";
-        if (!here && pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";
+        bool unfinished = TalkBook.MoreInAnotherTalk(said.isCurrentStringContinuedOnNextScreen, said.dialogues.Skip(said.currentDialogueIndex + 1).Select(d => d.Text));
+        if (unfinished) here = false;
+        else if (!here && pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";
         return (here ? " They may say something else later, at another place." : " They have more to say today: talk to them again after this.") +
                (firstTalk ? " Talking again today gives no more points." : "");
     }
@@ -759,7 +761,7 @@ public static partial class AgentTools
             var line = (box.getCurrentString() ?? "").Replace("\n", " ").Replace("^", " ").Trim();
             if (line.Length > 0) sb.Append($" {npc.displayName} says{(CutsceneSights.Face(box.characterDialogue?.CurrentEmotion) is { } face ? $" ({face})" : "")}: \"{line}\"");
             if (giftItem == null && box.characterDialogue?.speaker == npc && !Game1.eventUp)
-                sb.Append(TalkOn(npc, line, !before.Talked && after.Talked));
+                sb.Append(TalkOn(npc, box.characterDialogue, line, !before.Talked && after.Talked));
         }
         sb.Append(spentText);
         c.Result = sb.ToString();

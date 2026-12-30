@@ -20,6 +20,17 @@ public class TalkBookTests
     }
 
     [Fact]
+    public void A_line_split_by_e_goes_on_in_another_talk()
+    {
+        Assert.True(TalkBook.MoreInAnotherTalk(false, new[] { "I love the air." }));             // Nice spot.#$e#I love the air.
+        Assert.False(TalkBook.MoreInAnotherTalk(true, new[] { "I love the air." }));             // Nice spot.#$b#I love the air.
+        Assert.True(TalkBook.MoreInAnotherTalk(true, new[] { "And the trees.", "Bye." }));       // a#$b#b#$e#c
+        Assert.False(TalkBook.MoreInAnotherTalk(true, new[] { "And the trees.{", "Bye.", "" })); // a#$b#b#$b#c
+        Assert.False(TalkBook.MoreInAnotherTalk(false, new[] { "" }));
+        Assert.False(TalkBook.MoreInAnotherTalk(false, System.Array.Empty<string>()));
+    }
+
+    [Fact]
     public void Another_save_starts_clean()
     {
         var book = new TalkBook();

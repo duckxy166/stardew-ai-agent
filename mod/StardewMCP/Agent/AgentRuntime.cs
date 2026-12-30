@@ -126,8 +126,8 @@ public class AgentRuntime
     /// <summary>What the running action took from the other farmers. See <see cref="Perception.TellThefts"/>.</summary>
     public TheftTally Thefts { get; } = new();
 
-    /// <summary>True while an action that lets game time pass is running (or an event plays by itself, see <see cref="StoryWatcher"/>).</summary>
-    public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
+    /// <summary>True while an action that lets game time pass is running (or an event plays by itself or fades out, see <see cref="StoryWatcher"/>).</summary>
+    public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing || Story.Closing;
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
     /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
     public RunningTool Running { get; } = new();

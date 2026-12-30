@@ -36,6 +36,23 @@ public sealed class TalkBook
         return _repeats.Contains((npc, map));
     }
 
+    /// <summary>
+    /// Whether a villager's line goes on in another talk: "Nice spot.#$e#I love the air." is one entry on their pile, but the box
+    /// closes at "$e" and the rest waits for the next talk ("$b" only starts a new box of the same talk).
+    /// </summary>
+    /// <param name="goesOn">The part shown now runs on into the next box.</param>
+    /// <param name="later">The parts after it; the game marks one that runs on with "{".</param>
+    public static bool MoreInAnotherTalk(bool goesOn, IEnumerable<string> later)
+    {
+        foreach (var part in later)
+        {
+            if (string.IsNullOrWhiteSpace(part)) continue;
+            if (!goesOn) return true;
+            goesOn = part.Contains('{');
+        }
+        return false;
+    }
+
     private void NewDay(int day)
     {
         if (day == _day) return;
