@@ -177,7 +177,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "respond",
-                Description = "Continue the open dialogue box, or answer a question by option number.",
+                Description = "Continue the open dialogue box, or answer a question by option number. While a story scene plays: watch it until it asks you something or ends.",
                 Schema = Obj(new { option = Int("Option number for questions; omit to just continue"), reason = Str(ReasonDesc) }),
                 Run = Respond
             },
@@ -464,8 +464,9 @@ public static partial class AgentTools
                 var here = P.TilePoint;
                 if (failed is not Point step) break;
                 lastFailedStep = step;
-                // The same step failing twice is a wall, unless a villager stands on it: they step aside in a while.
-                bool villager = VillagerOn(loc, step) != null;
+                // The same step failing twice is a wall, unless a villager stands on it, or half on the farmer's own tile
+                // (Sam in his front door): they step aside in a while.
+                bool villager = (VillagerOn(loc, step) ?? VillagerOn(loc, here)) != null;
                 if (!failedSteps.Add(step) && !villager) break;
 
                 var avoid = new HashSet<Point>(loc.characters.Select(n => n.TilePoint).Where(p => p != target && p != here));
@@ -489,7 +490,7 @@ public static partial class AgentTools
         P.Halt();
         if (P.TilePoint != target && Game1.currentLocation == loc)
         {
-            var blocker = lastFailedStep is Point at ? VillagerOn(loc, at) : BlockingVillager(loc, P.TilePoint);
+            var blocker = lastFailedStep is Point at ? VillagerOn(loc, at) ?? VillagerOn(loc, P.TilePoint) : BlockingVillager(loc, P.TilePoint);
             c.Fail(Reasons.NoPath, $"Could not reach ({target.X},{target.Y}); stopped at ({P.TilePoint.X},{P.TilePoint.Y})." +
                                    (blocker != null ? $" {blocker.displayName} is standing in the way at ({blocker.TilePoint.X},{blocker.TilePoint.Y}): wait a little, then try again."
                                     : lastFailedStep is Point wall ? $" The step onto ({wall.X},{wall.Y}) is blocked: clear what stands there or go another way." : ""));
@@ -1080,10 +1081,10 @@ public static partial class AgentTools
 
     private static IEnumerator Respond(JsonElement a, CallContext c)
     {
+        // A story event plays and asks nothing: watch it until it does, or until it ends (StoryWatcher.cs).
+        if (Rt.Story.Active && Game1.activeClickableMenu is null or DialogueBox { isQuestion: false }) { yield return Rt.Story.WaitForNext(Rt, c); yield break; }
         if (Game1.activeClickableMenu is not DialogueBox box)
         {
-            // An event is playing between two lines: wait for the next line, question or naming box (NpcStory.cs).
-            if (Rt.Story.Active) { yield return Rt.Story.WaitForNext(c); yield break; }
             c.Fail("No dialogue is open.");
             yield break;
         }
@@ -1095,17 +1096,23 @@ public static partial class AgentTools
             c.Fail($"This is a question; pass option 0-{(box.responses?.Length ?? 1) - 1}.");
             yield break;
         }
+        var answer = question ? box.responses![option].responseText : null;
+        bool clicked = false;
         for (int i = 0; i < 40; i++)
         {
             if (Game1.activeClickableMenu != box) break;
             if (!box.transitioning)
             {
                 if (question) box.selectedResponse = option;
+                if (answer != null && !clicked) Rt.Story.Answered(Rt, answer); // a box still opening takes no answer yet
+                clicked = true;
                 box.receiveLeftClick(0, 0);
             }
             yield return Ticks(10);
-            if (Game1.activeClickableMenu != box || box.getCurrentString() != startText || (question && box.transitioning)) break;
+            if (Game1.activeClickableMenu != box || box.getCurrentString() != startText || (question && clicked && box.transitioning)) break;
         }
+        // an answered box still shows its options while it folds up: wait for that, or the answer looks as if it did not count
+        for (int i = 0; i < 120 && question && Game1.activeClickableMenu == box && box.transitioning; i++) yield return null;
         yield return Ticks(30);
         c.Result = Game1.activeClickableMenu == null ? "Dialogue closed." : "Dialogue continued.";
     }
@@ -1751,6 +1758,8 @@ public static partial class AgentTools
             // out of bed for good once its session had ended (day 9). An hour of running time is only a safety net.
             for (int t = 0; t < 60 * 60 * 60; t++)
             {
+                // Woken up into a story scene: the night is over, and the next session's AI watches it and answers what it asks.
+                if (Rt.Story.Holds && Game1.Date.TotalDays > dayBefore) break;
                 menuWatch.Tick(Rt);
                 switch (Game1.activeClickableMenu)
                 {

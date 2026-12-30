@@ -23,8 +23,8 @@ public static class SleepWaitWatch
 
     public static void Tick(PlayerSlot seat)
     {
-        // A person at the keyboard reads at their own pace.
-        if (seat.Role != SeatRole.Ai || Game1.activeClickableMenu is not DialogueBox box)
+        // A person at the keyboard reads at their own pace, and a story scene turns its own pages.
+        if (seat.Role != SeatRole.Ai || seat.Runtime.Story.Active || Game1.activeClickableMenu is not DialogueBox box)
         {
             Seen.Remove(seat.Id);
             return;

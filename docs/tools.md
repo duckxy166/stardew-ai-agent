@@ -102,7 +102,7 @@ Buildings and animals are paid from the caller's own money and items.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `talk_to` | `name`, *`gift_item`*, *`go`* | Find a villager (travels across maps unless `go=false`), talk, optionally give a gift; reports friendship points before and after and their reaction. A villager who is walking is followed and talked to from any tile next to them, corners included. A fellow farmer's name or nickname (`Seats[].Nicknames`): walks up to them when they are on your map and tells you to use `say`; on another map it fails without saying where they are |
+| `talk_to` | `name`, *`gift_item`*, *`go`* | Find a villager (travels across maps unless `go=false`), talk, optionally give a gift; reports friendship points before and after and their reaction, and whether they have more to say today (only the first talk of a day gives points; it refuses once they have nothing left to say). A villager who is walking is followed and talked to from any tile next to them, corners included. A fellow farmer's name or nickname (`Seats[].Nicknames`): walks up to them when they are on your map and tells you to use `say`; on another map it fails without saying where they are |
 | `bouquet` | `name`, *`go`* | Ask a villager to date you (8 hearts) |
 | `mermaid_pendant` | `name`, *`go`* | Propose to a villager (10 hearts, upgraded house) |
 | `festival` | `action`, *`to`*, *`max`* | On a festival day: `start` talks to Lewis and begins the main event, `leave` leaves the festival (alone it confirms; in co-op every farmer must leave together). In co-op both wait up to a minute of running time for the other farmers, tell them, then cancel the wait with `not_ready`. `eggs` picks up eggs during the Egg Festival's egg hunt (nearest first, until the hunt ends or `max` are picked; `look` shows the eggs as `E`) |
@@ -137,7 +137,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 | Tool | Arguments | What it does |
 |---|---|---|
 | `interact` | *`x`*, *`y`*, *`holding`* | The action button on a tile: doors, objects, machines, NPCs. `holding` holds an item first (load a machine, use a totem, a gift) |
-| `respond` | *`option`* | Answer the open dialogue question |
+| `respond` | *`option`* | Answer the open dialogue question or read on; while a story scene plays, watch it until it asks something or ends |
 | `close_menu` | | Close the open menu; accepts a letter's quest and takes treasure or gift items that fit. On the box that waits for a proposal's answer it withdraws the proposal |
 | `menu` | *`action`*, *`item`*, *`count`*, *`quality`*, *`option`*, *`value`*, *`text`* | Read any open menu, then use it: take or put (chests), choose (mine elevator), amount (send money), type (names), ok or cancel, or click a listed button |
 | `choose_profession` | `option`, *`skill`* | Make a pending profession choice (skill level 5 and 10). Permanent |

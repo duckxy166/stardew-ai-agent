@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using StardewModdingAPI;
@@ -90,8 +91,11 @@ public class AgentRuntime
     public ModConfig Config { get; }
     public IModHelper Helper { get; }
 
-    /// <summary>Heart events this seat plays instead of skipping them, and friendship milestones (NpcStory.cs).</summary>
+    /// <summary>The story scenes this seat is in, and friendship milestones (StoryWatcher.cs).</summary>
     public StoryWatcher Story { get; private set; } = new();
+
+    /// <summary>What villagers said to this farmer today (talk_to). See TalkBook.cs.</summary>
+    public TalkBook Talks { get; } = new();
 
     /// <summary>Stuck/loop detector for this seat's calls: repeated failures, no progress. Hints per day: <c>Guard.HintsToday</c>. See LoopGuard.cs.</summary>
     public LoopGuard Guard { get; private set; }
@@ -123,8 +127,24 @@ public class AgentRuntime
     /// <summary>What the running action took from the other farmers. See <see cref="Perception.TellThefts"/>.</summary>
     public TheftTally Thefts { get; } = new();
 
-    /// <summary>True while an action that lets game time pass is running (or an event plays by itself, see <see cref="StoryWatcher"/>).</summary>
-    public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing;
+    /// <summary>True while an action that lets game time pass is running (or an event plays by itself or fades out, see <see cref="StoryWatcher"/>).</summary>
+    public bool ActionRunning => _actionLane.Current is { Instant: false } || Story.Playing || Story.Closing;
+
+    private volatile bool _inDanger, _waitsForScene;
+    /// <summary>This seat's next action waits until another AI's story scene is over (<see cref="SceneTurn"/>). Set on the seat's own tick.</summary>
+    public bool WaitsForScene => _waitsForScene;
+
+    /// <summary>The seats as <see cref="SceneTurn"/> sees them.</summary>
+    internal static SceneSeat[] SceneSeats() => Players.Slots.Select(s =>
+        new SceneSeat(s.Role == SeatRole.Ai, s.Role == SeatRole.Human, s.Runtime.Story.Holds, s.Runtime._inDanger)).ToArray();
+
+    private void SeeScenes()
+    {
+        _inDanger = Context.IsWorldReady && Game1.currentLocation?.characters.Any(n => n is StardewValley.Monsters.Monster { Health: > 0 }) == true;
+        _waitsForScene = Context.IsWorldReady &&
+                         SceneTurn.Waits(new SceneSeat(Players.Current.Role == SeatRole.Ai, false, Story.Holds, _inDanger), SceneSeats());
+    }
+
     public string? CurrentTool => _actionLane.Current?.Tool.Name;
     /// <summary>The tool whose code runs this moment, in either lane (an instant pay beside a running action); null between steps.</summary>
     public RunningTool Running { get; } = new();
@@ -208,6 +228,7 @@ public class AgentRuntime
         AwakeInBed = StayInBed = false;
         WakeUnheard = false;
         Story = new StoryWatcher();
+        Talks.Clear();
         Sights.Clear();
         Thefts.Clear();
         PendingProfessions.Clear();
@@ -250,6 +271,7 @@ public class AgentRuntime
         NightEvents.Tick(this);
         Sightings.Tick(this);
         SleeperDecides();
+        SeeScenes();
         _actionLane.Tick(_actions);
         _observeLane.Tick(_observations);
     }
@@ -284,6 +306,8 @@ public class AgentRuntime
 
     private void AutoHandleOverlays()
     {
+        // A person at the keyboard watches their own cutscenes, names their own animals and closes their own menus.
+        if (Players.Current.Role == SeatRole.Human) return;
         if (!Context.IsWorldReady && Game1.activeClickableMenu is not StardewValley.Menus.ShippingMenu && Game1.activeClickableMenu is not StardewValley.Menus.LevelUpMenu)
             return;
 
@@ -312,12 +336,11 @@ public class AgentRuntime
             _eventTicks++;
             if (Story.OnEvent(this))
             {
-                // An event the StoryWatcher plays (a hatched egg; heart events with PlayHeartEvents): not skipped, not auto-answered.
+                // An event the StoryWatcher plays (a hatched egg; story scenes unless PlayScenes is off): not skipped, not auto-answered.
             }
             else if (_eventTicks == 90)
             {
-                Log.Add("system", text: $"Skipping cutscene ({Game1.CurrentEvent.id})");
-                Game1.CurrentEvent.skipEvent();
+                Story.Skip(this);
             }
             else if (_eventTicks > 180 && _eventTicks % 60 == 0 && Game1.activeClickableMenu is StardewValley.Menus.DialogueBox db)
             {
@@ -356,7 +379,7 @@ public class AgentRuntime
 
         public void Tick(ConcurrentQueue<PendingCall> queue)
         {
-            if (Current == null && !RunControl.ShouldHold(queue))
+            if (Current == null && !RunControl.ShouldHold(queue) && !WaitsForScene(queue))
                 while (queue.TryDequeue(out var next))
                 {
                     if (next.Answered) // answered while it waited (AnswerQueued, run control): dropped
@@ -374,6 +397,18 @@ public class AgentRuntime
                 Step();
         }
 
+        /// <summary>An agent's next action waits for another farmer's scene; observations and debug ops don't.</summary>
+        private bool WaitsForScene(ConcurrentQueue<PendingCall> queue)
+        {
+            if (!_pausable || !_rt.WaitsForScene) return false;
+            while (queue.TryPeek(out var head))
+            {
+                if (!head.Answered) return head is { FromAgent: true, Instant: false };
+                queue.TryDequeue(out _); // answered while it waited: the one behind it is the next
+            }
+            return false;
+        }
+
         private void Start(PendingCall call)
         {
             Current = call;
@@ -386,10 +421,19 @@ public class AgentRuntime
             _rt.Stats.OnCallStart(call.Tool.Name, call.Instant);
             if (!call.Instant) _rt.Sights.Clear(); // a new action has seen nothing yet, even one refused below
 
-            if (SessionBreaks.Refuse(_rt.Log, call, out var breakMessage)) // after a planned session break, no more actions (#30)
+            // after a planned session break, no more actions (#30), but a story scene is watched and answered to its end first
+            if (!(_rt.Story.Holds && call.Tool.Name == "respond") && SessionBreaks.Refuse(_rt.Log, call, out var breakMessage))
             {
                 _ctx.Fail(breakMessage);
                 Finish();
+                return;
+            }
+
+            // A farmer in a story scene can't act (the game moves it): only watching on or answering makes sense.
+            if (!call.Instant && call.FromAgent && _rt.Story.Holds && call.Tool.Name != "respond")
+            {
+                _ctx.Fail(Reasons.NotReady, _rt.Story.Notice());
+                Finish(held: true);
                 return;
             }
 

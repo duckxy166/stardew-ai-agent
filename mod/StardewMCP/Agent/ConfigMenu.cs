@@ -54,7 +54,7 @@ public static class ConfigMenu
         api.AddSectionTitle(manifest, () => "Time");
         api.AddBoolOption(manifest, () => config.FreezeTimeWhileThinking, v => config.FreezeTimeWhileThinking = v,
             () => "Freeze the world while an AI thinks",
-            () => "On: the clock and everyone stop while any AI is between actions (a slow model costs no game time, but you stand still too). Off: the world keeps running and the AIs have to keep up.");
+            () => "On: the clock and everyone stop while any AI is between actions (a slow model costs no game time). Off, or when you play P1 yourself: the world keeps running and the AIs have to keep up.");
         api.AddNumberOption(manifest, () => config.ThinkTimeoutSeconds, v => config.ThinkTimeoutSeconds = v,
             () => "Thinking timeout (seconds)", () => "An AI that thinks longer than this stops holding the world frozen. 0 = never.", 0, 900, 15);
 

@@ -93,6 +93,8 @@ public static class DebugApi
             Op("perception", PerceptionOp),
             Op("set_display", SetDisplay),
             Op("place_npc", PlaceNpc),
+            Op("play_event", PlayEvent),
+            Op("play_scenes", PlayScenes),
         }.ToDictionary(t => t.Name);
     }
 
@@ -722,6 +724,41 @@ public static class DebugApi
         npc.Halt();
         npc.movementPause = I(a, "seconds", 60) * 1000;
         c.Result = $"{npc.Name} placed at ({x},{y}) on {loc.Name}, held for {I(a, "seconds", 60)} s";
+        yield break;
+    }
+
+    /// <summary>Start a cutscene by its event id, seen before or not, whatever its conditions: {"id": "16", "play": true}. play:
+    /// true plays it to its end, false skips and tells it; without it the config's PlayScenes decides.</summary>
+    private static IEnumerator PlayEvent(JsonElement a, CallContext c)
+    {
+        var id = S(a, "id").Trim();
+        if (id.Length == 0) { c.Fail("id is required (an event id of Data/Events, e.g. \"16\")"); yield break; }
+        if (Game1.eventUp) { c.Fail("An event is up already"); yield break; }
+        if (Game1.activeClickableMenu != null) Game1.exitActiveMenu();
+        Game1.player.eventsSeen.Remove(id);
+        AgentTools.Rt.Story.PlayNext = B(a, "play");
+        if (!Game1.PlayEvent(id, checkPreconditions: false, checkSeen: false))
+        {
+            AgentTools.Rt.Story.PlayNext = null;
+            c.Fail($"No event {id}");
+            yield break;
+        }
+        for (int i = 0; i < 600 && Game1.CurrentEvent?.id != id; i++) yield return null;
+        if (Game1.CurrentEvent?.id != id)
+        {
+            AgentTools.Rt.Story.PlayNext = null; // not for whatever scene comes next
+            c.Fail($"Event {id} did not start");
+            yield break;
+        }
+        c.Result = $"Event {id} started on {Game1.currentLocation?.Name}";
+    }
+
+    /// <summary>Turn PlayScenes on or off for this run, without touching config.json: {"on": false}. A tool's smoke case must not run into a scene.</summary>
+    private static IEnumerator PlayScenes(JsonElement a, CallContext c)
+    {
+        bool on = B(a, "on") ?? true;
+        AgentTools.Rt.Config.PlayScenes = on; // every seat has the same config
+        c.Result = $"Scenes {(on ? "play" : "are skipped and told")}";
         yield break;
     }
 

@@ -38,6 +38,9 @@ public static class WorldClock
         RunControl.Init(config);
     }
 
+    /// <summary>Whether an AI's thinking stops the world in this game: the option, and no person at the keyboard.</summary>
+    public static bool StopsForThinking => SceneTurn.ThinkingStopsTheWorld(_config.FreezeTimeWhileThinking, AgentRuntime.SceneSeats());
+
     /// <summary>Seconds this seat has been thinking, or null when it isn't.</summary>
     public static double? ThinkingSeconds(PlayerSlot slot) =>
         _thinking[slot.Screen].IsRunning ? Math.Round(_thinking[slot.Screen].Elapsed.TotalSeconds, 1) : null;
@@ -50,21 +53,23 @@ public static class WorldClock
         var thinking = Players.Slots.Where(s => IsThinking(s, split)).ToArray();
         ThinkingSeats = thinking.Select(s => s.Id).ToArray();
 
-        bool freeze = _config.FreezeTimeWhileThinking && Context.IsWorldReady && thinking.Length > 0 &&
+        bool freeze = StopsForThinking && Context.IsWorldReady && thinking.Length > 0 &&
                       !Game1.newDay && !NightMenuOpen() && !Players.Slots.Any(s => s.Runtime.WakingUp);
         // Paused / stopped by the operator: let the running actions finish, then stand still whoever is thinking.
         if (RunControl.Holding)
             freeze = Context.IsWorldReady && !Game1.newDay && !NightMenuOpen() && !RunControl.AnyActionRunningAwake;
 
+        // A story scene costs no game time when only AIs play: watching one for a minute would else eat an hour of the day.
+        bool scene = Context.IsWorldReady && !Game1.newDay && SceneTurn.ClockStands(AgentRuntime.SceneSeats());
         if (split)
         {
-            ReleaseClock();
+            if (scene) HoldClock(); else ReleaseClock();
             SetPause(freeze);
         }
         else
         {
             SetPause(false);
-            if (freeze) HoldClock(); else ReleaseClock();
+            if (freeze || scene) HoldClock(); else ReleaseClock();
         }
         Frozen = freeze;
     }
@@ -75,7 +80,7 @@ public static class WorldClock
         // Only a seat an AI has talked to (an MCP call, or its built-in brain) holds the world: a fresh install with
         // nothing connected must not stop the clock on every save.
         // A seat whose client is gone (session ended, answer undeliverable: SeatContact) no longer holds it either.
-        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && slot.Connected && slot.Contact.Attached &&
+        bool candidate = slot.Role == SeatRole.Ai && !slot.Runtime.ActionRunning && !slot.Runtime.WaitsForScene && slot.Connected && slot.Contact.Attached &&
                          (split ? slot.Active : slot.Screen == 0);
         if (!candidate || slot.TimedOut || slot.Released)
         {

@@ -34,7 +34,9 @@ An `ai` seat takes these fields:
 `FreezeTimeWhileThinking` decides what happens while an AI is between actions:
 
 - **on** (default): the whole world (clock, farmers, villagers) stops while any AI thinks, so slow models cost no game time.
-- **off**: the clock keeps running and the AIs keep up as well as they can. The natural choice when you play P1 yourself.
+- **off**: the clock keeps running and the AIs keep up as well as they can.
+
+When you play P1 yourself (`human`), the world always keeps running, whatever this is set to.
 
 ## All settings
 
@@ -52,7 +54,7 @@ An `ai` seat takes these fields:
 | `FarmBatchMinEnergy` | `10` | `water_all`, `harvest_all`, `clear_area`, `till_area` and `plant` area mode stop when energy drops below this (0 = only stop at 0) |
 | `FishingAssist` | `"perfect"` | How `fish` plays the minigame: `"perfect"` keeps the fish inside the bar; `"natural"` presses the button like a player, so it can lose fish |
 | `DefaultProfession` | `0` | Profession picked at bedtime when the AI hasn't chosen one: 0 = left option, 1 = right |
-| `PlayHeartEvents` | `false` | Let heart events (story cutscenes) play and stop at their questions for `respond`, instead of skipping them. Experimental, see [coverage.md](coverage.md) |
+| `PlayScenes` | `true` | Let story scenes (the game's cutscenes) play in front of the AI, which watches with `respond` and answers what they ask. While one plays and only AIs are playing, the clock stands and the other AIs wait for it; with a `human` seat the day goes on. `false`: every scene is skipped, and the AI is told what was said and shown in it. Replaces `PlayHeartEvents` (0.9.3 and older) |
 | `RevealGiftTastes` | `false` | `villagers(name)` shows the game's real gift tastes. Off: a farmer only knows the tastes it found out by gifting |
 | `ThinkBeforeNewTask` | `true` | An AI must call `think` before it starts a different kind of action; until then the action is refused. `false` saves one model call per new task |
 | `RepeatHintAfter` | `3` | Loop guard: add a "try something different" hint when the identical call has failed this many times in a row (0 = off) |

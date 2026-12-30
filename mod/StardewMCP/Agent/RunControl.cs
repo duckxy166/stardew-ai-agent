@@ -44,13 +44,14 @@ public static class RunControl
     /// <summary>New AI calls wait (pause) or are refused (stop_now), and the world is frozen once nothing is running.</summary>
     public static bool Holding => _paused || _stopNow;
 
-    /// <summary>An AI seat has an action running (an action that lets game time pass).</summary>
-    public static bool AnyActionRunning => Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning);
+    /// <summary>An AI seat has an action running (an action that lets game time pass). A story scene does not count: it can take
+    /// minutes and goes on where it stood, so a pause need not wait for its end.</summary>
+    public static bool AnyActionRunning => Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning && !s.Runtime.Story.Holds);
 
     /// <summary>Like <see cref="AnyActionRunning"/> but a farmer asleep in bed doesn't count: go_to_bed runs until morning
     /// and already stands still while held, so counting it would keep a pause from ever freezing the world.</summary>
     public static bool AnyActionRunningAwake =>
-        Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning && s.Runtime.CurrentTool != "go_to_bed");
+        Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning && !s.Runtime.Story.Holds && s.Runtime.CurrentTool != "go_to_bed");
 
     public static void Init(ModConfig config)
     {

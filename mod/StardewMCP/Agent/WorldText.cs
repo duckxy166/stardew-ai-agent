@@ -88,7 +88,7 @@ public static partial class WorldText
     {
         var sb = new StringBuilder();
         if (Game1.eventUp)
-            sb.AppendLine(AgentTools.FestivalLine() ?? "A cutscene/event is playing.");
+            sb.AppendLine(AgentTools.FestivalLine() ?? AgentTools.Rt.Story.Notice());
         switch (Game1.activeClickableMenu)
         {
             case null:

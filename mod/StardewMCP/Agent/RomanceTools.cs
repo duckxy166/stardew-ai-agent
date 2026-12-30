@@ -458,7 +458,7 @@ public static partial class AgentTools
         if (other?.currentLocation == null) { c.Fail($"{label} is not in the world right now."); yield break; }
 
         var item = Romance.Ring;
-        int slot = FindItem(item, it => it is SObject);
+        int slot = FindItem(item, it => it.QualifiedItemId == "(O)801"); // the game makes it a Ring, not an Object
         if (slot < 0) { item = Romance.Pendant; slot = FindItem(item, it => it is SObject); }
         if (slot < 0) { c.Fail($"You need a {Romance.Ring} or a {Romance.Pendant} in your inventory to propose to a player."); yield break; }
 

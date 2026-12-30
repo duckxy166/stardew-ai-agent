@@ -7,282 +7,59 @@ using System.Text.Json;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.TokenizableStrings;
 
 namespace StardewMCP.Agent;
-
-/// <summary>
-/// Story moments of one seat (#9): villager heart events that play out instead of being skipped, and the
-/// friendship milestones the director and story log care about. One per <see cref="AgentRuntime"/>.
-///
-/// Heart events are opt-in (config PlayHeartEvents, default off). When on, an event counts as a heart event if its
-/// key in Data/Events/&lt;map&gt; has a friendship precondition ("f Abigail 750"). Such an event runs with its seat
-/// counted as acting (so the world keeps moving), its dialogue lines go to the log, lines are advanced after a short
-/// pause, and the event stops at every question so the AI answers with respond().
-///
-/// The scene of a hatched egg (<see cref="EventRules.IsHatching"/>) always plays, on any seat and without the option: the game
-/// adds the animal in its naming box, which the AI answers with name(text) (<see cref="Naming"/> has the fallbacks). Every other
-/// event is still skipped by <see cref="AgentRuntime"/> as before.
-/// </summary>
-public class StoryWatcher
-{
-    private const int LineTicks = 150;               // a line stays up this long (2.5 s) before it is advanced
-    private const int MaxPlayTicks = 60 * 60 * 5;    // a heart event that runs longer than 5 minutes is skipped
-    private static readonly int[] Milestones = { 2, 4, 6, 8, 10 };
-
-    private object? _event;
-    private string _eventId = "", _npc = "";
-    private int _hearts, _playTicks, _lineTicks, _questionTicks;
-    private DialogueBox? _box;
-    private string _lastLine = "";
-    private bool _questionLogged;
-    private bool _hatching;
-
-    private readonly Dictionary<string, (int Points, string Status)> _seen = new();
-    private string _seenKey = "";
-    private int _scanTicks;
-
-    /// <summary>A heart event or a hatching is up and this watcher is handling it.</summary>
-    public volatile bool Active;
-
-    /// <summary>The event is running by itself: the seat counts as acting. False while a question or a naming box waits for the AI.</summary>
-    public volatile bool Playing;
-
-    // ------------------------------------------------------------------ events
-
-    /// <summary>
-    /// Called every tick a non-festival event is up. Returns true when it is an event this watcher plays,
-    /// so <see cref="AgentRuntime"/> leaves it alone instead of skipping it.
-    /// </summary>
-    public bool OnEvent(AgentRuntime rt)
-    {
-        var ev = Game1.CurrentEvent;
-        if (!ReferenceEquals(ev, _event))
-        {
-            End(rt, "ended");
-            Begin(rt, ev);
-        }
-        if (!Active) return false;
-        Step(rt);
-        return true;
-    }
-
-    /// <summary>Called every tick no event is up.</summary>
-    public void OnNoEvent(AgentRuntime rt)
-    {
-        End(rt, "ended");
-        _event = null;
-    }
-
-    private void Begin(AgentRuntime rt, Event? ev)
-    {
-        _event = ev;
-        _box = null;
-        _lastLine = "";
-        _playTicks = _lineTicks = _questionTicks = 0;
-        _questionLogged = false;
-        _npc = "";
-        _hatching = EventRules.IsHatching(ev?.eventCommands);
-        if (_hatching)
-        {
-            _eventId = $"{ev!.id}";
-            Active = true;
-            Playing = true;
-            rt.Log.Add("system", text: "An egg hatched: playing the scene until the animal has its name");
-            return;
-        }
-
-        var seat = Players.Current;
-        if (ev == null || !rt.Config.PlayHeartEvents || seat.Role != SeatRole.Ai || !seat.Connected)
-            return;
-        _eventId = $"{ev.id}";
-        var (npc, hearts) = NpcStory.HeartEvent(rt.Helper, Game1.currentLocation, _eventId);
-        if (npc == null) return;
-
-        _npc = npc;
-        _hearts = hearts;
-        Active = true;
-        Playing = true;
-        rt.Log.Add("system", text: $"Playing heart event {_eventId} ({_npc}, {_hearts} hearts) instead of skipping it");
-        NpcStory.Emit(rt.Log, "heart_event_start", $"{Game1.player.Name} is watching a {_npc} heart event",
-            new { eventId = _eventId, villager = _npc, hearts = _hearts });
-    }
-
-    private void End(AgentRuntime rt, string how)
-    {
-        if (!Active) return;
-        Active = false;
-        Playing = false;
-        if (_hatching) return;
-        NpcStory.Emit(rt.Log, "heart_event_end", $"The {_npc} heart event {how}",
-            new { eventId = _eventId, villager = _npc, hearts = _hearts, how });
-    }
-
-    private void Step(AgentRuntime rt)
-    {
-        if (Game1.activeClickableMenu is NamingMenu)
-        {
-            // The AI's choice, like a question; how long it may take is up to Naming, not to the limit below.
-            Playing = false;
-            return;
-        }
-
-        bool frozen = WorldClock.WorldPaused;
-        if (!frozen && ++_playTicks > MaxPlayTicks)
-        {
-            rt.Log.Add("system", text: $"{(_hatching ? "Hatching scene" : "Heart event")} {_eventId} ran for more than 5 minutes: skipping it");
-            Game1.CurrentEvent?.skipEvent();
-            End(rt, "was skipped (too long)");
-            return;
-        }
-
-        if (Game1.activeClickableMenu is not DialogueBox box)
-        {
-            // Cutscene action without a dialogue box: let it run.
-            _box = null;
-            _lastLine = "";
-            _lineTicks = _questionTicks = 0;
-            _questionLogged = false;
-            Playing = true;
-            return;
-        }
-
-        var line = (box.getCurrentString() ?? "").Replace("\n", " ").Replace("^", " ").Trim();
-        if (!ReferenceEquals(box, _box) || line != _lastLine)
-        {
-            _box = box;
-            _lastLine = line;
-            _lineTicks = _questionTicks = 0;
-            _questionLogged = false;
-            var speaker = box.characterDialogue?.speaker?.displayName;
-            rt.Log.Add("story", text: speaker == null ? line : $"{speaker}: {line}", args: new { eventId = _eventId, villager = _npc });
-        }
-
-        if (box.isQuestion && box.responses?.Length > 0)
-        {
-            // A choice in somebody's story: the AI answers with respond(option). The seat is not acting, so the
-            // world freezes while it thinks, like at any other decision.
-            Playing = false;
-            if (!_questionLogged)
-            {
-                _questionLogged = true;
-                var options = string.Join(" | ", box.responses.Select((r, i) => $"{i}) {r.responseText}"));
-                rt.Log.Add("story", text: $"Question: {options}", args: new { eventId = _eventId, villager = _npc });
-            }
-            int limit = rt.Config.ThinkTimeoutSeconds;
-            if (limit > 0 && ++_questionTicks > limit * 60 + 300)
-            {
-                // The AI never answered (stuck or crashed): take the first option so the event can end.
-                rt.Log.Add("system", text: $"No answer to the story question in {limit}s: choosing option 0");
-                _questionTicks = 0;
-                box.selectedResponse = 0;
-                box.receiveLeftClick(0, 0);
-            }
-            return;
-        }
-
-        Playing = true;
-        if (!frozen && !box.transitioning && ++_lineTicks > LineTicks)
-        {
-            _lineTicks = 0;
-            box.receiveLeftClick(0, 0);
-        }
-    }
-
-    /// <summary>
-    /// respond() while an event plays but no dialogue box is up: let it go on until the next line, question or
-    /// naming box appears (or the event ends), instead of failing with "No dialogue is open".
-    /// </summary>
-    public IEnumerator WaitForNext(CallContext c)
-    {
-        for (int i = 0; i < 60 * 120 && Active; i++)
-        {
-            if (Game1.activeClickableMenu is DialogueBox or NamingMenu) break;
-            yield return null;
-        }
-        c.Result = Game1.activeClickableMenu is NamingMenu ? "A naming box is open: answer it with name(text)." : Active ? "The story goes on." : "The event is over.";
-    }
-
-    // ------------------------------------------------------------------ milestones
-
-    /// <summary>Called every tick of the seat's screen; looks at the friendships once a second.</summary>
-    public void Tick(AgentRuntime rt)
-    {
-        if (!Context.IsWorldReady || ++_scanTicks % 60 != 0 || Players.Current.Role != SeatRole.Ai)
-            return;
-        var p = Game1.player;
-        var key = $"{SaveFolder.Name}|{p.UniqueMultiplayerID}";
-        bool baseline = key != _seenKey;   // first look at this save or farmer: remember, report nothing
-        if (baseline)
-        {
-            _seen.Clear();
-            _seenKey = key;
-        }
-        foreach (var kv in p.friendshipData.Pairs)
-        {
-            int points = kv.Value.Points;
-            var status = kv.Value.Status.ToString();
-            if (!baseline && _seen.TryGetValue(kv.Key, out var old))
-                Compare(rt, p, kv.Key, old.Points, old.Status, points, status);
-            _seen[kv.Key] = (points, status);
-        }
-    }
-
-    private static void Compare(AgentRuntime rt, Farmer p, string villager, int oldPoints, string oldStatus, int points, string status)
-    {
-        foreach (int m in Milestones)
-            if (oldPoints / NpcInfo.PointsPerHeart < m && points / NpcInfo.PointsPerHeart >= m)
-                NpcStory.Emit(rt.Log, "friendship_milestone", $"{p.Name} reached {m} hearts with {villager}", new { villager, hearts = m });
-        if (status == oldStatus) return;
-        switch (status)
-        {
-            case "Dating":
-                NpcStory.Emit(rt.Log, "dating_started", $"{p.Name} is now dating {villager}", new { villager });
-                break;
-            case "Engaged":
-                NpcStory.Emit(rt.Log, "proposal", $"{p.Name} got engaged to {villager}", new { villager });
-                break;
-            case "Married":
-                NpcStory.Emit(rt.Log, "wedding", $"{p.Name} married {villager}", new { villager });
-                break;
-        }
-    }
-}
 
 /// <summary>Story events for the director and story log, heart-event lookup and the relationship report for the runner.</summary>
 public static class NpcStory
 {
     /// <summary>
-    /// If event <paramref name="id"/> in the map's Data/Events asset has a friendship precondition ("f NPC points"),
-    /// the villager and the hearts it needs; otherwise (null, 0). Best effort: any failure means "not a heart event".
+    /// What the map's Data/Events asset says of event <paramref name="id"/> (<see cref="EventRules.Scene"/>): one of its scenes or
+    /// not, and for a heart event the villager and the hearts it needs. Best effort: any failure means "not one of its scenes".
     /// </summary>
-    internal static (string? Npc, int Hearts) HeartEvent(IModHelper helper, GameLocation? loc, string id)
+    internal static (bool Known, string? Npc, int Hearts) Scene(GameLocation? loc, string id)
     {
-        if (loc == null || id.Length == 0) return (null, 0);
+        if (loc == null || id.Length == 0) return (false, null, 0);
         try
         {
-            var events = helper.GameContent.Load<Dictionary<string, string>>($"Data/Events/{loc.Name}");
-            foreach (var key in events.Keys)
-            {
-                var parts = key.Split('/');
-                if (parts[0].Trim() != id) continue;
-                foreach (var pre in parts.Skip(1))
-                {
-                    var t = pre.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (t.Length >= 3 && t[0] == "f" && int.TryParse(t[2], out var points))
-                        return (t[1], points / NpcInfo.PointsPerHeart);
-                }
-            }
+            // the game's own lookup: a cabin has the farmhouse's scenes, the new trailer the old one's too
+            if (!loc.TryGetLocationEvents(out _, out var events)) return (false, null, 0);
+            var (known, npc, points) = EventRules.Scene(events.Keys, id);
+            return (known, npc, points / NpcInfo.PointsPerHeart);
         }
         catch (Exception)
         {
-            // No events asset for this map, or an unexpected format: treat as an ordinary cutscene.
+            return (false, null, 0); // no events asset for this map
         }
-        return (null, 0);
+    }
+
+    /// <summary>What <see cref="CutsceneText"/> asks of the game while it reads the script of <paramref name="ev"/>. This seat's screen only.</summary>
+    internal static CutsceneVoice Voice(Event ev)
+    {
+        var me = Game1.player;
+        // The game's own name and gender rules hang on a Dialogue, whoever says it
+        var filler = new Dialogue(null, null, "...");
+        return new CutsceneVoice(
+            NameOf: id => ev.getActorByName(id)?.displayName is { Length: > 0 } shown ? shown : NPC.GetDisplayName(id),
+            Translate: text => TokenParser.ParseText(Game1.content.IsValidTranslationKey(text) ? Game1.content.LoadString(text) : text) ?? "",
+            Fill: text => filler.ReplacePlayerEnteredStrings(filler.checkForSpecialCharacters(Dialogue.applyGenderSwitch(me.Gender, text))),
+            Script: (map, key) =>
+            {
+                if (Game1.currentLocation is { } here && here.Name == map && here.TryGetLocationEvents(out _, out var own) && own.TryGetValue(key, out var mine))
+                    return Event.ParseCommands(mine, me);
+                var asset = $"Data\\Events\\{map}";
+                return Game1.content.DoesAssetExist<Dictionary<string, string>>(asset) &&
+                       Game1.content.Load<Dictionary<string, string>>(asset).TryGetValue(key, out var script)
+                    ? Event.ParseCommands(script, me) : null;
+            },
+            Chosen: id => me.mailReceived.Contains(id) || me.dialogueQuestionsAnswered.Contains(id),
+            ItemName: id => ItemRegistry.GetData(id)?.DisplayName ?? "");
     }
 
     /// <summary>
     /// A story event for the director and story log. Until /api/events (#42) exists it is a log entry:
-    /// kind "event", tool = the event type (heart_event_start, heart_event_end, gift, birthday, friendship_milestone,
+    /// kind "event", tool = the event type (cutscene, heart_event_start, heart_event_end, gift, birthday, friendship_milestone,
     /// bouquet_given, dating_started, proposal, wedding), args = its data.
     /// </summary>
     internal static void Emit(PlayerLog log, string type, string text, object? data = null) =>

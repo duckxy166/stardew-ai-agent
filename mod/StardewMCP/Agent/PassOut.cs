@@ -137,8 +137,9 @@ public static class PassOut
             t.ResetDay();
         }
 
-        // Stop looking once the night starts, so the snapshot stays what the farmer was doing before it.
-        if (!Game1.newDay && Game1.activeClickableMenu is not ShippingMenu)
+        // Stop looking once the night starts, so the snapshot stays what the farmer was doing before it. In co-op the game first
+        // carries a farmer who passes out to its bed, where it waits for the others: that is not going to bed.
+        if (!Game1.newDay && !p.passedOut && !p.FarmerSprite.isPassingOut() && Game1.activeClickableMenu is not ShippingMenu)
             Capture(t, rt, p, day);
     }
 
