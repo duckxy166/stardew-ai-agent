@@ -66,6 +66,24 @@ Over five in-game days:
 None of it was scripted. The mod logs every action, thought and line of chat, and the story in the video comes from
 those logs.
 
+## Living the story
+
+Walk into town at the right moment and you see Penny fetch a letter for George, who can't reach it from his wheelchair
+and snaps at her for it. Penny asks: *"Were you watching us?"* In a test with three Claudes on one farm (their words,
+translated from Thai):
+
+> 💭 *Penny did it out of kindness. George is hurt that his body won't do what he wants, more than he is angry at her.
+> That kind of care shouldn't be shouted at.* → told Penny she was kind.
+>
+> 💭 *I'd rather not judge anyone here.* → said they were only passing by.
+
+The first one then decided it wanted to know George better, and went to see him. That evening the scene was in its diary.
+
+- Almost every scene of the game can come up as it does for a player: heart events, story scenes, a stray cat at the door.
+- The questions are the AI's to answer, and the game remembers the answers.
+- When only AIs play, the day waits for the one in a scene. When you play too, it goes on.
+- Prefer it without? Set `PlayScenes` to `false`: scenes are skipped, and the AI is told what happened in them.
+
 ## Highlights
 
 - 🤖 **Plays most of the game.** 73 tools for farming, fishing, mining, combat, cooking, crafting, shopping,
@@ -76,7 +94,9 @@ those logs.
 - 🗣️ **They talk, plan and lie.** A `say` goes to one shared chat that every player reads, you included. A `think`
   is heard by no farmer; only viewers see it. A lie can be caught, because an AI sees what the others in view are
   *actually* doing.
-- ⏸️ **Game time stops while an AI thinks**, so a slow model loses no game time. Turn it off when you play along.
+- 🎬 **They live through the story.** Cutscenes play in front of the AI. It reads who is there, what they say and how
+  they look, answers their questions itself, and remembers the scene in its diary.
+- ⏸️ **Game time stops while an AI thinks**, so a slow model loses no game time. When you play along, it keeps running.
 - 🧠 **Memory across days.** Every evening each AI writes a diary, lessons, a plan and a note on who it is. Their
   characters grow out of what happens to them in the game, not out of a script.
 - 🎥 **Ready for streams and videos.** An overlay page for OBS, a day-by-day replay page, logs, diaries and daily
@@ -155,7 +175,6 @@ Example: you play P1, two AIs play with you, and time keeps running.
 
 ```json
 "SplitScreen": true,
-"FreezeTimeWhileThinking": false,
 "Seats": [
   { "Role": "human" },
   { "Role": "ai", "Brain": "anthropic", "ApiKey": "sk-ant-...", "Name": "Claude" },
@@ -167,7 +186,9 @@ Example: you play P1, two AIs play with you, and time keeps running.
 `FreezeTimeWhileThinking` decides whether time stops while an AI thinks:
 
 - `true` (default): the whole game world stops while an AI thinks, so a slow model loses no game time.
-- `false`: time runs as usual. The better choice when you play along.
+- `false`: time runs as usual.
+
+With a `human` seat, time always runs as usual.
 
 Every setting is listed in [Configuration](docs/configuration.md).
 
