@@ -1080,7 +1080,7 @@ public static partial class AgentTools
 
     private static IEnumerator Respond(JsonElement a, CallContext c)
     {
-        // A story event plays and asks nothing: watch it until it does, or until it ends (NpcStory.cs).
+        // A story event plays and asks nothing: watch it until it does, or until it ends (StoryWatcher.cs).
         if (Rt.Story.Active && Game1.activeClickableMenu is null or DialogueBox { isQuestion: false }) { yield return Rt.Story.WaitForNext(Rt, c); yield break; }
         if (Game1.activeClickableMenu is not DialogueBox box)
         {

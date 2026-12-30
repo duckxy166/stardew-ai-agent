@@ -91,7 +91,7 @@ public class AgentRuntime
     public ModConfig Config { get; }
     public IModHelper Helper { get; }
 
-    /// <summary>Heart events this seat plays instead of skipping them, and friendship milestones (NpcStory.cs).</summary>
+    /// <summary>The story scenes this seat is in, and friendship milestones (StoryWatcher.cs).</summary>
     public StoryWatcher Story { get; private set; } = new();
 
     /// <summary>What villagers said to this farmer today (talk_to). See TalkBook.cs.</summary>

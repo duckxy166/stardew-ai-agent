@@ -194,7 +194,7 @@ public class ModConfig
 
     /// <summary>
     /// Let story scenes (the game's cutscenes) play out in front of the AI: it watches with respond and answers what the scene
-    /// asks, so the choice is its own. Off: every scene is skipped and told to it afterwards, its questions unanswered. See NpcStory.cs.
+    /// asks, so the choice is its own. Off: every scene is skipped and told to it afterwards, its questions unanswered. See StoryWatcher.cs.
     /// </summary>
     public bool PlayScenes { get; set; } = true;
 
