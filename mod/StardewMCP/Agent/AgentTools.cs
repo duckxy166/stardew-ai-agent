@@ -464,8 +464,9 @@ public static partial class AgentTools
                 var here = P.TilePoint;
                 if (failed is not Point step) break;
                 lastFailedStep = step;
-                // The same step failing twice is a wall, unless a villager stands on it: they step aside in a while.
-                bool villager = VillagerOn(loc, step) != null;
+                // The same step failing twice is a wall, unless a villager stands on it, or half on the farmer's own tile
+                // (Sam in his front door): they step aside in a while.
+                bool villager = (VillagerOn(loc, step) ?? VillagerOn(loc, here)) != null;
                 if (!failedSteps.Add(step) && !villager) break;
 
                 var avoid = new HashSet<Point>(loc.characters.Select(n => n.TilePoint).Where(p => p != target && p != here));
@@ -489,7 +490,7 @@ public static partial class AgentTools
         P.Halt();
         if (P.TilePoint != target && Game1.currentLocation == loc)
         {
-            var blocker = lastFailedStep is Point at ? VillagerOn(loc, at) : BlockingVillager(loc, P.TilePoint);
+            var blocker = lastFailedStep is Point at ? VillagerOn(loc, at) ?? VillagerOn(loc, P.TilePoint) : BlockingVillager(loc, P.TilePoint);
             c.Fail(Reasons.NoPath, $"Could not reach ({target.X},{target.Y}); stopped at ({P.TilePoint.X},{P.TilePoint.Y})." +
                                    (blocker != null ? $" {blocker.displayName} is standing in the way at ({blocker.TilePoint.X},{blocker.TilePoint.Y}): wait a little, then try again."
                                     : lastFailedStep is Point wall ? $" The step onto ({wall.X},{wall.Y}) is blocked: clear what stands there or go another way." : ""));
