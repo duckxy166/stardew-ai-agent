@@ -142,4 +142,16 @@ public class CutsceneTextTests
         Assert.Equal("", CutsceneText.Told("Farm", Array.Empty<string>(), Array.Empty<string>()));
         Assert.Empty(CutsceneText.People(new[] { "none" }, Voice()));
     }
+
+    [Fact]
+    public void AFaceMayComeBackAfterAnotherOne_ARepeatedTrembleMayNot()
+    {
+        var lines = new System.Collections.Generic.List<string>();
+        foreach (var seen in new[] { "(Robin: happy)", "(Robin: sad)", "(Robin: happy)", "(Robin: happy)" }) CutsceneText.AddSight(lines, seen);
+        Assert.Equal(new[] { "(Robin: happy)", "(Robin: sad)", "(Robin: happy)" }, lines);
+
+        lines.Clear();
+        foreach (var seen in new[] { "(The ground trembles)", "(A loud crash)", "(The ground trembles)" }) CutsceneText.AddSight(lines, seen);
+        Assert.Equal(new[] { "(The ground trembles)", "(A loud crash)" }, lines);
+    }
 }

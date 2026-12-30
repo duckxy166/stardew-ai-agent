@@ -379,9 +379,7 @@ public class AgentRuntime
 
         public void Tick(ConcurrentQueue<PendingCall> queue)
         {
-            // an agent's next action waits for another farmer's scene; observations and debug ops don't
-            bool wait = _pausable && _rt.WaitsForScene && queue.TryPeek(out var head) && head is { FromAgent: true, Instant: false, Answered: false };
-            if (Current == null && !wait && !RunControl.ShouldHold(queue))
+            if (Current == null && !RunControl.ShouldHold(queue) && !WaitsForScene(queue))
                 while (queue.TryDequeue(out var next))
                 {
                     if (next.Answered) // answered while it waited (AnswerQueued, run control): dropped
@@ -397,6 +395,18 @@ public class AgentRuntime
                 }
             if (Current != null)
                 Step();
+        }
+
+        /// <summary>An agent's next action waits for another farmer's scene; observations and debug ops don't.</summary>
+        private bool WaitsForScene(ConcurrentQueue<PendingCall> queue)
+        {
+            if (!_pausable || !_rt.WaitsForScene) return false;
+            while (queue.TryPeek(out var head))
+            {
+                if (!head.Answered) return head is { FromAgent: true, Instant: false };
+                queue.TryDequeue(out _); // answered while it waited: the one behind it is the next
+            }
+            return false;
         }
 
         private void Start(PendingCall call)

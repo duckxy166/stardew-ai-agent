@@ -116,10 +116,11 @@ public static class CutsceneText
 
     private static string Listed(IEnumerable<string> lines) => string.Concat(lines.Select(l => "\n      " + l));
 
-    /// <summary>Add what was seen, unless the same was just told (a tremble repeated for each blow).</summary>
+    /// <summary>Add what was seen, unless the same was just told (a tremble repeated for each blow). A face, "(Robin: sad)", may
+    /// come back after another one: only the same twice in a row is left out.</summary>
     public static void AddSight(List<string> lines, string seen)
     {
-        if (!lines.TakeLast(3).Contains(seen)) lines.Add(seen);
+        if (!lines.TakeLast(seen.Contains(": ") ? 1 : 3).Contains(seen)) lines.Add(seen);
     }
 
     // ------------------------------------------------------------------ one line of dialogue

@@ -744,7 +744,12 @@ public static class DebugApi
             yield break;
         }
         for (int i = 0; i < 600 && Game1.CurrentEvent?.id != id; i++) yield return null;
-        if (Game1.CurrentEvent?.id != id) { c.Fail($"Event {id} did not start"); yield break; }
+        if (Game1.CurrentEvent?.id != id)
+        {
+            AgentTools.Rt.Story.PlayNext = null; // not for whatever scene comes next
+            c.Fail($"Event {id} did not start");
+            yield break;
+        }
         c.Result = $"Event {id} started on {Game1.currentLocation?.Name}";
     }
 

@@ -261,7 +261,7 @@ public class StoryWatcher
         _hatching && Active ? "An egg is hatching in front of you: respond watches on until the animal needs its name."
         : Active ? $"A story scene (cutscene){With} is playing in front of you. You are in it and can't walk away: respond watches on until it asks you something or ends."
         : Closing ? "The story scene (cutscene) in front of you is over and fades out: you can go on."
-        : "A story scene (cutscene) is taking place in front of you. What was said and shown in it comes with your next result.";
+        : "A story scene (cutscene) is taking place in front of you. What was said and shown in it is told to you when it is over.";
 
     private static void Tell(AgentRuntime rt, string? who, string told)
     {

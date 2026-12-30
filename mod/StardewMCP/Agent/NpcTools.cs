@@ -519,7 +519,7 @@ public static partial class AgentTools
         {
             if (!f.TalkedToToday || NpcInfo.ByName(npc.Name) is not { } them) return null;
             if (!NpcInfo.MoreToSay(P, them)) return NothingMore(npc.DisplayName);
-            return Rt.Talks.Repeats(AgentLog.FarmDay, npc.Name, npc.Location)
+            return Rt.Talks.Repeats(AgentLog.FarmDay, npc.Name, npc.Location) && !NpcInfo.NewTopic(P, them)
                 ? $"{npc.DisplayName} only repeats the same words there today. They may say something else at another place, or tomorrow."
                 : null;
         }
@@ -543,7 +543,7 @@ public static partial class AgentTools
     {
         var pile = npc.CurrentDialogue;
         bool here = pile.Count > 0 && pile.Peek().removeOnNextMove; // a line for this very place: it comes again until they move on
-        if (here && Rt.Talks.Hear(AgentLog.FarmDay, npc.Name, Loc.Name, line)) return " They said the same before: that is all from them here today.";
+        if (here && Rt.Talks.Hear(AgentLog.FarmDay, npc.Name, Loc.NameOrUniqueName, line)) return " They said the same before: that is all from them here today.";
         bool unfinished = TalkBook.MoreInAnotherTalk(said.isCurrentStringContinuedOnNextScreen, said.dialogues.Skip(said.currentDialogueIndex + 1).Select(d => d.Text));
         if (unfinished) here = false;
         else if (!here && pile.Count <= 1 && !NpcInfo.NewTopic(P, npc)) return " That is all they have to say today, once you have read it to the end.";

@@ -1096,17 +1096,20 @@ public static partial class AgentTools
             c.Fail($"This is a question; pass option 0-{(box.responses?.Length ?? 1) - 1}.");
             yield break;
         }
-        if (question) Rt.Story.Answered(Rt, box.responses![option].responseText);
+        var answer = question ? box.responses![option].responseText : null;
+        bool clicked = false;
         for (int i = 0; i < 40; i++)
         {
             if (Game1.activeClickableMenu != box) break;
             if (!box.transitioning)
             {
                 if (question) box.selectedResponse = option;
+                if (answer != null && !clicked) Rt.Story.Answered(Rt, answer); // a box still opening takes no answer yet
+                clicked = true;
                 box.receiveLeftClick(0, 0);
             }
             yield return Ticks(10);
-            if (Game1.activeClickableMenu != box || box.getCurrentString() != startText || (question && box.transitioning)) break;
+            if (Game1.activeClickableMenu != box || box.getCurrentString() != startText || (question && clicked && box.transitioning)) break;
         }
         // an answered box still shows its options while it folds up: wait for that, or the answer looks as if it did not count
         for (int i = 0; i < 120 && question && Game1.activeClickableMenu == box && box.transitioning; i++) yield return null;
