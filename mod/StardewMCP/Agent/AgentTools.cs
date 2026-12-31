@@ -871,9 +871,10 @@ public static partial class AgentTools
     /// Wait until a felled trunk has hit the ground (it breaks into its wood four tiles to the side) and walk up to the drops
     /// that don't reach the farmer by themselves. Only what fell since <paramref name="lyingBefore"/>, only what the bag has room
     /// for, and never onto a warp. <paramref name="felled"/> gets every one of them, so the result can name what is left.
-    /// A shaken bush drops around itself the same way (no <paramref name="tree"/> to wait for).
+    /// For a shaken bush there is no <paramref name="tree"/> to wait for and <paramref name="felled"/> is complete already (no
+    /// <paramref name="lyingBefore"/>).
     /// </summary>
-    private static IEnumerator CollectFelled(GameLocation loc, Point stump, TerrainFeature? tree, HashSet<Debris> lyingBefore, HashSet<Debris> felled)
+    private static IEnumerator CollectFelled(GameLocation loc, Point stump, TerrainFeature? tree, HashSet<Debris>? lyingBefore, HashSet<Debris> felled)
     {
         for (int i = 0; i < 300 && Falling(tree) && Loc == loc; i += WorldClock.Frozen ? 0 : 1) yield return null;
         for (int i = 0; i < 50; i += WorldClock.Frozen ? 0 : 1) yield return null; // the drops bounce before they lie still or fly to the farmer
@@ -883,8 +884,8 @@ public static partial class AgentTools
         {
             if (Loc != loc || Game1.isWarping || Game1.activeClickableMenu != null) yield break;
             foreach (var deb in loc.debris)
-                if (!lyingBefore.Contains(deb) && WorldText.DroppedItem(deb) != null && WalkMath.Steps(TileOf(deb), stump) <= 10) felled.Add(deb);
-            var lying = loc.debris.Where(d => felled.Contains(d) && !lyingBefore.Contains(d) && !stoodBy.Contains(d)
+                if (lyingBefore?.Contains(deb) == false && WorldText.DroppedItem(deb) != null && WalkMath.Steps(TileOf(deb), stump) <= 10) felled.Add(deb);
+            var lying = loc.debris.Where(d => felled.Contains(d) && lyingBefore?.Contains(d) != true && !stoodBy.Contains(d)
                                               && d.player.Value == null && CanTake(P, d)).ToList();
             var me = P.TilePoint;
             stoodBy.UnionWith(lying.Where(d => DropSweep.InReach(me, TileOf(d)))); // they fly in by themselves
@@ -1024,10 +1025,9 @@ public static partial class AgentTools
     /// After a bush is shaken: wait for what fell, walk up to what lies out of reach and say where it went. Drops bounce for 0.6 s
     /// before they fly to a farmer, so an answer given at once left the AI guessing whether it had the berries.
     /// </summary>
-    private static IEnumerator CollectShaken(GameLocation loc, Point bush, string fruit, HashSet<Debris> lyingBefore, CallContext c)
+    private static IEnumerator CollectShaken(GameLocation loc, Point bush, string fruit, HashSet<Debris> fell, CallContext c)
     {
-        var fell = new HashSet<Debris>();
-        yield return CollectFelled(loc, bush, null, lyingBefore, fell);
+        yield return CollectFelled(loc, bush, null, null, fell);
         for (int i = 0; i < 120 && Loc == loc && loc.debris.Any(d => fell.Contains(d) && CanTake(P, d)); i += WorldClock.Frozen ? 0 : 1) yield return null;
         var ground = LeftOnGround(loc, new List<Point>(), fell);
         c.Result = $"{fruit} fell from the bush. " + (ground.Length > 0 ? ground : "Nothing is left on the ground.");
@@ -1061,11 +1061,17 @@ public static partial class AgentTools
         var bush = atTile ? BushAt(Loc, t) : null;
         var fruit = bush != null && !bush.townBush.Value && bush.readyForHarvest() && bush.inBloom() && bush.GetShakeOffItem() is { } drop
             ? ItemRegistry.GetData(drop)?.DisplayName ?? drop : null;
-        var lyingBefore = new HashSet<Debris>(Loc.debris);
+        var fell = new HashSet<Debris>();
 
         string what;
         if (atTile)
+        {
+            var lyingBefore = new HashSet<Debris>(Loc.debris);
             what = PressAction(t) ? $"Interacted with ({t.X},{t.Y})" : $"Nothing happened at ({t.X},{t.Y})";
+            // Berries fall within the press itself, so what another farmer drops nearby later is never counted. (A Golden Walnut may
+            // come a moment later, but it flies to the farmer from anywhere.)
+            if (fruit != null) fell.UnionWith(Loc.debris.Where(d => !lyingBefore.Contains(d) && WorldText.DroppedItem(d) != null));
+        }
         else if (P.ActiveObject is { } obj and not StardewValley.Objects.Furniture && obj.performUseAction(Loc))
         {
             // Secret notes and journal scraps open a letter but stay in the pack (#55); other usable items are consumed.
@@ -1088,7 +1094,7 @@ public static partial class AgentTools
 
         if (slot >= 0 && atTile) what += $" holding {held}";
         var shaken = new CallContext();
-        if (fruit != null && Loc == startLoc && !bush!.readyForHarvest()) yield return CollectShaken(Loc, t, fruit, lyingBefore, shaken);
+        if (fruit != null && Loc == startLoc && !bush!.readyForHarvest()) yield return CollectShaken(Loc, t, fruit, fell, shaken);
         else if (bush != null && fruit == null) shaken.Result = "There is nothing on this bush to shake off now.";
         var now = atTile && Loc == startLoc ? WorldText.Describe(Loc, t.X, t.Y).label : was;
         var changed = now != was ? $" Now: {now ?? "empty"}." : "";
