@@ -136,7 +136,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `interact` | *`x`*, *`y`*, *`holding`* | The action button on a tile: doors, objects, machines, NPCs. `holding` holds an item first (load a machine, use a totem, a gift) |
+| `interact` | *`x`*, *`y`*, *`holding`* | The action button on a tile: doors, objects, machines, NPCs, bushes (berries that fall are picked up, and the result says what is left on the ground). `holding` holds an item first (load a machine, use a totem, a gift) |
 | `respond` | *`option`* | Answer the open dialogue question or read on; while a story scene plays, watch it until it asks something or ends |
 | `close_menu` | | Close the open menu; accepts a letter's quest and takes treasure or gift items that fit. On the box that waits for a proposal's answer it withdraws the proposal |
 | `menu` | *`action`*, *`item`*, *`count`*, *`quality`*, *`option`*, *`value`*, *`text`* | Read any open menu, then use it: take or put (chests), choose (mine elevator), amount (send money), type (names), claim (a prize for a Prize Ticket at the Mayor's prize machine), ok or cancel, or click a listed button |
