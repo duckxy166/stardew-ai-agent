@@ -390,17 +390,19 @@ public static partial class AgentTools
         bool Busy() => m.gettingReward || m.movingRewardTrack || m.pressedButtonTimer > 0f;
         for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++) yield return null;
 
-        int tickets = PrizeTickets;
-        if (tickets == 0) { c.Fail(Reasons.NoItem, "You carry no Prize Ticket; each prize costs one."); yield break; }
+        if (PrizeTickets == 0) { c.Fail(Reasons.NoItem, "You carry no Prize Ticket; each prize costs one."); yield break; }
         if (m.currentPrizeTrack.FirstOrDefault() is not { } prize) { c.Fail("The machine shows no prize."); yield break; }
         var label = $"{prize.DisplayName} x{prize.Stack}";
         // The game would drop the prize on the floor.
         if (!P.couldInventoryAcceptThisItem(prize)) { c.Fail(Reasons.InventoryFull, $"Your inventory has no room for {label}; free a slot first."); yield break; }
 
+        // The machine's own count of prizes given: a ticket or an item another farmer gives meanwhile must not change the verdict.
+        uint claimed = Game1.stats.Get("ticketPrizesClaimed");
         Click(m, m.mainButton);
         for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++) yield return null;
-        if (PrizeTickets >= tickets) { c.Fail("The machine gave no prize; your ticket was not used."); yield break; }
-        c.Result = $"Claimed {label} for one Prize Ticket.";
+        if (Game1.stats.Get("ticketPrizesClaimed") == claimed) { c.Fail("The machine gave no prize; your ticket was not used."); yield break; }
+        c.Result = $"Claimed {label} for one Prize Ticket." +
+                   (Loc.debris.Any(d => d.item == prize) ? " Your inventory was full by then: it fell at your feet." : "");
     }
 
     // ------------------------------------------------------------------ text entry
