@@ -73,7 +73,7 @@ Read from the game's own data, costs no game time.
 | `wardrobe` ⚡ | | What you wear and the clothes you carry |
 | `eat` | `item` | Eat or drink something |
 | `trash` | `item`, *`quantity`*, *`quality`*, *`confirm`* | Throw items away (never tools; valuables need `confirm`) |
-| `crack_geode` | *`item`*, *`quantity`* | Clint cracks geodes for 25g each |
+| `crack_geode` | *`item`*, *`quantity`* | Clint cracks geodes and Mystery Boxes for 25g each |
 
 ## Shops and money
 
@@ -139,7 +139,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 | `interact` | *`x`*, *`y`*, *`holding`* | The action button on a tile: doors, objects, machines, NPCs. `holding` holds an item first (load a machine, use a totem, a gift) |
 | `respond` | *`option`* | Answer the open dialogue question or read on; while a story scene plays, watch it until it asks something or ends |
 | `close_menu` | | Close the open menu; accepts a letter's quest and takes treasure or gift items that fit. On the box that waits for a proposal's answer it withdraws the proposal |
-| `menu` | *`action`*, *`item`*, *`count`*, *`quality`*, *`option`*, *`value`*, *`text`* | Read any open menu, then use it: take or put (chests), choose (mine elevator), amount (send money), type (names), ok or cancel, or click a listed button |
+| `menu` | *`action`*, *`item`*, *`count`*, *`quality`*, *`option`*, *`value`*, *`text`* | Read any open menu, then use it: take or put (chests), choose (mine elevator), amount (send money), type (names), claim (a prize for a Prize Ticket at the Mayor's prize machine), ok or cancel, or click a listed button |
 | `choose_profession` | `option`, *`skill`* | Make a pending profession choice (skill level 5 and 10). Permanent |
 
 ## Time, sleep and memory

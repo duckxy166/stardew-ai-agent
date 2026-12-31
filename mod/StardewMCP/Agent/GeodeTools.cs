@@ -10,7 +10,7 @@ using StardewValley;
 namespace StardewMCP.Agent;
 
 /// <summary>
-/// crack_geode: Clint at the Blacksmith breaks geodes open for 25g each. The tool pays and draws the treasure with the
+/// crack_geode: Clint at the Blacksmith breaks geodes and Mystery Boxes open for 25g each. The tool pays and draws the treasure with the
 /// game's own Utility.getTreasureFromGeode (what the geode menu uses), so the odds are the game's. It does not click through
 /// the GeodeMenu; the menu's animation and sound are skipped.
 /// </summary>
@@ -18,18 +18,16 @@ public static partial class AgentTools
 {
     private const int GeodeFee = 25;
 
-    /// <summary>Qualified ids of what Clint opens: Geode, Frozen Geode, Magma Geode, Omni Geode, Artifact Trove, Golden Coconut.</summary>
-    private static readonly string[] GeodeIds = { "(O)535", "(O)536", "(O)537", "(O)749", "(O)275", "(O)791" };
-
-    private static bool IsGeode(Item it) => GeodeIds.Contains(it.QualifiedItemId);
+    /// <summary>What Clint opens, by the geode menu's own check: geodes, Artifact Trove, Golden Coconut, Mystery Boxes and geodes other mods add.</summary>
+    private static bool IsGeode(Item it) => Utility.IsGeode(it);
 
     private static List<ToolDef> GeodeToolDefs() => new()
     {
         new()
         {
             Name = "crack_geode",
-            Description = $"Have Clint crack geodes open ({GeodeFee}g each). Go to the Blacksmith (travel_to, check his opening hours) first. " +
-                          "item: Geode, Frozen Geode, Magma Geode, Omni Geode, Artifact Trove or Golden Coconut; leave it empty to list the geodes you carry. " +
+            Description = $"Have Clint crack geodes and Mystery Boxes open ({GeodeFee}g each). Go to the Blacksmith (travel_to, check his opening hours) first. " +
+                          "item: Geode, Frozen Geode, Magma Geode, Omni Geode, Artifact Trove, Golden Coconut, Mystery Box or Golden Mystery Box; leave it empty to list the geodes you carry. " +
                           "quantity: how many (default 1). The result lists what came out. Artifacts, minerals and gems belong in the Museum (Gunther), one of each kind, before you sell them.",
             Schema = Obj(new
             {
@@ -85,11 +83,11 @@ public static partial class AgentTools
             if (slot < 0) { why = $"no more {label}"; break; }
             if (P.Money < GeodeFee) { why = $"not enough money (Clint charges {GeodeFee}g each)"; break; }
             var stack = P.Items[slot];
-            // The treasure comes from the game's table; the roll depends on the geodes-cracked counter.
+            // The geode menu's own room rule, checked before the roll: a roll can already use up the save's one sure Book of Mysteries.
+            if (P.freeSpotsInInventory() == 0 && stack.Stack > 1) { why = "your inventory is full"; break; }
+            // The treasure comes from the game's table; the roll depends on the counters below.
             Item? treasure = Utility.getTreasureFromGeode(stack.getOne());
             if (treasure == null) { why = "the geode gave nothing"; break; }
-            // Check the room before the geode and the money are spent.
-            if (!P.couldInventoryAcceptThisItem(treasure)) { why = "your inventory is full"; break; }
 
             P.Money -= GeodeFee;
             paid += GeodeFee;
@@ -97,8 +95,9 @@ public static partial class AgentTools
             if (stack.Stack <= 0) P.removeItemFromInventory(stack);
             P.addItemToInventoryBool(treasure);
             cracked++;
-            // The counter seeds the next roll: without it every geode in this call would give the same thing.
+            // The counters seed the next roll (Mystery Boxes have their own): without them every geode in this call would give the same thing.
             if (!CountGeodeCracked()) countWorks = false;
+            if (qid is "(O)MysteryBox" or "(O)GoldenMysteryBox") Game1.stats.Increment("MysteryBoxesOpened");
 
             found.Add((treasure.DisplayName, Math.Max(1, treasure.Stack)));
             if (MuseumKind(treasure) is { } kind)

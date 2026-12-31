@@ -21,14 +21,14 @@ public static partial class AgentTools
     private static ToolDef MenuTool() => new()
     {
         Name = "menu",
-        Description = "Read or use the open menu: chests, fridge, shipping bin, fishing treasure, mine elevator, jukebox, number and name entry, and any other menu by its buttons. " +
+        Description = "Read or use the open menu: chests, fridge, shipping bin, fishing treasure, mine elevator, jukebox, number and name entry, the prize machine, and any other menu by its buttons. " +
                       "menu() shows what it holds and which actions work (game time stays frozen). menu(action=...) clicks it like a player: " +
                       "take / put an item between it and your inventory (count: default the whole stack; quality: only that quality), choose an option (a mine floor, a song), " +
-                      "amount types a number and presses OK (e.g. money to send), type enters a name and presses OK, ok, cancel, " +
+                      "amount types a number and presses OK (e.g. money to send), type enters a name and presses OK, claim trades one Prize Ticket for the next prize, ok, cancel, " +
                       "click presses a button that menu() lists by its label.",
         Schema = Obj(new
         {
-            action = new { type = "string", @enum = new[] { "take", "put", "choose", "amount", "type", "ok", "cancel", "click" }, description = "Omit to read the menu" },
+            action = new { type = "string", @enum = new[] { "take", "put", "choose", "amount", "type", "claim", "ok", "cancel", "click" }, description = "Omit to read the menu" },
             item = Str("take/put: item name"),
             count = Int("take/put: how many (default: the whole stack)"),
             quality = Str("take/put: only this quality: normal, silver, gold or iridium"),
@@ -57,6 +57,7 @@ public static partial class AgentTools
             ("choose", ChooseFromListMenu m) => ChooseFromList(m, a, c),
             ("amount", NumberSelectionMenu m) => Amount(m, a, c),
             ("type", NamingMenu m) => TypeName(m, a, c),
+            ("claim", PrizeTicketMenu m) => ClaimPrize(m, c),
             ("ok", _) => PressOk(menu, c),
             ("cancel", _) => Cancel(menu, c),
             ("click", _) => ClickLabel(menu, a, c),
@@ -105,6 +106,13 @@ public static partial class AgentTools
             case NamingMenu m:
                 sb.AppendLine($"\"{m.title}\" The name box says \"{m.textBox.Text}\"");
                 break;
+            case PrizeTicketMenu m:
+                sb.AppendLine($"Prize Tickets you carry: {PrizeTickets} (one per prize). Next prize: {Names(m.currentPrizeTrack.Take(1))}. " +
+                              $"After that, in order: {Names(m.currentPrizeTrack.Skip(1))}");
+                break;
+            case GeodeMenu:
+                sb.AppendLine($"Clint can open: {Names(P.Items.Where(i => i != null && IsGeode(i)))}. Use crack_geode(item, quantity), not this menu.");
+                break;
             default:
                 var buttons = Buttons(menu).Select(b => b.text).Distinct().ToList();
                 sb.AppendLine($"Buttons: {(buttons.Count > 0 ? string.Join(", ", buttons) : "none with a label")}");
@@ -130,6 +138,7 @@ public static partial class AgentTools
             ChooseFromListMenu => "Jukebox",
             NumberSelectionMenu => "Number entry",
             NamingMenu => "Naming",
+            PrizeTicketMenu => "Prize machine",
             _ => null
         };
         var type = menu.GetType().Name;
@@ -144,6 +153,8 @@ public static partial class AgentTools
             MineElevatorMenu or ChooseFromListMenu => new[] { "choose(option)" },
             NumberSelectionMenu => new[] { "amount(value)" },
             NamingMenu => new[] { "type(text)" },
+            PrizeTicketMenu => new[] { "claim" },
+            GeodeMenu => Array.Empty<string>(),
             _ => new[] { "click(option)" }
         };
         var ok = menu is NamingMenu || Field(menu, "okButton") != null ? "ok" : "";
@@ -364,6 +375,32 @@ public static partial class AgentTools
         Click(m, m.okButton);
         yield return Ticks(10);
         c.Result = $"Chose {labels[target]}.";
+    }
+
+    // ------------------------------------------------------------------ prize machine
+
+    private static int PrizeTickets => P.Items.CountId("PrizeTicket");
+
+    /// <summary>
+    /// Press the machine's button; the menu hands over the prize and takes the ticket itself about 2 seconds later, then
+    /// moves the next prize up. Waits for both, since the button is dead until then.
+    /// </summary>
+    private static IEnumerator ClaimPrize(PrizeTicketMenu m, CallContext c)
+    {
+        bool Busy() => m.gettingReward || m.movingRewardTrack || m.pressedButtonTimer > 0f;
+        for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++) yield return null;
+
+        int tickets = PrizeTickets;
+        if (tickets == 0) { c.Fail(Reasons.NoItem, "You carry no Prize Ticket; each prize costs one."); yield break; }
+        if (m.currentPrizeTrack.FirstOrDefault() is not { } prize) { c.Fail("The machine shows no prize."); yield break; }
+        var label = $"{prize.DisplayName} x{prize.Stack}";
+        // The game would drop the prize on the floor.
+        if (!P.couldInventoryAcceptThisItem(prize)) { c.Fail(Reasons.InventoryFull, $"Your inventory has no room for {label}; free a slot first."); yield break; }
+
+        Click(m, m.mainButton);
+        for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++) yield return null;
+        if (PrizeTickets >= tickets) { c.Fail("The machine gave no prize; your ticket was not used."); yield break; }
+        c.Result = $"Claimed {label} for one Prize Ticket.";
     }
 
     // ------------------------------------------------------------------ text entry
