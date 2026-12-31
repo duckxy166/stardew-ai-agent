@@ -398,11 +398,18 @@ public static partial class AgentTools
 
         // The machine's own count of prizes given: a ticket or an item another farmer gives meanwhile must not change the verdict.
         uint claimed = Game1.stats.Get("ticketPrizesClaimed");
+        int had = Snapshot().GetValueOrDefault(prize.DisplayName);
+        bool fell = false; // looked at every tick: a farmer standing near picks it up within a second
         Click(m, m.mainButton);
-        for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++) yield return null;
+        for (int i = 0; i < 600 && Busy() && Game1.activeClickableMenu == m; i++)
+        {
+            yield return null;
+            fell |= Loc.debris.Any(d => d.item == prize);
+        }
         if (Game1.stats.Get("ticketPrizesClaimed") == claimed) { c.Fail("The machine gave no prize; your ticket was not used."); yield break; }
-        c.Result = $"Claimed {label} for one Prize Ticket." +
-                   (Loc.debris.Any(d => d.item == prize) ? " Your inventory was full by then: it fell at your feet." : "");
+        c.Result = $"Claimed {label} for one Prize Ticket.";
+        if (fell && Snapshot().GetValueOrDefault(prize.DisplayName) <= had)
+            c.Result += " Your inventory was full by then: it fell at your feet" + (Loc.debris.Any(d => d.item == prize) ? "." : " and another farmer picked it up.");
     }
 
     // ------------------------------------------------------------------ text entry

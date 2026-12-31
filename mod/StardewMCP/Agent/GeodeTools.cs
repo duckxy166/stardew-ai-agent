@@ -86,7 +86,7 @@ public static partial class AgentTools
             // The geode menu's own room rule, checked before the roll: a roll can already use up the save's one sure Book of Mysteries.
             if (P.freeSpotsInInventory() == 0 && stack.Stack > 1) { why = "your inventory is full"; break; }
             // The treasure comes from the game's table; the roll depends on the counters below.
-            Item? treasure = Utility.getTreasureFromGeode(stack.getOne());
+            Item? treasure = GeodeTreasure(stack.getOne());
             if (treasure == null) { why = "the geode gave nothing"; break; }
 
             P.Money -= GeodeFee;
@@ -94,6 +94,7 @@ public static partial class AgentTools
             stack.Stack--;
             if (stack.Stack <= 0) P.removeItemFromInventory(stack);
             P.addItemToInventoryBool(treasure);
+            if (treasure.QualifiedItemId == GoldenWalnut) Game1.netWorldState.Value.GoldenCoconutCracked = true;
             cracked++;
             // The counters seed the next roll (Mystery Boxes have their own): without them every geode in this call would give the same thing.
             if (!CountGeodeCracked()) countWorks = false;
@@ -119,6 +120,21 @@ public static partial class AgentTools
         if (!countWorks && cracked > 1) sb.Append(" Note: the geodes-cracked counter could not be advanced, so the finds may repeat.");
         sb.Append($" {P.Money}g left.");
         c.Result = sb.ToString();
+    }
+
+    private const string GoldenWalnut = "(O)73";
+
+    /// <summary>
+    /// The game's roll with the two exceptions the geode menu makes: the farm's first Golden Coconut holds a Golden Walnut (unless
+    /// someone at the menu is opening it right now), and until a farmer has found any mineral or artifact, only an Artifact Trove gives an artifact: other geodes give stone instead.
+    /// </summary>
+    private static Item? GeodeTreasure(Item geode)
+    {
+        if (geode.QualifiedItemId == "(O)791" && !Game1.netWorldState.Value.GoldenCoconutCracked && !P.team.goldenCoconutMutex.IsLocked())
+            return ItemRegistry.Create(GoldenWalnut);
+        var treasure = Utility.getTreasureFromGeode(geode);
+        bool tooEarly = geode.QualifiedItemId != "(O)275" && treasure is StardewValley.Object { Type: "Arch" } && !P.hasOrWillReceiveMail("artifactFound");
+        return tooEarly ? ItemRegistry.Create("(O)390", 5) : treasure;
     }
 
     /// <summary>"artifact", "mineral" or "gem" for finds the Museum collects, else null.</summary>
