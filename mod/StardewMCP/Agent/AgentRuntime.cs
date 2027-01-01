@@ -515,7 +515,7 @@ public class AgentRuntime
                 return;
             }
 
-            if (Current!.Tool.Name != "go_to_bed" && CallStartDay > 0 && Context.IsWorldReady &&
+            if (Current!.Tool.Name != "go_to_bed" && !_rt.SleepsOn && CallStartDay > 0 && Context.IsWorldReady &&
                 Game1.Date.TotalDays > CallStartDay && Game1.activeClickableMenu == null && !Game1.fadeToBlack && !Game1.newDay)
             {
                 _rt.Log.Add("system", text: $"Passed out / new day: farm day {AgentLog.FarmDay}");

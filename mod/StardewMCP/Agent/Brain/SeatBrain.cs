@@ -129,6 +129,7 @@ public sealed class SeatBrain
         int idle = 0;
         bool dayDone = false;
         bool nightAsks = false; // the night waits for a profession choice: the date has changed, the day's conversation goes on
+        bool NightWaits() => nightAsks && _slot.Runtime.NightNeedsAI; // not once the night has gone on without the answer
         string? lastThink = null;
         var lastResults = new Queue<string>();
         int hardCap = Math.Max(60_000, _cfg.SessionBreakResultChars * 2);
@@ -140,7 +141,7 @@ public sealed class SeatBrain
                 Status = "paused";
                 await Task.Delay(500, ct);
             }
-            if (Day != day && !nightAsks)
+            if (Day != day && !NightWaits())
             {
                 Status = "the day ended";
                 return true;
@@ -166,7 +167,7 @@ public sealed class SeatBrain
 
             if (resp.ToolCalls.Count == 0)
             {
-                if (State?.InBed == true && !nightAsks)
+                if (State?.InBed == true && !NightWaits())
                 {
                     Status = "in bed";
                     return true;
@@ -177,7 +178,7 @@ public sealed class SeatBrain
                     Status = "idle (released)";
                     return true;
                 }
-                messages.Add(ChatMessage.User(nightAsks ? Prompts.NightNudge : Prompts.Nudge(Time, false)));
+                messages.Add(ChatMessage.User(NightWaits() ? Prompts.NightNudge : Prompts.Nudge(Time, false)));
                 continue;
             }
             idle = 0;

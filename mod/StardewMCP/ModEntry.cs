@@ -189,6 +189,7 @@ public class ModEntry : Mod
         if (!Context.IsWorldReady || SaveGame.IsProcessing || Game1.activeClickableMenu is not (StardewValley.Menus.SaveGameMenu or StardewValley.Menus.ShippingMenu))
             return;
         var seat = Players.Current;
+        seat.OnTick(); // still in the game: a seat that is not Active drops out of /api/state
         ReplyDeadline.Tick(seat.Runtime);
         if (seat.Screen != 0) return;
         GameThread.Host.Drain();
