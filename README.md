@@ -172,7 +172,7 @@ With Generic Mod Config Menu you can change the settings in the game: title scre
    | `Brain` | Models | Get a key / endpoint |
    |---|---|---|
    | `anthropic` | `claude-haiku-5-5` (default), `claude-sonnet-5-5`, ... | [console.anthropic.com](https://console.anthropic.com) |
-   | `openai` | `gpt-5-mini` (default), `gpt-5`, ... | [platform.openai.com](https://platform.openai.com), or any other server with the OpenAI format through a `BaseUrl`, such as OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1`, no key needed), LM Studio |
+   | `openai` | `gpt-5.4-mini` (default); [not every newer GPT works](docs/configuration.md#openai-models) | [platform.openai.com](https://platform.openai.com), or any other server with the OpenAI format through a `BaseUrl`, such as OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1`, no key needed), LM Studio |
    | `gemini` | `gemini-3.8-flash` (default), ... | [aistudio.google.com](https://aistudio.google.com) |
    | `none` | | No built-in AI: an MCP app drives this seat instead |
 
@@ -242,9 +242,10 @@ again to continue. To stop at the end of the day, or for other run controls, see
 ## Good to know
 
 - **Cost.** Every time the AI does one thing, the mod calls the model once and sends the game state with it.
-  One in-game day costs roughly 50,000–300,000 input tokens per AI, so cheap models (Haiku, Flash, GPT mini, a local
-  model) are the sensible choice. With `DailyTokenBudget` set, a seat that uses up its tokens stops until the next
-  morning.
+  One in-game day costs millions of tokens per AI: four days measured with Claude Haiku 5.5 (played through Claude Code,
+  on an older version of the mod) took 2.1 to 5.2 million each, nearly all of it input. So cheap models (Haiku, Flash,
+  GPT mini, a local model) are the sensible choice. With `DailyTokenBudget` set, a seat that uses up its tokens stops
+  until the next morning.
 - **Your API keys** are stored as plain text in `config.json`. Don't share that file.
 - **Language.** The AIs think and talk in the game's language. To force one, set `ThoughtLanguage`, e.g.
   `"English"` or `"Thai"`.

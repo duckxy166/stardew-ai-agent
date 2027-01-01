@@ -39,7 +39,12 @@ public sealed class AnthropicProvider : ILlmProvider
         return Parse(json);
     }
 
-    /// <summary>The request body; public so the tests can check the wire format without a server.</summary>
+    /// <summary>
+    /// The request body; public so the tests can check the wire format without a server.
+    /// Caching is opt-in here, so the body marks three breakpoints (of the four allowed): the tools, which every day and
+    /// every seat share; the system prompt, which outlives a conversation restarted with a handoff; and, through the
+    /// top-level field, the last message block, which moves on with the conversation.
+    /// </summary>
     public JsonObject BuildBody(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<LlmTool> tools)
     {
         var toolList = new JsonArray();
@@ -50,6 +55,8 @@ public sealed class AnthropicProvider : ILlmProvider
                 ["description"] = t.Description,
                 ["input_schema"] = JsonNode.Parse(t.Schema.GetRawText())
             });
+        if (toolList.Count > 0)
+            toolList[^1]!["cache_control"] = CacheControl();
 
         // Anthropic wants user / assistant alternation: a tool-result batch and a user text that follow each other
         // become one user message (tool_result blocks first, then the text).
@@ -98,13 +105,18 @@ public sealed class AnthropicProvider : ILlmProvider
         {
             ["model"] = Model,
             ["max_tokens"] = _maxTokens,
-            ["system"] = system,
+            ["cache_control"] = CacheControl(),
             ["messages"] = list
         };
+        if (!string.IsNullOrWhiteSpace(system)) // an empty text block is refused
+            body["system"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = system, ["cache_control"] = CacheControl() } };
         if (toolList.Count > 0)
             body["tools"] = toolList;
         return body;
     }
+
+    /// <summary>A cache breakpoint with the default lifetime: 5 minutes, started again by every request that reads it.</summary>
+    private static JsonObject CacheControl() => new() { ["type"] = "ephemeral" };
 
     public static LlmResponse Parse(JsonNode json)
     {
@@ -127,8 +139,11 @@ public sealed class AnthropicProvider : ILlmProvider
                 }
             }
         r.Text = text.ToString();
-        r.InputTokens = LlmHttp.Int(json["usage"]?["input_tokens"]);
-        r.OutputTokens = LlmHttp.Int(json["usage"]?["output_tokens"]);
+        // input_tokens is only what came after the last cache breakpoint; the other two providers count cached tokens in.
+        var usage = json["usage"];
+        r.CacheReadTokens = LlmHttp.Int(usage?["cache_read_input_tokens"]);
+        r.InputTokens = LlmHttp.Int(usage?["input_tokens"]) + LlmHttp.Int(usage?["cache_creation_input_tokens"]) + r.CacheReadTokens;
+        r.OutputTokens = LlmHttp.Int(usage?["output_tokens"]);
         return r;
     }
 }

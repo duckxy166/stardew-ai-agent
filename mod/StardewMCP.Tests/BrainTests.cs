@@ -42,7 +42,7 @@ public class BrainTests
 
         Assert.Equal("claude-x", body["model"]!.GetValue<string>());
         Assert.Equal(1234, body["max_tokens"]!.GetValue<int>());
-        Assert.Equal("SYS", body["system"]!.GetValue<string>());
+        Assert.Equal("SYS", body["system"]![0]!["text"]!.GetValue<string>());
         Assert.Equal("walk_to", body["tools"]![0]!["name"]!.GetValue<string>());
         Assert.NotNull(body["tools"]![0]!["input_schema"]!["properties"]);
 
@@ -57,6 +57,56 @@ public class BrainTests
         Assert.Equal("call_1", last[0]!["tool_use_id"]!.GetValue<string>());
         Assert.Equal("text", last[1]!["type"]!.GetValue<string>());
         Assert.Equal("[Meeting over]", last[1]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Anthropic_body_caches_tools_system_and_conversation()
+    {
+        var p = new AnthropicProvider(Http, "claude-x", "key", null, 1234);
+        var body = p.BuildBody("SYS", Conversation(), Tools);
+
+        Assert.Equal("ephemeral", body["cache_control"]!["type"]!.GetValue<string>()); // the last message block
+        Assert.Equal("text", body["system"]![0]!["type"]!.GetValue<string>());
+        Assert.Equal("ephemeral", body["system"]![0]!["cache_control"]!["type"]!.GetValue<string>());
+        Assert.Null(body["tools"]![0]!["cache_control"]);
+        Assert.Equal("ephemeral", body["tools"]![1]!["cache_control"]!["type"]!.GetValue<string>()); // the last tool covers them all
+        // At most 4 breakpoints are allowed; a marker left on every old message would pass that within a few turns.
+        Assert.Equal(3, body.ToJsonString().Split("\"cache_control\"").Length - 1);
+    }
+
+    [Fact]
+    public void Anthropic_body_only_grows_at_the_end_so_the_cache_is_read_again()
+    {
+        var p = new AnthropicProvider(Http, "claude-x", "key", null, 1234);
+        var messages = Conversation();
+        var before = p.BuildBody("SYS", messages, Tools);
+        messages.Add(ChatMessage.Assistant("Now the mail.", new[] { new LlmToolCall("call_2", "status", "{}") }));
+        messages.Add(ChatMessage.Tool(new[] { new LlmToolResult("call_2", "status", "ok", false) }));
+        var after = p.BuildBody("SYS", messages, Tools);
+
+        Assert.Equal(before["tools"]!.ToJsonString(), after["tools"]!.ToJsonString());
+        Assert.Equal(before["system"]!.ToJsonString(), after["system"]!.ToJsonString());
+        Assert.StartsWith(before["messages"]!.ToJsonString().TrimEnd(']'), after["messages"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void Anthropic_body_without_system_or_tools_has_no_empty_blocks()
+    {
+        var body = new AnthropicProvider(Http, "claude-x", "key", null, 1234)
+            .BuildBody("", new List<ChatMessage> { ChatMessage.User("hi") }, new List<LlmTool>());
+        Assert.Null(body["system"]);
+        Assert.Null(body["tools"]);
+    }
+
+    [Fact]
+    public void Anthropic_cached_tokens_count_as_input()
+    {
+        var json = JsonNode.Parse("""
+            {"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn",
+             "usage":{"input_tokens":5,"cache_creation_input_tokens":300,"cache_read_input_tokens":20000,"output_tokens":40}}
+            """)!;
+        var r = AnthropicProvider.Parse(json);
+        Assert.Equal((20305, 20000, 40), (r.InputTokens, r.CacheReadTokens, r.OutputTokens));
     }
 
     [Fact]
@@ -95,6 +145,7 @@ public class BrainTests
         Assert.Equal("[Meeting over]", msgs[4]!["content"]!.GetValue<string>());
         Assert.Equal("function", body["tools"]![0]!["type"]!.GetValue<string>());
         Assert.Equal(500, body["max_completion_tokens"]!.GetValue<int>());
+        Assert.Null(body["reasoning_effort"]); // the default model is chosen for a body without it: see DefaultModel
     }
 
     [Fact]
@@ -230,7 +281,9 @@ public class BrainTests
     {
         Assert.Null(LlmProviders.Create(new LlmSettings("none", "", "", ""), Http));
         var local = LlmProviders.Create(new LlmSettings("openai", "", "", "http://localhost:11434/v1"), Http);
-        Assert.Equal("gpt-5-mini", local!.Model);
+        Assert.Equal("gpt-5.4-mini", local!.Model);
+        Assert.Equal("gpt-5.4-mini", LlmProviders.Create(new LlmSettings("openai", " ", "k", ""), Http)!.Model);
+        Assert.Equal("gpt-x", LlmProviders.Create(new LlmSettings("openai", "gpt-x", "k", ""), Http)!.Model);
         Assert.Null(LlmProviders.Problem(new LlmSettings("openai", "llama3", "", "http://localhost:11434/v1"))); // local server needs no key
         Assert.Equal("no API key", LlmProviders.Problem(new LlmSettings("anthropic", "", "", "")));
         Assert.Contains("unknown", LlmProviders.Problem(new LlmSettings("bard", "", "k", ""))!);
@@ -248,6 +301,15 @@ public class BrainTests
         Assert.Contains("Gemini (an AI)", text);
         Assert.DoesNotContain("p2", text); // the AIs only ever read farmer names, never seat ids
         Assert.Contains("(nothing yet", text); // empty self
+    }
+
+    [Fact]
+    public void Morning_says_that_everyone_reads_the_chat_when_there_are_others()
+    {
+        var text = Prompts.Morning(2, "", null, new[] { "Gemini" }, "6:00 AM");
+        Assert.Contains("everyone reads it", text); // one shared chat: SocialTools sends a say to every player
+        Assert.DoesNotContain("who can see you", text);
+        Assert.DoesNotContain("`say`", Prompts.Morning(2, "", null, new string[0], "6:00 AM"));
     }
 
     [Fact]
