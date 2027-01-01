@@ -476,6 +476,7 @@ public class AgentHttp
                     attached = s.Contact.Attached,
                     wokenInBed = s.Runtime.WakeUnheard,
                     wake = s.Runtime.WakeUnheard ? s.Runtime.WakeText : null,
+                    nightChoice = s.Runtime.NightNeedsAI,
                     state = s.State,
                     action = s.Runtime.CurrentTool,
                     thinkingSeconds = WorldClock.ThinkingSeconds(s),

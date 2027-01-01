@@ -79,7 +79,7 @@ makes every choice.
 
 - Wait, rest in bed to recover, go to bed (`wait`, `rest`, `go_to_bed`)
 - Mail and letters, with quests and attachments claimed (`interact`, `close_menu`)
-- Profession choices at skill levels 5 and 10 (`choose_profession`)
+- Profession choices at skill levels 5 and 10, made by the AI in the night the level comes up (`choose_profession`)
 - Forage, spots to dig, berry bushes and dropped items passed on the way are listed after every walk, so the AI can go
   back for them (`walk_to`, `travel_to`, `talk_to`)
 - Night events (fairy, witch, meteorite...) reported the next morning

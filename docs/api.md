@@ -15,7 +15,7 @@ nothing else in the mod is a public contract.
 | `/ui/dialogue-box.png`, `/ui/menu-box.png` | The game's dialogue box and small menu box, cut from the menu texture the game has loaded (a recolour mod shows too), as 9-slice images (64 px and 20 px slices) for the overlay strip. `503` until the game has loaded it |
 | `/ui/Kanit-SemiBold.ttf` | The overlay strip's font (SIL Open Font License, `assets/fonts/OFL.txt`) |
 | `/api/contract` | What a client can rely on: `apiVersion`, `modVersion`, every tool (`name`, `instant`, `instantFor`), every reason code, and the timing to fit client timeouts to (`maxHeldSeconds`, `thinkTimeoutSeconds`, `actionTimeoutSeconds`). See [Versions](#versions) |
-| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, `connected` (an AI has played it), `attached` (a client is attached now: only then does the seat hold the world) `wokenInBed` (someone talked to it in bed and its AI has sent nothing since) with `wake`, what it was told (who called, and the messages), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
+| `/api/state` | Game state as JSON (`apiVersion` first): every seat with its current action and thinking time, `connected` (an AI has played it), `attached` (a client is attached now: only then does the seat hold the world) `wokenInBed` (someone talked to it in bed and its AI has sent nothing since) with `wake`, what it was told (who called, and the messages), `nightChoice` (the night needs this seat's AI for a profession choice: the day number may have changed, but its session is not over yet), plus `saveFolder`, `paused`, `stopAfterDay`, `stopNow`. After a day that ended without `go_to_bed` (2:00 AM, health 0), `passOut` says why and `pendingJournalDay` is the day whose journal is still owed until `journal(day=N)` is written |
 | `/api/control` | [Run control](#run-control): `POST {"action": "pause" \| "resume" \| "stop_after_day" \| "stop_now" \| "clear_stop"}`; `GET` reads the flags |
 | `/api/feed?after=N` | The live log feed the overlay reads: state, thought language, meta and every log entry after id `N` |
 | `/api/days` | The day numbers that have a log |
@@ -111,6 +111,11 @@ the other seats add `_p2`, `_p3`:
 way a client has to know about. Adding a tool or a field does not raise it. A client checks it once at startup instead of
 guessing from missing fields. The MCP `initialize` reply reports the mod's version (`manifest.json`) as `serverInfo.version`.
 
+- **5**: the night asks for a profession. When a skill reaches level 5 or 10, `go_to_bed` ends with
+  `The night waits for your choice: ...` instead of the morning, other actions are refused with `not_ready`, and
+  `choose_profession` makes the choice and returns in the morning (or with the night's next choice). `/api/state` seats have
+  `nightChoice`: while it is true, a client must not end that seat's session because `day` went up. If the session is over
+  anyway, release the seat with `/api/release_freeze`: the choice then stays open for the next day.
 - **4**: story scenes play (`PlayScenes`, on). While one is up its farmer's actions other than `respond` are refused with
   `not_ready`, a running action ends with `You stopped: a story scene ...`, and the scene waits at a question for
   `respond(option)`. While only AIs play, the clock stands for it and the other seats' next actions start when it is over.

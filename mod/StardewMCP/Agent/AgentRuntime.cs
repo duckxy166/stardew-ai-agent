@@ -86,6 +86,14 @@ public class AgentRuntime
     /// <summary>Profession choices (skill, level) waiting for choose_profession, and the game day they were offered.</summary>
     public List<Microsoft.Xna.Framework.Point> PendingProfessions { get; } = new();
     public int PendingProfessionDay { get; set; }
+    /// <summary>The choices an earlier night left open were read from the loaded farmer (<see cref="Professions.Recover"/>).</summary>
+    public bool ProfessionsRead { get; set; }
+    /// <summary>The overnight chooser this AI was asked about (<see cref="Professions.Ask"/>).</summary>
+    public Professions.NightChoice? NightChoice { get; set; }
+    /// <summary>The night still needs this seat's AI for a profession: /api/state "nightChoice", so a runner does not end its session at the day change.</summary>
+    public bool NightNeedsAI { get; private set; }
+    /// <summary>choose_profession answered the night's chooser and now sleeps on until the morning, as go_to_bed would.</summary>
+    public bool SleepsOn { get; set; }
     /// <summary>Farm day the "too early for bed" note was given (once a day, see go_to_bed).</summary>
     public int EarlyBedDay { get; set; }
     public ModConfig Config { get; }
@@ -158,7 +166,7 @@ public class AgentRuntime
     public bool Interrupt(string result) => _actionLane.Interrupt(result);
 
     /// <summary>go_to_bed is past the day change and waiting for this farmer to wake up (needs the world running).</summary>
-    public bool WakingUp => _actionLane.Current?.Tool.Name == "go_to_bed" && Context.IsWorldReady && Game1.Date.TotalDays > _actionLane.CallStartDay;
+    public bool WakingUp => SleepsOn || _actionLane.Current?.Tool.Name == "go_to_bed" && Context.IsWorldReady && Game1.Date.TotalDays > _actionLane.CallStartDay;
     /// <summary>The "reason" the running action was given (what the viewers see), or null when no action runs. Used by the pass-out record.</summary>
     public string? CurrentReason => _actionLane.Current is { Instant: false } c ? AgentTools.Reason(c.Args) : null;
 
@@ -233,6 +241,9 @@ public class AgentRuntime
         Thefts.Clear();
         PendingProfessions.Clear();
         PendingProfessionDay = 0;
+        ProfessionsRead = false;
+        NightChoice = null;
+        NightNeedsAI = SleepsOn = false;
         EarlyBedDay = 0;
         _eventTicks = 0;
     }
@@ -257,6 +268,7 @@ public class AgentRuntime
     public void Tick()
     {
         _globalTicks++;
+        Professions.Recover(this);
         AutoHandleOverlays();
         PassOut.Tick(this);
         QuestEvents.Tick(this);
@@ -274,6 +286,7 @@ public class AgentRuntime
         SeeScenes();
         _actionLane.Tick(_actions);
         _observeLane.Tick(_observations);
+        NightNeedsAI = Context.IsWorldReady && Professions.NightNeedsAI(this);
     }
 
     /// <summary>
@@ -320,7 +333,7 @@ public class AgentRuntime
                     break;
                 case StardewValley.Menus.LevelUpMenu lm when lm.isActive:
                     if (lm.isProfessionChooser)
-                        Professions.Defer(lm, this);
+                        Professions.WatchNight(lm, this);
                     else
                         lm.okButtonClicked();
                     break;
@@ -437,6 +450,14 @@ public class AgentRuntime
                 return;
             }
 
+            // The night waits at a profession choice: nothing else can be done in it.
+            if (!call.Instant && call.FromAgent && call.Tool.Name != "choose_profession" && Professions.NightText(_rt) is { Length: > 0 } choose)
+            {
+                _ctx.Fail(Reasons.NotReady, "You are asleep. " + choose);
+                Finish(held: true);
+                return;
+            }
+
             // A new task needs its decision and reason said first (ThinkGate): refused before it is logged as an action.
             if (!call.Instant && call.FromAgent && _rt.Think.Refuse(call.Tool.Name, AgentLog.FarmDay, out var thinkFirst))
             {
@@ -487,14 +508,14 @@ public class AgentRuntime
 
             _ticksInCall++;
             // go_to_bed waits for the others until 2:00 AM at the latest and keeps its own, longer limit
-            if (_ticksInCall > 60 * 60 * 6 && Current!.Tool.Name != "go_to_bed")
+            if (_ticksInCall > 60 * 60 * 6 && Current!.Tool.Name != "go_to_bed" && !_rt.SleepsOn)
             {
                 _ctx!.Fail(Reasons.Timeout, "Action timed out after 6 minutes of real time.");
                 Finish();
                 return;
             }
 
-            if (Current!.Tool.Name != "go_to_bed" && CallStartDay > 0 && Context.IsWorldReady &&
+            if (Current!.Tool.Name != "go_to_bed" && !_rt.SleepsOn && CallStartDay > 0 && Context.IsWorldReady &&
                 Game1.Date.TotalDays > CallStartDay && Game1.activeClickableMenu == null && !Game1.fadeToBlack && !Game1.newDay)
             {
                 _rt.Log.Add("system", text: $"Passed out / new day: farm day {AgentLog.FarmDay}");

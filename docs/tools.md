@@ -140,7 +140,7 @@ In the Mines the footer shows HP, and any long action except `fight`, `eat` and 
 | `respond` | *`option`* | Answer the open dialogue question or read on; while a story scene plays, watch it until it asks something or ends |
 | `close_menu` | | Close the open menu; accepts a letter's quest and takes treasure or gift items that fit. On the box that waits for a proposal's answer it withdraws the proposal |
 | `menu` | *`action`*, *`item`*, *`count`*, *`quality`*, *`option`*, *`value`*, *`text`* | Read any open menu, then use it: take or put (chests), choose (mine elevator), amount (send money), type (names), claim (a prize for a Prize Ticket at the Mayor's prize machine), ok or cancel, or click a listed button |
-| `choose_profession` | `option`, *`skill`* | Make a pending profession choice (skill level 5 and 10). Permanent |
+| `choose_profession` | `option`, *`skill`* | Choose a profession (skill level 5 and 10). Permanent. The night a skill gets there, `go_to_bed` comes back with the two options and the night waits for the choice; after it the farmer sleeps on until the morning, or the night's next choice. A choice nobody made in the night stays open in `status` the next day, also after the save is loaded again |
 
 ## Time, sleep and memory
 

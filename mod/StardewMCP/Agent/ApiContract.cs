@@ -18,8 +18,10 @@ public static class ApiContract
     /// 3: GET /api/day_record (the day record moved into the mod); /api/state players[].attached (a client is attached now:
     ///    only then does the seat hold the world), wokenInBed and wake; go_to_bed needs a journal written after the last action and
     ///    a sleeper is reached only by an @mention, staying in bed (2026-12-16).
+    /// 4: story scenes play and wait for respond (docs/api.md).
+    /// 5: a profession choice in the night is asked for: go_to_bed can end before the morning; /api/state players[].nightChoice (2027-01).
     /// </summary>
-    public const int ApiVersion = 4;
+    public const int ApiVersion = 5;
 
     /// <summary>Real seconds a non-instant action may run before it fails with <c>timeout</c> (go_to_bed has its own limit).</summary>
     public const int ActionTimeoutSeconds = 6 * 60;

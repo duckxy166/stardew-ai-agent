@@ -61,7 +61,7 @@ When you play P1 yourself (`human`), the world always keeps running, whatever th
 | `ThoughtLanguage` | `""` | Language of the AI's on-screen text (`think`, action reasons, diary), e.g. `"English"`; empty = the game's language. The overlay and replay follow it (see below) |
 | `FarmBatchMinEnergy` | `10` | `water_all`, `harvest_all`, `clear_area`, `till_area` and `plant` area mode stop when energy drops below this (0 = only stop at 0) |
 | `FishingAssist` | `"perfect"` | How `fish` plays the minigame: `"perfect"` keeps the fish inside the bar; `"natural"` presses the button like a player, so it can lose fish |
-| `DefaultProfession` | `0` | Profession picked at bedtime when the AI hasn't chosen one: 0 = left option, 1 = right |
+| `DefaultProfession` | `0` | Profession picked at bedtime when the AI chose none in the night it came up (it passed out, its session was over, or it did not answer within `ThinkTimeoutSeconds`) nor during the next day: 0 = left option, 1 = right |
 | `PlayScenes` | `true` | Let story scenes (the game's cutscenes) play in front of the AI, which watches with `respond` and answers what they ask. While one plays and only AIs are playing, the clock stands and the other AIs wait for it; with a `human` seat the day goes on. `false`: every scene is skipped, and the AI is told what was said and shown in it. Replaces `PlayHeartEvents` (0.9.3 and older) |
 | `RevealGiftTastes` | `false` | `villagers(name)` shows the game's real gift tastes. Off: a farmer only knows the tastes it found out by gifting |
 | `ThinkBeforeNewTask` | `true` | An AI must call `think` before it starts a different kind of action; until then the action is refused. `false` saves one model call per new task |

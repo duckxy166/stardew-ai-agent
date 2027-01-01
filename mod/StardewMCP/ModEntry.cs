@@ -74,6 +74,7 @@ public class ModEntry : Mod
                 Monitor.Log("Closing the save: " + failure, LogLevel.Warn);
         };
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+        helper.Events.Specialized.UnvalidatedUpdateTicked += OnSavingTicked;
         helper.Events.GameLoop.DayStarted += (_, _) =>
         {
             Briefing.OnDayStarted();
@@ -175,6 +176,25 @@ public class ModEntry : Mod
             if (e.IsMultipleOf(NpcInfo.TrackEvery))
                 NpcInfo.TrackHost(); // farmhand screens find villagers through the host's world
         }
+    }
+
+    /// <summary>
+    /// A screen at the game's save menu gets no UpdateTicked, and it stays there until every farmer is done with the night: minutes
+    /// when one still chooses its profession (<see cref="Professions.Ask"/>). With the host there, /api/state stood still (a
+    /// watchdog takes that for a hung game) and /api/release_freeze, which could end the wait, was never carried out.
+    /// Not while the game writes the save.
+    /// </summary>
+    private void OnSavingTicked(object? sender, UnvalidatedUpdateTickedEventArgs e)
+    {
+        if (!Context.IsWorldReady || SaveGame.IsProcessing || Game1.activeClickableMenu is not (StardewValley.Menus.SaveGameMenu or StardewValley.Menus.ShippingMenu))
+            return;
+        var seat = Players.Current;
+        seat.OnTick(); // still in the game: a seat that is not Active drops out of /api/state
+        ReplyDeadline.Tick(seat.Runtime);
+        if (seat.Screen != 0) return;
+        GameThread.Host.Drain();
+        if (e.IsMultipleOf(15))
+            _http.RefreshState();
     }
 
     /// <summary>

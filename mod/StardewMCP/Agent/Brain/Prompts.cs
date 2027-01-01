@@ -104,6 +104,8 @@ public static class Prompts
         return sb.ToString();
     }
 
+    public const string NightNudge = "The night still waits for your profession: read the two options in the last result and call `choose_profession`.";
+
     public static string Nudge(string time, bool inBed) =>
         inBed
             ? "You are in bed; the day ends when every player sleeps. Nothing more to do: end your turn."

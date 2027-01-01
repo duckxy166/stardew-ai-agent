@@ -35,6 +35,13 @@ public static class ReplyDeadline
             rt.Log.Add("system", text: $"Answered calls that waited {limit}s without starting");
 
         if (call == null || call.Instant || call.Answered || (DateTime.UtcNow - call.Queued).TotalSeconds < limit) return;
+        if (rt.WakingUp)
+        {
+            // the night itself takes long: another farmer is choosing its profession (Professions.Ask)
+            call.Answer(true, "You are asleep and the night is not over yet. Your day is over: stop here.", new ToolOutcome(true, null, false, null));
+            rt.Log.Add("system", text: $"Answered {call.Tool.Name} early: asleep, the night is not over");
+            return;
+        }
         if (Perception.Asleep(call, rt))
         {
             // go_to_bed keeps running (the farmer stays in bed); only its answer goes out now

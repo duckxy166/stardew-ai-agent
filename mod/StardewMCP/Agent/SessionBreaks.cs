@@ -90,7 +90,7 @@ public static class SessionBreaks
 
     /// <summary>
     /// Before a call starts: once the notice has been given, refuse actions that let game time pass.
-    /// go_to_bed is always allowed. Returns true with the text to give the AI instead.
+    /// go_to_bed is always allowed, and so is choose_profession (the night may be waiting for it). Returns true with the text to give the AI instead.
     /// </summary>
     public static bool Refuse(PlayerLog log, PendingCall call, out string message)
     {
@@ -101,7 +101,7 @@ public static class SessionBreaks
         EnsureStarted(seat);
         lock (seat.Lock)
         {
-            if (!seat.Armed || !seat.Announced || call.Instant || call.Tool.Name == "go_to_bed")
+            if (!seat.Armed || !seat.Announced || call.Instant || call.Tool.Name is "go_to_bed" or "choose_profession")
                 return false;
             if (++seat.Refusals > MaxRefusals)
             {
@@ -130,7 +130,7 @@ public static class SessionBreaks
                 return text;
             seat.Calls++;
             seat.ResultChars += text.Length;
-            if (seat.Announced || call.Tool.Name == "go_to_bed" || !Context.IsWorldReady)
+            if (seat.Announced || call.Tool.Name is "go_to_bed" or "choose_profession" || !Context.IsWorldReady)
                 return text;
             var reason = Due(seat);
             if (reason == null)

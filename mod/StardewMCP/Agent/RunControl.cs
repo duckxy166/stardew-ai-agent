@@ -51,7 +51,7 @@ public static class RunControl
     /// <summary>Like <see cref="AnyActionRunning"/> but a farmer asleep in bed doesn't count: go_to_bed runs until morning
     /// and already stands still while held, so counting it would keep a pause from ever freezing the world.</summary>
     public static bool AnyActionRunningAwake =>
-        Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning && !s.Runtime.Story.Holds && s.Runtime.CurrentTool != "go_to_bed");
+        Players.Slots.Any(s => s.Role == SeatRole.Ai && s.Runtime.ActionRunning && !s.Runtime.Story.Holds && s.Runtime.CurrentTool != "go_to_bed" && !s.Runtime.SleepsOn);
 
     public static void Init(ModConfig config)
     {

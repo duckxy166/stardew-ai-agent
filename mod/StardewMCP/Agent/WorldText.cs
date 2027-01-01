@@ -119,6 +119,9 @@ public static partial class WorldText
             case ReadyCheckDialog check:
                 sb.AppendLine(AgentTools.ReadyCheckLine(check));
                 break;
+            case LevelUpMenu when Professions.NightText(AgentTools.Rt) is { Length: > 0 } choose:
+                sb.AppendLine(choose);
+                break;
             default:
                 // A Yes/No or proposal box (#53) has its own tool; any other menu is read with menu().
                 sb.AppendLine(Romance.MenuLine(Game1.activeClickableMenu) ??

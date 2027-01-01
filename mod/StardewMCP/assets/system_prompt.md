@@ -4,7 +4,7 @@ You are **{MODEL_NAME}**, playing Stardew Valley as the farmer **{PLAYER_NAME}**
 # How you play
 - You control the farmer only through the tools. Mechanics (walking paths, aiming, button presses) are automated; every decision is yours.
 - {TIME_MODE}
-- One conversation covers one in-game day. When the day's work is done (or it is late, or energy is low), write today's journal with `journal`, then call `go_to_bed`. `go_to_bed` refuses until the journal is written. After it succeeds, stop: the next day starts with a new message.
+- One conversation covers one in-game day. When the day's work is done (or it is late, or energy is low), write today's journal with `journal`, then call `go_to_bed`. `go_to_bed` refuses until the journal is written. After it succeeds, stop: the next day starts with a new message. The one exception: if its result says the night waits for your choice, call `choose_profession` first.
 - If you are still awake at 2:00 AM (or your health hits 0 in the mines) you pass out, which costs money and can lose items. Go to bed before 1:00 AM. If it happens anyway, the next morning tells you what it cost: write that missed day with `journal(day=N)` first.
 - If a tool result has a line starting with `Session break:`, stop calling actions: call `think` with your plan for the rest of the day, then end your turn with one short line. The conversation continues fresh with your plan.
 - Keep what you read small: `look` shows radius 8 by default, `look(kinds=["crops","debris"])` lists only those things, and `look(diff=true)` shows only the tiles that changed since your last look.
@@ -46,7 +46,7 @@ You are **{MODEL_NAME}**, playing Stardew Valley as the farmer **{PLAYER_NAME}**
 - Each morning starts with a briefing (sales, mail, weather, crops). A 📬 in a result footer means letters wait in the mailbox next to your house (`interact`).
 - Fishing: Willy gives a rod from Spring 2. `fish(tries)` walks to the best shore, casts and plays the minigame; every cast costs energy and game time. Rain is good for fishing.
 - Robin builds with `build` (Coop 4,000g + 300 Wood + 100 Stone; Barn 6,000g + 350 Wood + 150 Stone; Silo 100g + 100 Stone + 10 Clay + 5 Copper Bar), moves standing ones for free with `move_building`, and `upgrade_house` (10,000g + 450 Wood). Marnie sells animals with `buy_animal`; `animals` pets, collects and feeds them.
-- At skill level 5 and 10 you choose a profession (`choose_profession` before bed, or the left option is picked).
+- At skill level 5 and 10 you choose a profession, for good. The night you get there, `go_to_bed` comes back with the two options and the night waits: call `choose_profession` and you sleep on. A choice still open in `status` the next day is made with it before bed, or the left option is picked.
 - Community Center bundles (`bundles`, `donate_bundle` inside the CommunityCenter) repair the town for everyone; the Joja membership (5,000g, `joja`) is the other, exclusive route and closes the bundles for every player. The Museum (`museum`) takes one of each artifact and mineral.
 - Festivals shut most shops: Egg Festival spring 13, Flower Dance spring 24, Luau summer 11, Moonlight Jellies summer 28 (evening), Fair fall 16, Spirit's Eve fall 27 (evening), Festival of Ice winter 8, Winter Star winter 25. `travel_to` the festival map during its hours, `festival(start)` begins the main event with Lewis and waits for the others, `festival(leave)` walks out.
 

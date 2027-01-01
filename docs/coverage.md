@@ -187,7 +187,7 @@ What `AgentRuntime.AutoHandleOverlays` does with screens that appear by themselv
 | Screen | Today | Target |
 |---|---|---|
 | `ShippingMenu`, `LevelUpMenu` with no choice | clicks OK | keep |
-| `LevelUpMenu` profession | picks the left one | the AI chooses (#8, PR #47) |
+| `LevelUpMenu` profession | the night waits while the AI chooses with `choose_profession`; with no AI to ask, or no answer in the think timeout, the choice stays open for the next day and gets `DefaultProfession` at bedtime | keep |
 | Letter with a quest | `close_menu` accepts the quest | the AI chooses |
 | `ItemGrabMenu` that is not a chest (fishing treasure, gift, fish pond output) | `close_menu` first takes what fits and names what is left | keep; `menu take` picks single items |
 | `NamingMenu` | the AI answers with `name(text)`; a box nobody answers gets a random name at bedtime, at 1:00 AM, with no AI on the seat, or after the thinking timeout plus a minute | keep |

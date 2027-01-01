@@ -252,7 +252,7 @@ public static partial class AgentTools
             new()
             {
                 Name = "choose_profession",
-                Description = "Make a pending profession choice (offered at skill level 5 and 10, shown in status). It is permanent and changes what pays off, so read both options first.",
+                Description = "Choose a profession: in the night a skill reaches level 5 or 10 (go_to_bed's result asks, and the night waits for you), or a choice still pending in status. It is permanent and changes what pays off, so read both options first.",
                 Schema = Obj(new { option = Int("0 or 1, as numbered in status"), skill = Str("Skill name if more than one choice is pending (Farming, Fishing, Foraging, Mining, Combat)"), reason = Str(ReasonDesc) }, "option", "reason"),
                 Run = ChooseProfession
             },
@@ -1684,6 +1684,11 @@ public static partial class AgentTools
 
     private static IEnumerator ChooseProfession(JsonElement a, CallContext c)
     {
+        if (Professions.Asked(Rt) is { } night)
+        {
+            yield return ChooseAtNight(a, c, night);
+            yield break;
+        }
         var pending = Rt.PendingProfessions;
         if (pending.Count == 0) { c.Fail("No profession choice is pending. They come with skill levels 5 and 10."); yield break; }
         var skillName = S(a, "skill");
@@ -1700,6 +1705,25 @@ public static partial class AgentTools
         if (text == null) { c.Fail(err); yield break; }
         Rt.Log.Add("system", text: $"Profession chosen: {text}");
         c.Result = text;
+    }
+
+    /// <summary>The chooser the night waits at: make the choice, then sleep on until the morning (or the next choice), as go_to_bed would have.</summary>
+    private static IEnumerator ChooseAtNight(JsonElement a, CallContext c, Professions.NightChoice night)
+    {
+        var asked = $"{Professions.SkillName(night.Choice.X)} {night.Choice.Y}";
+        var skill = S(a, "skill");
+        if (skill.Length > 0 && Professions.SkillIndex(skill) != night.Choice.X) { c.Fail($"The night asks about {asked}, not \"{skill}\"."); yield break; }
+        var text = Professions.Choose(Rt, P, night.Choice, I(a, "option", -1), out var err);
+        if (text == null) { c.Fail(err); yield break; }
+        Rt.Log.Add("system", text: $"Profession chosen: {text}");
+        Professions.Close(night.Menu, Rt);
+
+        var sleep = new CallContext();
+        Rt.SleepsOn = true;
+        try { yield return SleepUntilMorning(sleep, night.MoneyBefore, night.DayBefore); }
+        finally { Rt.SleepsOn = false; }
+        // the choice is made whatever the rest of the night does
+        c.Result = text + "\n" + sleep.Result;
     }
 
     /// <summary>Walk home to the bed and ask to sleep (the sleep ready check opens). <paramref name="first"/>: tonight's first time,
@@ -1739,7 +1763,7 @@ public static partial class AgentTools
         if (stillInBed)
         {
             Rt.Log.Add("system", text: "Lying on in bed, still ready for the night");
-            yield return SleepUntilMorning(c, P.Money);
+            yield return SleepUntilMorning(c, P.Money, Game1.Date.TotalDays);
             yield break;
         }
 
@@ -1773,13 +1797,12 @@ public static partial class AgentTools
         var lie = new CallContext();
         yield return LieDown(lie, first: true);
         if (!lie.Ok) { c.Fail(lie.Reason ?? Reasons.NoPath, lie.Result ?? "Couldn't get to bed."); yield break; }
-        yield return SleepUntilMorning(c, moneyBefore);
+        yield return SleepUntilMorning(c, moneyBefore, Game1.Date.TotalDays);
     }
 
     /// <summary>In bed and ready for the night: wait for the new day, clicking through the end-of-day screens.</summary>
-    private static IEnumerator SleepUntilMorning(CallContext c, int moneyBefore)
+    private static IEnumerator SleepUntilMorning(CallContext c, int moneyBefore, int dayBefore)
     {
-        int dayBefore = Game1.Date.TotalDays;
         // Wait for the new day; click through end-of-day screens.
         var menuWatch = new UnknownMenuWatch(); // an unexpected menu open for 10 s is closed (RunControl.cs)
         int outOfBed = 0;
@@ -1797,17 +1820,17 @@ public static partial class AgentTools
                     case ShippingMenu sm when t % 60 == 0:
                         ClickShippingOk(sm);
                         break;
-                    case LevelUpMenu lm when t % 60 == 0 && lm.isActive:
-                        if (lm.isProfessionChooser)
-                            Professions.Defer(lm, Rt);
-                        else
-                            lm.okButtonClicked();
+                    case LevelUpMenu { isActive: true, isProfessionChooser: false } lm when t % 60 == 0:
+                        lm.okButtonClicked();
                         break;
                 }
                 // A question or a naming box in the night (a child): hand it to the AI instead of waiting on it (#53). An AI already
                 // told its day is over (ReplyDeadline) has gone and can't answer: the night answers for it.
+                // (A profession it can't be asked about is kept for the morning: Professions.WatchNight.)
                 if (t > 30 && Rt.CurrentCall?.Answered == true)
                     AnswerNightAlone(Rt, t);
+                else if (Professions.Ask(c, Rt, dayBefore, moneyBefore))
+                    yield break;
                 else if (t > 30 && (Romance.NightQuestion(c, Rt, t) || Naming.NightPrompt(c)))
                     yield break;
                 if (Game1.Date.TotalDays > dayBefore && Context.IsWorldReady && Game1.activeClickableMenu == null && !Game1.fadeToBlack && !Game1.newDay && P.CanMove)
