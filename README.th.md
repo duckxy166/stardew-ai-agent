@@ -166,7 +166,7 @@ Penny หันมาถามว่า *"คุณดูพวกเราอ�
    | `Brain` | โมเดล | สมัคร key / ที่อยู่ server |
    |---|---|---|
    | `anthropic` | `claude-haiku-5-5` (ค่าเริ่มต้น), `claude-sonnet-5-5`, ... | [console.anthropic.com](https://console.anthropic.com) |
-   | `openai` | `gpt-5-mini` (ค่าเริ่มต้น), `gpt-5`, ... | [platform.openai.com](https://platform.openai.com) หรือ server อื่นที่ใช้รูปแบบเดียวกับ OpenAI โดยใส่ `BaseUrl` เช่น OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1` ไม่ต้องใช้ key), LM Studio |
+   | `openai` | `gpt-5.4-mini` (ค่าเริ่มต้น) ส่วน GPT รุ่นใหม่กว่านี้[บางรุ่นใช้ไม่ได้](docs/configuration.md#openai-models) | [platform.openai.com](https://platform.openai.com) หรือ server อื่นที่ใช้รูปแบบเดียวกับ OpenAI โดยใส่ `BaseUrl` เช่น OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://localhost:11434/v1` ไม่ต้องใช้ key), LM Studio |
    | `gemini` | `gemini-3.8-flash` (ค่าเริ่มต้น), ... | [aistudio.google.com](https://aistudio.google.com) |
    | `none` | | ไม่ใช้ AI ในตัว mod ให้แอป MCP มาคุมที่นั่งนี้แทน |
 
@@ -234,7 +234,8 @@ Penny หันมาถามว่า *"คุณดูพวกเราอ�
 ## ควรรู้ก่อนใช้
 
 - **ค่าใช้จ่าย** ทุกครั้งที่ AI ทำอะไรหนึ่งอย่าง จะเรียกโมเดลหนึ่งครั้งพร้อมส่งสถานะเกมไปด้วย
-  หนึ่งวันในเกมใช้ประมาณ 50,000–300,000 input tokens ต่อ AI หนึ่งตัว
+  หนึ่งวันในเกมใช้หลายล้าน token ต่อ AI หนึ่งตัว จากที่วัดจริง 4 วันด้วย Claude Haiku 5.5
+  (เล่นผ่าน Claude Code กับ mod เวอร์ชันก่อนหน้านี้) ใช้วันละ 2.1 ถึง 5.2 ล้าน token เกือบทั้งหมดเป็น input
   จึงแนะนำโมเดลราคาถูก (Haiku, Flash, GPT mini หรือโมเดลในเครื่อง)
   ตั้ง `DailyTokenBudget` ได้ ถ้าใช้ token ครบ ที่นั่งนั้นจะหยุดจนถึงเช้าวันถัดไป
 - **API key** ถูกเก็บเป็นข้อความธรรมดาใน `config.json` อย่าส่งไฟล์นี้ให้ใคร

@@ -23,11 +23,19 @@ An `ai` seat takes these fields:
 | Field | Meaning |
 |---|---|
 | `Brain` | `anthropic`, `openai`, `gemini`, or `none` (an MCP client drives the seat) |
-| `Model` | Model id; empty = the provider's default (`claude-haiku-5-5`, `gpt-5-mini`, `gemini-3.8-flash`) |
+| `Model` | Model id; empty = the provider's default (`claude-haiku-5-5`, `gpt-5.4-mini`, `gemini-3.8-flash`). For OpenAI see [below](#openai-models) |
 | `ApiKey` | Your key for that provider (stored as plain text) |
 | `BaseUrl` | `openai` only: any OpenAI-compatible server, e.g. OpenRouter `https://openrouter.ai/api/v1`, Ollama `http://localhost:11434/v1` |
 | `Name` | The farmer's name (wins over `FarmhandNames`) |
 | `Nicknames` | Other names the farmers call this one by, e.g. `["พี่ส้ม"]`; `talk_to`, `villagers`, `say` and `give` accept them like the name. Default `[]` |
+
+### OpenAI models
+
+The built-in AI calls OpenAI's Chat Completions API and sends no `reasoning_effort`. From GPT-5.4 on,
+[OpenAI takes tools there only when the effort is `none`](https://developers.openai.com/api/docs/guides/migrate-to-responses),
+so a model works only if `none` is its default, as it is for `gpt-5.4-mini`. `gpt-5.6-luna` and `gpt-6-luna` default to
+`medium`, and `gpt-6.1-terra` takes tools only through the Responses API: with these, expect the AI to stop at its first call
+with an HTTP 400 error.
 
 ### Time modes
 
@@ -45,7 +53,7 @@ When you play P1 yourself (`human`), the world always keeps running, whatever th
 | `Seats` | P1–P3 `ai` (no `Brain`), P4 `camera` | Who plays each screen (see above) |
 | `ShowHud` | `true` | Show each AI's thoughts, chat and current action on its own screen |
 | `MaxOutputTokens` | `4096` | Built-in AI: longest answer the model may write per turn |
-| `DailyTokenBudget` | `0` | Built-in AI: tokens (input + output) per seat per day before it stops until the next morning (0 = no limit) |
+| `DailyTokenBudget` | `0` | Built-in AI: tokens (input + output) per seat per day before it stops until the next morning (0 = no limit). Input read from the provider's cache counts in full, though it costs about a tenth |
 | `HttpPort` | `8770` | Port for MCP, overlay, replay and the API |
 | `FreezeTimeWhileThinking` | `true` | Stop the clock while no action is running |
 | `LogDir` | `""` | Log folder; empty = `logs/` in the mod folder |

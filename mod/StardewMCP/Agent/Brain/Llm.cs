@@ -54,7 +54,10 @@ public sealed class LlmResponse
 {
     public string Text { get; set; } = "";
     public List<LlmToolCall> ToolCalls { get; } = new();
+    /// <summary>Everything the model read, cached or not.</summary>
     public int InputTokens { get; set; }
+    /// <summary>The part of <see cref="InputTokens"/> read from the prompt cache; only Anthropic's reply fills it.</summary>
+    public int CacheReadTokens { get; set; }
     public int OutputTokens { get; set; }
     public string StopReason { get; set; } = "";
 }
@@ -123,11 +126,15 @@ public static class LlmProviders
 {
     public static readonly string[] Names = { "none", "anthropic", "openai", "gemini" };
 
-    /// <summary>The model a provider plays with when none is configured.</summary>
+    /// <summary>
+    /// The model a provider plays with when none is configured. OpenAI's has to be one whose default reasoning effort is
+    /// none: from GPT-5.4 on, Chat Completions takes function tools only with that, and <see cref="OpenAiProvider"/> sends
+    /// no reasoning_effort (gpt-5.6-luna and gpt-6-luna default to medium).
+    /// </summary>
     public static string DefaultModel(string provider) => provider switch
     {
         "anthropic" => "claude-haiku-5-5",
-        "openai" => "gpt-5-mini",
+        "openai" => "gpt-5.4-mini",
         "gemini" => "gemini-3.8-flash",
         _ => ""
     };

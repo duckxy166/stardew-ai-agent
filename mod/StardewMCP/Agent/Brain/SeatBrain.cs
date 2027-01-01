@@ -275,7 +275,7 @@ public sealed class SeatBrain
                 var r = await _llm.Complete(system, messages, _llmTools, ct);
                 InputTokens += r.InputTokens;
                 OutputTokens += r.OutputTokens;
-                _mon.Log($"[{Id}] {_llm.Model}: {r.ToolCalls.Count} tool call(s), {r.InputTokens}+{r.OutputTokens} tokens, {sw.ElapsedMilliseconds} ms", LogLevel.Trace);
+                _mon.Log($"[{Id}] {_llm.Model}: {r.ToolCalls.Count} tool call(s), {r.InputTokens}+{r.OutputTokens} tokens{(r.CacheReadTokens > 0 ? $" ({r.CacheReadTokens} read from the cache)" : "")}, {sw.ElapsedMilliseconds} ms", LogLevel.Trace);
                 return r;
             }
             catch (LlmException ex)

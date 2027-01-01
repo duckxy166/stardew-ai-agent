@@ -18,7 +18,7 @@ concerns in `mod/`. When the runner needs something new, add an HTTP endpoint or
   seat is driven by an external MCP client (`Brain: none`) or the mod's own loop (`Agent/Brain/`).
 - **Time is event-driven**: the world (clock and movement) is frozen whenever any connected AI is
   thinking, between its last tool result and its next action. A thinking timeout lets it continue.
-- `say` is heard only by AIs whose screen shows the speaker; `think` is private (overlay only).
+- `say` is one shared chat: every other player reads it, wherever they are; `think` is private (overlay only).
 - The AIs only ever read farmer names, never seat ids (`p1`, `p2`...).
 - The model makes decisions; mechanics (pathing, aiming, button presses) are automated in the mod.
 
