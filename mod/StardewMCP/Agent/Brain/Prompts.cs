@@ -97,7 +97,7 @@ public static class Prompts
         {
             if (day <= 1)
                 sb.Append($"\nThis is your first morning here. {Join(names)} {(names.Count == 1 ? "lives" : "live")} in the cabins near yours on this farm.");
-            sb.Append("\n`say` is heard only by people who can see you, so to talk with someone, go where they are.");
+            sb.Append("\n`say` goes to the shared chat: everyone reads it, wherever they are. To hand something over or work side by side, go where they are.");
         }
         sb.Append("\nStart the day: `think` about your plan, then get to work. When the work is done or it gets late, write your `journal` " +
                   "(diary, lessons, plan, and your `self` / `people` notes), then `go_to_bed`.");

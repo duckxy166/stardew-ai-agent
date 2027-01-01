@@ -304,6 +304,15 @@ public class BrainTests
     }
 
     [Fact]
+    public void Morning_says_that_everyone_reads_the_chat_when_there_are_others()
+    {
+        var text = Prompts.Morning(2, "", null, new[] { "Gemini" }, "6:00 AM");
+        Assert.Contains("everyone reads it", text); // one shared chat: SocialTools sends a say to every player
+        Assert.DoesNotContain("who can see you", text);
+        Assert.DoesNotContain("`say`", Prompts.Morning(2, "", null, new string[0], "6:00 AM"));
+    }
+
+    [Fact]
     public void Handoff_quotes_todays_plan_and_the_last_results()
     {
         var plan = "## Season\nmoney\n## Today\nwater the parsnips\n## Week\nfish";
