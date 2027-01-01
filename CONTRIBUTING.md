@@ -95,8 +95,8 @@ for word.
 ## Adding an agent tool
 
 Tools live in the top-level `mod/StardewMCP/Agent/*Tools.cs` files. Most of these are parts of the
-`AgentTools` partial class (for example `FarmTools.cs` and `NpcTools.cs`); a few, such as `SocialTools.cs`
-and `JournalTools.cs`, are classes of their own. Put a new tool in the file of its area and make sure
+`AgentTools` partial class (for example `FarmTools.cs` and `NpcTools.cs`); `SocialTools.cs`, `JournalTools.cs`,
+`EconomyTools.cs` and `KnowledgeTools.cs` are classes of their own. Put a new tool in the file of its area and make sure
 `AgentTools.All()` in `AgentTools.cs` reaches it: a tool that is missing there is never offered to the AI.
 Helper logic may be in another top-level file, as `EggHunt.cs` is for the festival tools in `CalendarTools.cs`.
 
