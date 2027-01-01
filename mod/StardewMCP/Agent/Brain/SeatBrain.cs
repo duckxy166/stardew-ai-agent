@@ -128,6 +128,7 @@ public sealed class SeatBrain
         };
         int idle = 0;
         bool dayDone = false;
+        bool nightAsks = false; // the night waits for a profession choice: the date has changed, the day's conversation goes on
         string? lastThink = null;
         var lastResults = new Queue<string>();
         int hardCap = Math.Max(60_000, _cfg.SessionBreakResultChars * 2);
@@ -139,7 +140,7 @@ public sealed class SeatBrain
                 Status = "paused";
                 await Task.Delay(500, ct);
             }
-            if (Day != day)
+            if (Day != day && !nightAsks)
             {
                 Status = "the day ended";
                 return true;
@@ -165,7 +166,7 @@ public sealed class SeatBrain
 
             if (resp.ToolCalls.Count == 0)
             {
-                if (State?.InBed == true)
+                if (State?.InBed == true && !nightAsks)
                 {
                     Status = "in bed";
                     return true;
@@ -176,7 +177,7 @@ public sealed class SeatBrain
                     Status = "idle (released)";
                     return true;
                 }
-                messages.Add(ChatMessage.User(Prompts.Nudge(Time, false)));
+                messages.Add(ChatMessage.User(nightAsks ? Prompts.NightNudge : Prompts.Nudge(Time, false)));
                 continue;
             }
             idle = 0;
@@ -191,8 +192,11 @@ public sealed class SeatBrain
                 while (lastResults.Count > 3) lastResults.Dequeue();
                 if (text.Contains(SessionBreaks.Marker))
                     breakNow = true;
-                if (ok && call.Name == "go_to_bed")
-                    dayDone = true;
+                if (ok && (call.Name == "go_to_bed" || nightAsks && call.Name == "choose_profession"))
+                {
+                    nightAsks = text.Contains(ProfessionRules.NightAsk);
+                    dayDone = !nightAsks;
+                }
                 Calls++;
             }
 

@@ -175,6 +175,8 @@ public static class Briefing
 
             if (b.Pending)
             {
+                // The night can wait minutes for a profession (Professions.Ask): the report taken then would be the morning's "before".
+                if (Game1.activeClickableMenu is LevelUpMenu) return;
                 b.PendingTicks++;
                 // Wait for the night menus and fades to finish (and the farmhand's copy of the farm to sync).
                 bool quiet = Game1.activeClickableMenu == null && !Game1.fadeToBlack && !Game1.newDay && !Game1.isWarping;
