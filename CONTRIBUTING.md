@@ -94,12 +94,17 @@ for word.
 
 ## Adding an agent tool
 
-Tools live in `mod/StardewMCP/Agent/AgentTools.cs`. Each tool is a `ToolDef` with a name,
-description, JSON input schema and a coroutine that runs on the game thread. Mark a tool
-`Instant` if it only reads state, so game time stays frozen while it runs. Every other tool takes a
-`reason` string so viewers can read why the AI does it. Names are snake_case, and `required` may only
-list declared properties; `ToolContract` (logged at startup) and `mod/tests/test_tool_sources.py`
-check this.
+Tools live in the top-level `mod/StardewMCP/Agent/*Tools.cs` files. Most of these are parts of the
+`AgentTools` partial class (for example `FarmTools.cs` and `NpcTools.cs`); `SocialTools.cs`, `JournalTools.cs`,
+`EconomyTools.cs` and `KnowledgeTools.cs` are classes of their own. Put a new tool in the file of its area and make sure
+`AgentTools.All()` in `AgentTools.cs` reaches it: a tool that is missing there is never offered to the AI.
+Helper logic may be in another top-level file, as `EggHunt.cs` is for the festival tools in `CalendarTools.cs`.
+
+Each tool is a `ToolDef` with a name, description, JSON input schema and a coroutine that runs on the
+game thread. Mark a tool `Instant` if it only reads state, so game time stays frozen while it runs.
+Every other tool takes a `reason` string so viewers can read why the AI does it. Names are snake_case,
+and `required` may only list declared properties; `ToolContract` (logged at startup) and
+`mod/tests/test_tool_sources.py` check this.
 
 Add the tool to [docs/tools.md](docs/tools.md) and its Thai twin [docs/tools.th.md](docs/tools.th.md)
 (`mod/tests/test_docs.py` fails until both list it), and to [docs/features.md](docs/features.md) /
